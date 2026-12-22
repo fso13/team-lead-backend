@@ -1,0 +1,601 @@
+[
+  {
+    "slug": "api-gateway",
+    "tagline": "Шлюз принимает весь внешний трафик, проверяет JWT и маршрутизирует запросы, чтобы каталог, заказы и клиенты не знали внутренних адресов и не повторяли аутентификацию.",
+    "summary": [
+      "Маркетплейс автозапчастей открывает сайт, мобильное приложение и партнёрский кабинет; каждый клиент знает адреса каталога, заказов и оплаты, а каждый сервис проверяет токен и настраивает CORS самостоятельно. При переезде сервиса или смене ключей подписи приходится синхронно выпускать несколько приложений. Внутренние API становятся публичными, и любая ошибка в проверке прав превращается в уязвимость.",
+      "Spring Cloud Gateway ставится на границе и сводит внешние пути к маршрутам: `Path` выбирает сервис, `StripPrefix` убирает префикс, а Java-фильтр после проверки JWT передаёт вниз подтверждённые `X-User-Id` и `X-Tenant-Id`. Клиенты больше не знают топологию, а аутентификация и лимиты применяются до доменного кода. У шлюза остаётся только сквозная логика; агрегация под экран — задача BFF, а правила — сервисов."
+    ],
+    "tags": [
+      "Spring Cloud Gateway",
+      "JWT",
+      "Микросервисы"
+    ],
+    "problem": {
+      "text": [
+        "Пока сервисов немного, каждый клиент может сам собрать URL и проверить токен, но с ростом числа сервисов и клиентов правила расходятся. Маркетплейс автозапчастей столкнулся с этим, когда каталог переехал на новый адрес: сайт, приложение и партнёрский кабинет обновляли в разные окна, и часть пользователей видела ошибки доставки данных. Одновременно в каждом сервисе появилась своя копия проверки JWT, причём один из них доверял заголовку `X-User-Id` без проверки подписи.",
+        "Единая точка входа нужна не только для маршрутизации: на ней же естественно проверять токен, завершать TLS, применять CORS и ограничивать частоту запросов. Если этого не сделать, инфраструктурные задачи повторяются в каждом сервисе, а клиенты получают доступ к внутренним адресам. При этом шлюз не должен превращаться в место для бизнес-правил: иначе он станет общим релиз-фактором и узким местом для всех команд."
+      ],
+      "symptoms": [
+        "Клиентские приложения хранят списки внутренних URL и ломаются при изменении топологии.",
+        "Проверка JWT, CORS и таймауты дублируются в каждом сервисе и расходятся между командами.",
+        "Сервис доверяет заголовку `X-User-Id` от клиента и не отличает подделку от результата аутентификации.",
+        "Внутренние сервисы доступны из интернета напрямую, поэтому шлюз не является единственной точкой входа."
+      ]
+    },
+    "bad": {
+      "title": "Рукописный прокси вместо шлюза",
+      "description": "Контроллер в одном из сервисов сам принимает часть внешних путей и пересылает их через `RestTemplate`; адреса зашиты в код, а токен проверяется только по префиксу. Маршрутов и общих фильтров нет, поэтому это не единая точка входа, а ещё один хрупкий посредник.",
+      "filename": "MobileFacadeController.java",
+      "language": "java",
+      "code": "package ru.parts.edge;\n\nimport org.springframework.http.HttpEntity;\nimport org.springframework.http.HttpHeaders;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.PathVariable;\nimport org.springframework.web.bind.annotation.PostMapping;\nimport org.springframework.web.bind.annotation.RequestBody;\nimport org.springframework.web.bind.annotation.RequestHeader;\nimport org.springframework.web.bind.annotation.RestController;\nimport org.springframework.web.client.RestTemplate;\n\n@RestController\npublic class MobileFacadeController {\n\n    private final RestTemplate restTemplate = new RestTemplate();\n\n    @GetMapping(\"/api/catalog/products/{id}\")\n    public ResponseEntity<String> product(@PathVariable String id,\n                                         @RequestHeader(value = \"Authorization\", required = false) String auth) {\n        if (auth == null || !auth.startsWith(\"Bearer \")) {\n            return ResponseEntity.status(401).build();\n        }\n        return restTemplate.getForEntity(\"http://catalog-service:8080/products/\" + id, String.class);\n    }\n\n    @PostMapping(\"/api/orders\")\n    public ResponseEntity<String> createOrder(@RequestBody String body,\n                                             @RequestHeader(value = \"Authorization\", required = false) String auth) {\n        if (auth == null || !auth.startsWith(\"Bearer \")) {\n            return ResponseEntity.status(401).build();\n        }\n        HttpHeaders headers = new HttpHeaders();\n        headers.add(\"Authorization\", auth);\n        return restTemplate.postForEntity(\"http://order-service:8080/orders\",\n                new HttpEntity<>(body, headers), String.class);\n    }\n}",
+      "problems": [
+        {
+          "title": "Маршруты живут в коде",
+          "text": "Новый эндпоинт или сервис требует правки контроллера и релиза; маршруты, которые не попали в класс, клиенты вызывают напрямую, поэтому единой точки входа так и нет."
+        },
+        {
+          "title": "Проверка токена ничего не доказывает",
+          "text": "`startsWith(\"Bearer \")` не проверяет подпись, срок и права; подделанный заголовок проходит дальше, а сервис за прокси не получает проверенной идентичности."
+        },
+        {
+          "title": "Блокирующие вызовы и зашитые адреса",
+          "text": "`RestTemplate` занимает поток на время внешнего вызова, а `http://catalog-service:8080` в коде ломается при смене адреса или добавлении реплики; таймаутов и пула нет."
+        },
+        {
+          "title": "Ошибки и CORS не централизованы",
+          "text": "Каждый метод сам решает, что вернуть при 401, 404 или 5xx; OPTIONS-запросы, логи и метрики не проходят через общий контур, поэтому отладка зависит от того, в какой сервис попал запрос."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Маршрутизация и JWT на Spring Cloud Gateway",
+      "description": [
+        "Шлюз — отдельное Spring Boot приложение на WebFlux с зависимостью `spring-cloud-starter-gateway`. Маршруты описаны в `application.yml`: предикат `Path` выбирает сервис, `StripPrefix` срезает внешний префикс, а URI вида `lb://catalog-service` разрешается через discovery-клиент и Spring Cloud LoadBalancer. Для проверки JWT добавлены `spring-boot-starter-oauth2-resource-server` и свойство `spring.security.oauth2.resourceserver.jwt.issuer-uri`: Boot получает JWK по issuer-URI и включает ресурсный сервер без ручной конфигурации `SecurityWebFilterChain`.",
+        "Глобальный фильтр `JwtIdentityFilter` получает уже проверенный `JwtAuthenticationToken` из реактивного SecurityContext, требует claim `tenant` и только после этого добавляет внутренние заголовки. Входящие `X-User-Id` и `X-Tenant-Id` предварительно удаляются, чтобы клиент не мог подменить личность. Маршруты и фильтры применяются до вызова сервиса; лимиты и CORS также логично держать здесь, но конкретные квоты требуют общего хранилища вроде Redis, а не счётчика в памяти одного экземпляра."
+      ],
+      "framework": "Spring Boot 3.x · Spring Cloud Gateway",
+      "files": [
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "spring:\n  application:\n    name: edge-gateway\n  cloud:\n    gateway:\n      routes:\n        - id: catalog\n          uri: lb://catalog-service\n          predicates:\n            - Path=/api/catalog/**\n          filters:\n            - StripPrefix=2\n        - id: orders\n          uri: lb://order-service\n          predicates:\n            - Path=/api/orders/**\n          filters:\n            - StripPrefix=1\n  security:\n    oauth2:\n      resourceserver:\n        jwt:\n          issuer-uri: ${AUTH_ISSUER:http://keycloak:8080/realms/parts}"
+        },
+        {
+          "filename": "JwtIdentityFilter.java",
+          "language": "java",
+          "code": "package ru.parts.gateway;\n\nimport org.springframework.cloud.gateway.filter.GatewayFilterChain;\nimport org.springframework.cloud.gateway.filter.GlobalFilter;\nimport org.springframework.core.Ordered;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.server.reactive.ServerHttpRequest;\nimport org.springframework.security.core.context.ReactiveSecurityContextHolder;\nimport org.springframework.security.core.context.SecurityContext;\nimport org.springframework.security.oauth2.jwt.Jwt;\nimport org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;\nimport org.springframework.stereotype.Component;\nimport org.springframework.web.server.ResponseStatusException;\nimport org.springframework.web.server.ServerWebExchange;\nimport reactor.core.publisher.Mono;\n\n@Component\npublic class JwtIdentityFilter implements GlobalFilter, Ordered {\n\n    @Override\n    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {\n        return ReactiveSecurityContextHolder.getContext()\n                .map(SecurityContext::getAuthentication)\n                .filter(JwtAuthenticationToken.class::isInstance)\n                .cast(JwtAuthenticationToken.class)\n                .flatMap(authentication -> proceed(exchange, chain, authentication.getToken()))\n                .switchIfEmpty(Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED)));\n    }\n\n    private Mono<Void> proceed(ServerWebExchange exchange, GatewayFilterChain chain, Jwt jwt) {\n        String tenant = jwt.getClaimAsString(\"tenant\");\n        if (tenant == null || tenant.isBlank()) {\n            return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN, \"tenant claim is required\"));\n        }\n        ServerHttpRequest request = exchange.getRequest().mutate()\n                .headers(headers -> {\n                    headers.remove(\"X-User-Id\");\n                    headers.remove(\"X-Tenant-Id\");\n                    headers.set(\"X-User-Id\", jwt.getSubject());\n                    headers.set(\"X-Tenant-Id\", tenant);\n                })\n                .build();\n        return chain.filter(exchange.mutate().request(request).build());\n    }\n\n    @Override\n    public int getOrder() {\n        return -100;\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Маршрут, предикат и фильтр",
+          "text": "`Path` — предикат, `StripPrefix` — фильтр маршрута; порядок маршрутов в списке важен, потому что первый подходящий шаблон забирает запрос. `lb://` требует клиента discovery и `spring-cloud-starter-loadbalancer`, иначе адрес не разрешится. Глобальный фильтр применяется ко всем маршрутам, маршрутный — только к своему; это разделение позволяет не дублировать общую логику."
+        },
+        {
+          "title": "JWT на границе",
+          "text": "С `issuer-uri` Boot создаёт реактивный `JwtDecoder` и ресурсный сервер; подпись, срок и издатель проверяются до контроллеров. Фильтр использует уже проверенный вход, а не заголовок клиента. Токен всё равно можно передать вниз, если сервису нужен исходный `Jwt`, но для большинства сценариев достаточно доверенных `X-User-Id`/`X-Tenant-Id`; при этом сервисы должны быть недоступны в обход шлюза и проверять права на владение ресурсом."
+        },
+        {
+          "title": "Лимиты и CORS",
+          "text": "`RequestRateLimiter` и `KeyResolver` позволяют ограничивать поток на уровне маршрута; для кластера счётчик обязан жить в общем хранилище, например Redis, иначе квота умножается на число экземпляров. CORS настраивается централизованно на шлюзе, но не заменяет проверку Origin и авторизацию. Шлюз не должен заниматься расчётом бизнес-данных: он либо пропускает запрос, либо отклоняет, а агрегация под интерфейс — задача BFF."
+        },
+        {
+          "title": "Отказоустойчивость и цена",
+          "text": "Шлюз — критичный компонент: нужны не меньше двух реплик, health checks, метрики по маршрутам и таймауты вызовов; общий `CircuitBreaker` можно применять к отдельным маршрутам, но он не заменит защиту сервисов. Каждая дополнительная трансформация в шлюзе усложняет отладку и связывает релизы. Если система небольшая, шлюз может не окупиться; при этом аутентификация и TLS всё равно должны быть на границе."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Несколько клиентов и внешних партнёров обращаются к внутренним сервисам, нужна одна точка входа с TLS и аутентификацией.",
+      "Маршрутизацию, CORS и лимиты нужно менять без релиза каждого сервиса.",
+      "Сервисы должны оставаться недоступными из интернета, а клиенты — не знать их адресов.",
+      "Есть команда, которая будет эксплуатировать шлюз как HA-компонент с мониторингом."
+    ],
+    "whenNotToUse": [
+      "Один монолитный сервис: дополнительный hop, WebFlux-стек и эксплуатация не дают заметного выигрыша.",
+      "Нужна клиент-специфичная агрегация данных или UI-логика: это BFF, а не шлюз.",
+      "Нет мониторинга, резервирования и процессов обновления: шлюз станет единой точкой отказа.",
+      "Сеть и сервисы уже управляются ingress/service mesh с нужными политиками; дублирующий шлюз добавит сложность."
+    ],
+    "pros": [
+      "Клиенты получают стабильный внешний контракт и не зависят от внутренней топологии.",
+      "Аутентификация, TLS, CORS и лимиты применяются одинаково ко всем маршрутам.",
+      "Маршруты и версии можно переключать конфигурацией, не меняя код сервисов.",
+      "В одном месте видны статусы, задержки и ошибки внешнего трафика."
+    ],
+    "cons": [
+      "Дополнительный сетевой hop, критичный компонент и его масштабирование и мониторинг.",
+      "Конфигурация маршрутов и фильтров живёт отдельно от сервисов и может разойтись с ними.",
+      "Шлюз легко превращается в свалку трансформаций и бизнес-логики.",
+      "Проверка JWT на границе не заменяет авторизацию по данным внутри сервисов."
+    ],
+    "related": [
+      "service-discovery",
+      "bff",
+      "rate-limiter",
+      "circuit-breaker"
+    ]
+  },
+  {
+    "slug": "bff",
+    "tagline": "У веб-кабинета и мобильного приложения разные экраны и разные требования к ответу; отдельный backend для каждого клиента собирает нужные данные и не тащит чужой контракт.",
+    "summary": [
+      "Онлайн-банк начинал с одного `GET /api/dashboard`, который отдавал веб-кабинету и мобильному приложению одинаковый большой JSON. Веб хотел полный список операций и предложения, а мобильному нужны были компактные карточки счетов и быстрый ответ в слабой сети. Общий API либо перегружал мобильный трафик, либо заставлял веб делать дополнительные запросы, а изменения для одного экрана ломали другой.",
+      "BFF — отдельный backend под конкретный интерфейс: у веб-кабинета свой сервис, у мобильного приложения свой. Каждый знает, какие источники нужны экрану, вызывает их через `WebClient` или `CompletableFuture`, обрабатывает частичные ошибки и отдаёт DTO, собранный под клиента. Доменные правила и владение данными остаются в продуктовых сервисах, а BFF отвечает только за представление."
+    ],
+    "tags": [
+      "BFF",
+      "WebFlux",
+      "Микросервисы"
+    ],
+    "problem": {
+      "text": [
+        "Универсальный API вынужден обслуживать разные сценарии: мобильному приложению нужны последние две операции и компактные карточки, веб-кабинету — двадцать операций с фильтрами и блок предложений. Появляются параметры `client=mobile`, `full=true`, `fields`, а контроллер обрастает ветками по типу клиента. Контракт становится общим для команд, поэтому даже мелкое изменение для мобильного экрана требует регресса веба и наоборот.",
+        "Кроме формы ответа различается и допустимая деградация. Если сервис предложений недоступен, веб может показать страницу без блока кредитов, а мобильный — только карточки счетов; универсальный API либо роняет весь запрос, либо возвращает `null`, который каждый клиент трактует по-своему. Нужен слой, который знает требования конкретного интерфейса и может частично ответить, не раскрывая внутреннюю топологию."
+      ],
+      "symptoms": [
+        "Мобильное приложение скачивает поля веб-кабинета и жалуется на размер ответа и медленный первый экран.",
+        "В одном контроллере появляются `client`, `full`, `fields` и ветки поведения по типу клиента.",
+        "Изменение DTO для одного интерфейса ломает другой, а команды не могут выпускаться независимо.",
+        "Недоступность необязательного сервиса роняет весь экран, хотя остальные данные доступны."
+      ]
+    },
+    "bad": {
+      "title": "Один дашборд на все клиенты",
+      "description": "Контроллер пытается обслужить веб и мобильное приложение одним эндпоинтом: выбирает размер страницы по строковому параметру `client`, вызывает три сервиса последовательно и возвращает общий `DashboardResponse`. Все клиенты получают один набор полей, а лишние данные и отказы источников не обрабатываются.",
+      "filename": "DashboardController.java",
+      "language": "java",
+      "code": "package ru.bank.dashboard;\n\nimport java.util.List;\nimport org.springframework.core.ParameterizedTypeReference;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RequestParam;\nimport org.springframework.web.bind.annotation.RestController;\nimport org.springframework.web.client.RestClient;\n\n@RestController\npublic class DashboardController {\n    private final RestClient accountClient;\n    private final RestClient operationClient;\n    private final RestClient offerClient;\n\n    public DashboardController(RestClient.Builder builder) {\n        this.accountClient = builder.clone().baseUrl(\"http://account-service:8080\").build();\n        this.operationClient = builder.clone().baseUrl(\"http://operation-service:8080\").build();\n        this.offerClient = builder.clone().baseUrl(\"http://offer-service:8080\").build();\n    }\n\n    @GetMapping(\"/api/dashboard\")\n    public DashboardResponse dashboard(@RequestParam(defaultValue = \"web\") String client) {\n        int pageSize = \"mobile\".equals(client) ? 2 : 20;\n        List<Account> accounts = accountClient.get()\n                .uri(\"/accounts\").retrieve()\n                .body(new ParameterizedTypeReference<List<Account>>() {});\n        List<Operation> operations = operationClient.get()\n                .uri(\"/operations?size={size}\", pageSize).retrieve()\n                .body(new ParameterizedTypeReference<List<Operation>>() {});\n        List<Offer> offers = offerClient.get()\n                .uri(\"/offers\").retrieve()\n                .body(new ParameterizedTypeReference<List<Offer>>() {});\n        return new DashboardResponse(accounts, operations, offers);\n    }\n}",
+      "problems": [
+        {
+          "title": "Клиентские ветки проникают на сервер",
+          "text": "Универсальный метод знает про `mobile` и `web`, а при добавлении партнёрского интерфейса появятся новые значения и условия. Контракт перестаёт быть клиент-независимым."
+        },
+        {
+          "title": "Лишние данные и лишние вызовы",
+          "text": "Мобильное приложение получает полный список операций и предложений, даже если показывает только две операции; трафик и время сериализации растут. Веб-кабинет при этом не получает нужных ему полей и вынужден делать дополнительные запросы."
+        },
+        {
+          "title": "Последовательные вызовы и общий отказ",
+          "text": "Три вызова идут один за другим, поэтому задержка складывается; отсутствие таймаутов позволяет медленному сервису держать поток. Если предложения недоступны, падает вся страница, хотя счета и операции получены."
+        },
+        {
+          "title": "Общий DTO связывает релизы",
+          "text": "Изменение `DashboardResponse` для одного экрана требует обновления и тестирования обоих клиентов; разные команды не могут менять формат независимо."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Два BFF с контрактами под конкретный экран",
+      "description": [
+        "Мобильный BFF — реактивное приложение на WebFlux: он вызывает сервисы счетов и операций через `WebClient` и объединяет ответы `Mono.zip`. Каждый источник ограничен `timeout`, а при ошибке заменяется секцией с `available = false`; клиент показывает карточку и заглушку вместо пустого или падающего экрана. Веб-BFF — отдельное сервлетное приложение: оно собирает более тяжёлую страницу, запускает вызовы через `CompletableFuture` в ограниченном `Executor` и возвращает свой DTO. Разные стеки здесь допустимы, потому что BFF — независимые сервисы, а не слои одного приложения.",
+        "BFF не хранит данные и не повторяет бизнес-правила банка: владельцы счетов, операций и предложений остаются единственным источником правды. BFF соединяет их ответы, выбирает поля, задаёт таймауты и определяет, какие блоки экрана обязательны. Если в BFF начать считать лимит или статус операции, появятся две версии правил и новый общий релиз-фактор; вызовы нужно делать через клиентский контракт владельца, а не читать его базу."
+      ],
+      "framework": "Spring Boot 3.x · WebFlux (mobile) и MVC (web)",
+      "files": [
+        {
+          "filename": "MobileDashboardBffController.java",
+          "language": "java",
+          "code": "package ru.bank.bff.mobile;\n\nimport java.time.Duration;\nimport java.util.List;\nimport org.springframework.core.ParameterizedTypeReference;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RequestHeader;\nimport org.springframework.web.bind.annotation.RestController;\nimport org.springframework.web.reactive.function.client.WebClient;\nimport reactor.core.publisher.Mono;\n\n@RestController\npublic class MobileDashboardBffController {\n    private final WebClient accountClient;\n    private final WebClient operationClient;\n\n    public MobileDashboardBffController(WebClient.Builder builder) {\n        this.accountClient = builder.clone().baseUrl(\"http://account-service:8080\").build();\n        this.operationClient = builder.clone().baseUrl(\"http://operation-service:8080\").build();\n    }\n\n    @GetMapping(\"/mobile/dashboard\")\n    public Mono<MobileDashboard> dashboard(@RequestHeader(\"X-Customer-Id\") String customerId) {\n        Mono<AccountSection> accounts = accountClient.get()\n                .uri(\"/accounts?customerId={id}\", customerId).retrieve()\n                .bodyToMono(new ParameterizedTypeReference<List<Account>>() {})\n                .timeout(Duration.ofMillis(800))\n                .map(AccountSection::available)\n                .onErrorResume(failure -> Mono.just(AccountSection.unavailable()));\n        Mono<OperationSection> operations = operationClient.get()\n                .uri(\"/operations?customerId={id}&size=2\", customerId).retrieve()\n                .bodyToMono(new ParameterizedTypeReference<List<Operation>>() {})\n                .timeout(Duration.ofMillis(800))\n                .map(OperationSection::available)\n                .onErrorResume(failure -> Mono.just(OperationSection.unavailable()));\n        return Mono.zip(accounts, operations)\n                .map(values -> new MobileDashboard(values.getT1(), values.getT2()));\n    }\n}"
+        },
+        {
+          "filename": "WebDashboardBffController.java",
+          "language": "java",
+          "code": "package ru.bank.bff.web;\n\nimport java.util.List;\nimport java.util.concurrent.CompletableFuture;\nimport java.util.concurrent.Executor;\nimport org.springframework.core.ParameterizedTypeReference;\nimport org.springframework.http.client.SimpleClientHttpRequestFactory;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RequestHeader;\nimport org.springframework.web.bind.annotation.RestController;\nimport org.springframework.web.client.RestClient;\n\n@RestController\npublic class WebDashboardBffController {\n    private final RestClient accountClient;\n    private final RestClient operationClient;\n    private final RestClient offerClient;\n    private final Executor executor;\n\n    public WebDashboardBffController(RestClient.Builder builder, Executor executor) {\n        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();\n        factory.setConnectTimeout(300);\n        factory.setReadTimeout(800);\n        this.accountClient = builder.clone().requestFactory(factory).baseUrl(\"http://account-service:8080\").build();\n        this.operationClient = builder.clone().requestFactory(factory).baseUrl(\"http://operation-service:8080\").build();\n        this.offerClient = builder.clone().requestFactory(factory).baseUrl(\"http://offer-service:8080\").build();\n        this.executor = executor;\n    }\n\n    @GetMapping(\"/web/dashboard\")\n    public WebDashboard dashboard(@RequestHeader(\"X-Customer-Id\") String customerId) {\n        CompletableFuture<AccountSection> accounts = CompletableFuture.supplyAsync(() ->\n                AccountSection.available(accountClient.get()\n                        .uri(\"/accounts?customerId={id}\", customerId).retrieve()\n                        .body(new ParameterizedTypeReference<List<Account>>() {})), executor)\n                .exceptionally(failure -> AccountSection.unavailable());\n        CompletableFuture<OperationSection> operations = CompletableFuture.supplyAsync(() ->\n                OperationSection.available(operationClient.get()\n                        .uri(\"/operations?customerId={id}&size=20\", customerId).retrieve()\n                        .body(new ParameterizedTypeReference<List<Operation>>() {})), executor)\n                .exceptionally(failure -> OperationSection.unavailable());\n        CompletableFuture<OfferSection> offers = CompletableFuture.supplyAsync(() ->\n                OfferSection.available(offerClient.get()\n                        .uri(\"/offers?customerId={id}\", customerId).retrieve()\n                        .body(new ParameterizedTypeReference<List<Offer>>() {})), executor)\n                .exceptionally(failure -> OfferSection.unavailable());\n        return new WebDashboard(accounts.join(), operations.join(), offers.join());\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Почему универсальный API плох",
+          "text": "Общий контракт вынужден включать объединение полей всех клиентов, поэтому мобильный платит трафиком и задержкой, а веб недополучает данные. Параметры `client`, `full`, `fields` и ветки по типу устройства означают, что формирование контракта переехало в сервер. Отдельные BFF возвращают клиенту только нужное и позволяют менять экран без регресса другого."
+        },
+        {
+          "title": "Где граница BFF",
+          "text": "BFF — адаптер представления: вызывает владельцев данных, параллелит вызовы, задаёт таймауты, выбирает поля и обрабатывает деградацию. Он не владеет бизнес-данными, не дублирует правила и не заменяет доменные сервисы. BFF за прокси-шлюзом получает доверенный `X-Customer-Id`; наружу BFF не публикуют, а сервисы всё равно проверяют владение ресурсом. Несколько BFF с общим DTO — это снова универсальный API, только дороже."
+        },
+        {
+          "title": "Частичные ошибки",
+          "text": "Обязательность источника определяется экраном: счета могут быть обязательны, предложения — нет. Ошибку необязательного вызова заменяют секцией с `available = false`, а обязательный отказ пусть приводит к ошибке всего запроса. Пустой список без признака недоступности неотличим от «данных нет»; таймаут должен быть у каждого вызова, иначе медленный источник задержит весь агрегат. Клиент должен уметь показать неполный экран."
+        },
+        {
+          "title": "Стек и эксплуатация",
+          "text": "BFF можно строить на разных стеках: в примере мобильный — WebFlux, веб — сервлетный с `CompletableFuture`. `Executor` для веб-BFF лучше выделить и ограничить, а не занимать общий пул; в Boot по умолчанию есть `applicationTaskExecutor`, но для нагрузки его стоит настроить. BFF — дополнительный сервис в пути запроса: нужны мониторинг, тесты клиентских контрактов и понимание, что он не должен становиться новым монолитом."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Web и mobile (или разные партнёры) получают одни данные в разных объёмах, форматах и с разной частотой изменений.",
+      "Клиенту нужна агрегация нескольких сервисов, а раскрывать внутренние API и заставлять клиент склеивать ответы нежелательно.",
+      "Команды могут владеть своим BFF и выпускать его независимо; контракт клиента важнее переиспользования одного DTO.",
+      "Нужно централизованно решать, какие блоки экрана обязательны, а какие можно деградировать."
+    ],
+    "whenNotToUse": [
+      "Один клиент и простой CRUD: отдельный BFF — лишний сервис и сетевой hop; хватит одного API.",
+      "Различия клиентов сводятся к паре полей и флагов: проще поддерживать небольшой общий API.",
+      "Команды не готовы к отдельным релизам и тестам контракта: несколько BFF только размножат несогласованность.",
+      "BFF планируют наполнить бизнес-логикой и сделать новым монолитом: это противоречит идее и создаст общую точку изменения."
+    ],
+    "pros": [
+      "Каждый клиент получает компактный DTO и оптимальный payload.",
+      "Команды клиентов могут развивать свои контракты независимо.",
+      "Агрегация и частичная деградация решаются там, где известны требования экрана.",
+      "Новые поля и версии API не ломают другой интерфейс."
+    ],
+    "cons": [
+      "Дополнительные сервисы, деплои, сетевые hop и эксплуатационная стоимость.",
+      "Обёртки и DTO дублируются; при проникновении доменной логики правила расходятся.",
+      "Нужны тесты контрактов и мониторинг каждого BFF.",
+      "Несколько точек входа для клиентских сценариев усложняют отладку и трассировку."
+    ],
+    "related": [
+      "api-gateway",
+      "api-composition",
+      "consumer-driven-contracts",
+      "facade"
+    ]
+  },
+  {
+    "slug": "service-discovery",
+    "tagline": "Сервисы находят друг друга по имени через реестр, поэтому новый экземпляр полива и переезд пода не требуют правки адресов у потребителей.",
+    "summary": [
+      "В тепличном комплексе телеметрия, полив, климат и урожай — отдельные сервисы. Пока у полива один экземпляр, его адрес можно прописать в конфигурации; после добавления реплик и переезда в другой сегмент сети список адресов устаревает. Потребители начинают зависеть от IP, а масштабирование и rolling deployment превращаются в ручную правку нескольких приложений.",
+      "Service Discovery отделяет логическое имя сервиса от его экземпляров: приложения регистрируются в реестре, а клиент получает список живых инстансов. В Spring Cloud Eureka отвечает за реестр, Spring Cloud LoadBalancer выбирает экземпляр, а OpenFeign позволяет объявить интерфейс вызова по имени сервиса. В Kubernetes похожую роль часто играет Service DNS, и это нужно учитывать при выборе механизма."
+    ],
+    "tags": [
+      "Eureka",
+      "OpenFeign",
+      "Spring Cloud"
+    ],
+    "problem": {
+      "text": [
+        "В теплице сервис телеметрии вызывает полив по адресу `http://10.20.0.11:8080`, а планировщик хранит второй адрес в своём конфиге. Когда добавили третью реплику, её прописали не везде; когда под переехал на новый IP, часть команд стала падать, а часть — уходить на единственный живой узел. Ночью дежурный не видел, какие адреса актуальны, потому что список жил в трёх местах.",
+        "Ручной перебор хостов по списку не заменяет discovery: список устаревает, нет health-check и обновления топологии, а последовательные попытки к мёртвым узлам складываются в задержку. Нужен источник правды о зарегистрированных экземплярах и клиентская балансировка, которая умеет обновлять список без перезапуска."
+      ],
+      "symptoms": [
+        "Добавление экземпляра сервиса требует правки конфигурации и перезапуска потребителей.",
+        "IP-адреса зашиты в код или настройки и устаревают после перезапуска пода.",
+        "Нагрузка не распределяется между репликами: все вызовы идут на один адрес.",
+        "Нет списка живых экземпляров и их состояния, поэтому масштабирование и откат делать неудобно."
+      ]
+    },
+    "bad": {
+      "title": "Список IP-адресов в коде",
+      "description": "Клиент хранит два адреса полива в `List` и перебирает их вручную при ошибке соединения. Новая реплика или смена IP требуют правки кода, а если первый экземпляр отвечает медленно, цикл всё равно ждёт его; ошибки 5xx не приводят к переключению.",
+      "filename": "IrrigationGateway.java",
+      "language": "java",
+      "code": "package ru.greenhouse.telemetry.watering;\n\nimport java.util.List;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.client.ResourceAccessException;\nimport org.springframework.web.client.RestClient;\n\n@Service\npublic class IrrigationGateway {\n    private final List<RestClient> replicas = List.of(\n            RestClient.builder().baseUrl(\"http://10.20.0.11:8080\").build(),\n            RestClient.builder().baseUrl(\"http://10.20.0.12:8080\").build());\n\n    public WateringPlan plan(String greenhouseId) {\n        RuntimeException lastFailure = null;\n        for (RestClient replica : replicas) {\n            try {\n                return replica.get()\n                        .uri(\"/api/irrigation/greenhouses/{id}/plan\", greenhouseId)\n                        .retrieve()\n                        .body(WateringPlan.class);\n            } catch (ResourceAccessException failure) {\n                lastFailure = failure;\n            }\n        }\n        throw new IllegalStateException(\"No irrigation replica is available\", lastFailure);\n    }\n}",
+      "problems": [
+        {
+          "title": "Адреса — часть кода",
+          "text": "Третий экземпляр не попадёт в список без релиза; адрес в коде переживёт переезд пода только случайно, а конфигурация разойдётся между потребителями."
+        },
+        {
+          "title": "Нет проверки здоровья",
+          "text": "Упавший узел не исключается из списка, а его замена с другим IP не появляется; перебор ловит только ошибку соединения, а медленный ответ или 5xx не считаются отказом."
+        },
+        {
+          "title": "Нагрузка и таймауты",
+          "text": "Все вызовы начинаются с первого элемента списка, поэтому реплики не получают равномерную нагрузку; таймаутов у клиента нет, и медленный узел занимает поток."
+        },
+        {
+          "title": "Логика выбора дублируется",
+          "text": "Каждый сервис-потребитель пишет собственный цикл обхода и по-разному трактует ошибки; добавление ретраев или нового алгоритма выбора приходится повторять в каждом месте."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Eureka, LoadBalancer и OpenFeign",
+      "description": [
+        "Eureka Server — отдельное приложение с `@EnableEurekaServer`: оно принимает регистрацию и отдаёт клиентам список экземпляров. Сервис полива подключает `spring-cloud-starter-netflix-eureka-client`, указывает `eureka.client.service-url.defaultZone` и регистрируется под именем `irrigation-service`; адрес и порт он сообщает реестру при старте. Потребитель объявляет `@FeignClient(name = \"irrigation-service\")` без `url`, а Spring Cloud OpenFeign через Spring Cloud LoadBalancer получает инстансы из реестра и сам выбирает один; `@EnableFeignClients` включает сканирование таких интерфейсов.",
+        "Код больше не знает IP и не перебирает адреса вручную: имя сервиса становится стабильным контрактом, а количество реплик и их расположение меняются незаметно для потребителя. Важно помнить, что реестр — не прокси: балансировка идёт на стороне вызывающего, поэтому таймауты и защита от ошибок настраиваются в клиенте. В Kubernetes часто достаточно Service DNS, поэтому Eureka уместна там, где платформа не даёт готового discovery или нужна единая схема для нескольких сред."
+      ],
+      "framework": "Spring Boot 3.x · Eureka · Spring Cloud LoadBalancer · OpenFeign",
+      "files": [
+        {
+          "filename": "EurekaServerApplication.java",
+          "language": "java",
+          "code": "package ru.greenhouse.discovery;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.cloud.netflix.eureka.server.EnableEurekaServer;\n\n/**\n * Реестр сервисов тепличного комплекса.\n *\n * Приложения регистрируются в Eureka при старте, а клиенты\n * получают из реестра актуальные адреса экземпляров. Сервер\n * не проксирует трафик и не хранит бизнес-состояние. Он должен\n * быть доступен потребителям и работать в нескольких репликах,\n * чтобы его отказ не мешал обнаружению.\n */\n@SpringBootApplication\n@EnableEurekaServer\npublic class EurekaServerApplication {\n\n    public static void main(String[] args) {\n        SpringApplication.run(EurekaServerApplication.class, args);\n    }\n}"
+        },
+        {
+          "filename": "IrrigationClient.java",
+          "language": "java",
+          "code": "package ru.greenhouse.watering.client;\n\nimport java.util.List;\nimport org.springframework.cloud.openfeign.FeignClient;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.PathVariable;\nimport org.springframework.web.bind.annotation.PostMapping;\n\n/**\n * Имя сервиса разрешается через Eureka и Spring Cloud LoadBalancer.\n */\n@FeignClient(name = \"irrigation-service\", path = \"/api/irrigation\")\npublic interface IrrigationClient {\n\n    @GetMapping(\"/greenhouses/{greenhouseId}/plan\")\n    WateringPlan wateringPlan(@PathVariable(\"greenhouseId\") String greenhouseId);\n\n    @GetMapping(\"/greenhouses/{greenhouseId}/valves\")\n    List<Valve> valves(@PathVariable(\"greenhouseId\") String greenhouseId);\n\n    @GetMapping(\"/greenhouses/{greenhouseId}/schedule\")\n    List<WateringSlot> schedule(@PathVariable(\"greenhouseId\") String greenhouseId);\n\n    @PostMapping(\"/valves/{valveId}/open\")\n    void openValve(@PathVariable(\"valveId\") String valveId);\n}"
+        },
+        {
+          "filename": "GreenhouseApplication.java",
+          "language": "java",
+          "code": "package ru.greenhouse;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.cloud.openfeign.EnableFeignClients;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.PathVariable;\nimport org.springframework.web.bind.annotation.RestController;\nimport ru.greenhouse.watering.client.IrrigationClient;\nimport ru.greenhouse.watering.client.WateringPlan;\n\n@SpringBootApplication\n@EnableFeignClients\npublic class GreenhouseApplication {\n\n    public static void main(String[] args) {\n        SpringApplication.run(GreenhouseApplication.class, args);\n    }\n\n    @RestController\n    static class WateringController {\n        private final IrrigationClient irrigationClient;\n\n        WateringController(IrrigationClient irrigationClient) {\n            this.irrigationClient = irrigationClient;\n        }\n\n        @GetMapping(\"/greenhouses/{id}/watering-plan\")\n        public WateringPlan wateringPlan(@PathVariable(\"id\") String id) {\n            return irrigationClient.wateringPlan(id);\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Реестр и регистрация",
+          "text": "`@EnableEurekaServer` включает сервер Eureka; клиентское приложение с зависимостью `spring-cloud-starter-netflix-eureka-client` регистрируется под `spring.application.name`, обновляет heartbeat и снимает регистрацию при остановке. Сервер должен быть HA, иначе его падение мешает обнаружению; клиенты кешируют список, поэтому некоторое время переживают недоступность реестра."
+        },
+        {
+          "title": "Клиентская балансировка",
+          "text": "`@FeignClient(name = \"irrigation-service\")` без `url` создаёт прокси, который разрешает имя через `DiscoveryClient` и Spring Cloud LoadBalancer. `spring-cloud-starter-loadbalancer` выбирает экземпляр (по умолчанию round-robin); реестр трафик не проксирует. При этом таймауты, повторы и circuit breaker настраиваются у клиента; без них больной инстанс будет получать запросы до истечения heartbeat."
+        },
+        {
+          "title": "Имя вместо адреса",
+          "text": "Потребитель знает только логическое имя; количество реплик и их адреса меняются при деплое и автомасштабировании. Жёсткие URL в коде допустимы для внешних систем, но не для внутренних сервисов, если их топология динамична. В Kubernetes обычно достаточно Service DNS и kube-proxy: Eureka там часто дублирует платформенный discovery и добавляет связность; выбор зависит от того, где живут сервисы и нужна ли единая схема вне Kubernetes."
+        },
+        {
+          "title": "Отказы и эксплуатация",
+          "text": "Инстанс может быть зарегистрирован, но уже не готов: heartbeat запаздывает, остановка не успела снять регистрацию или health check не учитывает зависимость. Поэтому нужны graceful shutdown, health checks, метрики и защита вызовов. Eureka не хранит состояние сервисов и не гарантирует консистентность; потребитель должен быть готов к ошибке discovery и к пустому списку."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Сервисов и реплик несколько, они появляются и исчезают при автомасштабировании и rolling deployment.",
+      "Нужно обращаться к сервису по логическому имени и не знать его IP.",
+      "Платформа не даёт готового service discovery (несколько площадок, bare metal, смешанные среды), а Spring Cloud уже используется.",
+      "Требуется клиентская балансировка OpenFeign/LoadBalancer и единая схема обнаружения для приложений."
+    ],
+    "whenNotToUse": [
+      "Сервисы работают в Kubernetes, где Service DNS и kube-proxy уже решают задачу; Eureka станет вторым механизмом discovery и дополнительной точкой отказа.",
+      "Один экземпляр каждого сервиса, статическая инфраструктура и редкие релизы: реестр не окупится.",
+      "Нужны серверная балансировка, canary и mTLS на L7: это ingress, gateway или service mesh, а не Eureka.",
+      "Команда не готова эксплуатировать реестр с HA и мониторингом; недоступный discovery может задержать деплой."
+    ],
+    "pros": [
+      "Адреса экземпляров не попадают в код и конфигурацию потребителей.",
+      "Клиентская балансировка и OpenFeign дают декларативные вызовы без ручного failover.",
+      "Регистрация и deregistration следуют за жизненным циклом экземпляров.",
+      "Можно объединить сервисы из разных сред, если реестр доступен клиентам."
+    ],
+    "cons": [
+      "Реестр — дополнительный критичный компонент с потребностью в HA и мониторинге.",
+      "Клиентская балансировка усложняет отладку: запрос уходит на случайный инстанс, кеш discovery может различаться.",
+      "В Kubernetes дублирует платформенный discovery и добавляет зависимость.",
+      "Не лечит деградацию: без таймаутов, повторов и circuit breaker бесполезен."
+    ],
+    "related": [
+      "api-gateway",
+      "config-server",
+      "circuit-breaker"
+    ]
+  },
+  {
+    "slug": "api-composition",
+    "tagline": "Страница объявления собирает объект, историю цен и ипотечные предложения из трёх сервисов; композитор вызывает их параллельно и отдаёт частичный ответ, не превращая экран в каскад запросов.",
+    "summary": [
+      "Портал недвижимости показывает на одной странице объект, историю цен и ипотечные предложения; эти данные принадлежат разным сервисам с собственными базами, поэтому SQL-join из старого монолита недоступен. Если клиент сам вызывает три API, на мобильной сети задержки складываются, внутренние контракты становятся публичными, а каждый новый экран повторяет склейку.",
+      "API Composition вводит слой чтения: он параллельно запрашивает владельцев данных и собирает из них представление. В Spring Boot для этого используют `WebClient` и `Mono.zip` или `CompletableFuture`, таймауты и явную деградацию необязательных источников; для больших наборов и сложных условий лучше подходит материализованная read-модель. Композитор не владеет данными и не дублирует бизнес-правила."
+    ],
+    "tags": [
+      "API Composition",
+      "WebClient",
+      "Микросервисы"
+    ],
+    "problem": {
+      "text": [
+        "Когда данные жили в одной базе, страница объекта была одним запросом с JOIN. После разделения на сервисы объектов, цен и ипотеки клиентская композиция превратилась в несколько вызовов: браузер или приложение знает внутренние URL, складывает ответы и само решает, что считать актуальной ценой. На мобильной сети каждый дополнительный round-trip заметен, а изменение контракта ценового сервиса ломает несколько клиентов.",
+        "Серверная композиция тоже не бесплатна. Если её делать в сервисе-владельце объекта, он получает зависимость от релизов цен и ипотеки; если в отдельном сервисе, но последовательными вызовами, растёт задержка и один сбой рушит весь экран. Нужны границы ответственности и осознанное решение, какие источники обязательны, а какие можно показать неполными."
+      ],
+      "symptoms": [
+        "Экран делает несколько запросов к разным сервисам, и время ответа равно сумме задержек.",
+        "Клиент знает внутренние API и форматы сервисов, которые меняются независимо.",
+        "Недоступность одного источника останавливает всю страницу, хотя остальные данные получены.",
+        "Склейка и производные поля повторяются в web, mobile и партнёрском кабинете."
+      ]
+    },
+    "bad": {
+      "title": "Сборка страницы внутри сервиса объявлений",
+      "description": "Сервис объявлений сам собирает страницу: берёт объект из своей базы, а историю цен и ипотечные предложения запрашивает у двух других сервисов по очереди. У вызовов нет таймаутов, а падение любого источника возвращает ошибку всей страницы; сервис объектов к тому же зависит от чужих контрактов.",
+      "filename": "ListingPageService.java",
+      "language": "java",
+      "code": "package ru.estate.listing;\n\nimport java.util.List;\nimport org.springframework.core.ParameterizedTypeReference;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.client.RestClient;\n\n@Service\npublic class ListingPageService {\n    private final ListingRepository listings;\n    private final RestClient priceClient;\n    private final RestClient mortgageClient;\n\n    public ListingPageService(ListingRepository listings, RestClient.Builder builder) {\n        this.listings = listings;\n        this.priceClient = builder.clone().baseUrl(\"http://price-service:8080\").build();\n        this.mortgageClient = builder.clone().baseUrl(\"http://mortgage-service:8080\").build();\n    }\n\n    public ListingPage page(long propertyId) {\n        Listing listing = listings.findById(propertyId)\n                .orElseThrow(() -> new ListingNotFoundException(propertyId));\n        PriceHistory prices = priceClient.get()\n                .uri(\"/prices/{id}/history\", propertyId)\n                .retrieve().body(PriceHistory.class);\n        List<MortgageOffer> offers = mortgageClient.get()\n                .uri(\"/offers?propertyId={id}\", propertyId)\n                .retrieve().body(new ParameterizedTypeReference<List<MortgageOffer>>() {});\n        return new ListingPage(listing, prices, offers);\n    }\n}",
+      "problems": [
+        {
+          "title": "Задержка складывается",
+          "text": "Три источника опрашиваются последовательно; самый медленный ожидается после остальных, а мобильный клиент ждёт сумму задержек. Параллельный вызов сократил бы время до самого медленного."
+        },
+        {
+          "title": "Один сбой рушит страницу",
+          "text": "Ошибка сервиса ипотеки или цен прерывает запрос, хотя объект и остальные данные уже получены; таймаутов нет, поэтому зависший источник удерживает поток."
+        },
+        {
+          "title": "Граница сервиса размыта",
+          "text": "Сервис объявлений теперь знает контракты цен и ипотеки и должен менять релиз при их изменении; он отвечает за сборку чужого представления, а не только за свои данные."
+        },
+        {
+          "title": "Нет владельца представления",
+          "text": "Если клиенту понадобится другая комбинация полей, он либо вызывает те же сервисы сам, либо просит добавить параметр в этот метод; единого места, отвечающего за страницу, нет."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Отдельный композитор с WebClient и частичным ответом",
+      "description": [
+        "Композиция вынесена в отдельный сервис чтения: он не владеет данными, а знает, какие источники нужны странице. `PropertyDetailsComposer` отправляет три запроса одновременно через `WebClient` и объединяет их `Mono.zip`; у каждого вызова есть `timeout`. Объект обязателен, поэтому его ошибка прерывает запрос; история цен и ипотека считаются необязательными и заменяются секциями с `available = false`. Это позволяет показать страницу с пометкой о неполных данных вместо пустого экрана.",
+        "Если источники отвечают из разных моментов времени, композитор не даёт строгой согласованности; для больших выборок, сортировок и пагинации его in-memory join не подходит, и тогда строят материализованную read-модель (CQRS) или асинхронный агрегатор на событиях. Клиентская композиция остаётся разумной для двух-трёх простых и стабильных вызовов, но не когда контракты внутренних сервисов часто меняются. Композитор не считает ипотечную ставку и не меняет цену: правила принадлежат владельцам данных."
+      ],
+      "framework": "Spring Boot 3.x · Spring WebClient",
+      "files": [
+        {
+          "filename": "PropertyCompositionController.java",
+          "language": "java",
+          "code": "package ru.estate.composition;\n\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.PathVariable;\nimport org.springframework.web.bind.annotation.RestController;\nimport reactor.core.publisher.Mono;\n\n/**\n * Точка входа для страницы объявления в сервисе композиции.\n * Сервис не хранит данные и только делегирует сборку композитору.\n */\n@RestController\npublic class PropertyCompositionController {\n    private final PropertyDetailsComposer composer;\n\n    public PropertyCompositionController(PropertyDetailsComposer composer) {\n        this.composer = composer;\n    }\n\n    @GetMapping(\"/api/properties/{propertyId}\")\n    public Mono<PropertyPage> page(@PathVariable String propertyId) {\n        return composer.page(propertyId);\n    }\n}"
+        },
+        {
+          "filename": "PropertyDetailsComposer.java",
+          "language": "java",
+          "code": "package ru.estate.composition;\n\nimport java.time.Duration;\nimport java.util.List;\nimport org.springframework.core.ParameterizedTypeReference;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.reactive.function.client.WebClient;\nimport reactor.core.publisher.Mono;\n\n@Service\npublic class PropertyDetailsComposer {\n    private final WebClient listingClient;\n    private final WebClient priceClient;\n    private final WebClient mortgageClient;\n\n    public PropertyDetailsComposer(WebClient.Builder builder) {\n        this.listingClient = builder.clone().baseUrl(\"http://listing-service:8080\").build();\n        this.priceClient = builder.clone().baseUrl(\"http://price-service:8080\").build();\n        this.mortgageClient = builder.clone().baseUrl(\"http://mortgage-service:8080\").build();\n    }\n\n    public Mono<PropertyPage> page(String propertyId) {\n        Mono<Listing> listing = listingClient.get()\n                .uri(\"/listings/{id}\", propertyId)\n                .retrieve()\n                .bodyToMono(Listing.class)\n                .timeout(Duration.ofMillis(900));\n        Mono<PriceSection> prices = priceClient.get()\n                .uri(\"/prices/{id}/history\", propertyId)\n                .retrieve()\n                .bodyToMono(PriceHistory.class)\n                .timeout(Duration.ofMillis(900))\n                .map(PriceSection::available)\n                .onErrorResume(failure -> Mono.just(PriceSection.unavailable()));\n        Mono<MortgageSection> offers = mortgageClient.get()\n                .uri(\"/offers?propertyId={id}\", propertyId)\n                .retrieve()\n                .bodyToMono(new ParameterizedTypeReference<List<MortgageOffer>>() {})\n                .timeout(Duration.ofMillis(900))\n                .map(MortgageSection::available)\n                .onErrorResume(failure -> Mono.just(MortgageSection.unavailable()));\n        return Mono.zip(listing, prices, offers)\n                .map(values -> new PropertyPage(values.getT1(), values.getT2(), values.getT3()));\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Три формы композиции",
+          "text": "Клиентская композиция — клиент сам вызывает сервисы и склеивает ответы; она проста для двух-трёх стабильных вызовов, но складывает задержки, раскрывает внутренние API и дублирует правила по платформам. API Composition на сервере собирает данные в одном запросе и прячет топологию, но добавляет сервис-композитор и сетевой hop. Асинхронный агрегатор или материализованная проекция обновляет готовое представление по событиям и лучше подходит для сложных запросов, зато даёт eventual consistency и инфраструктуру."
+        },
+        {
+          "title": "Параллельность и таймауты",
+          "text": "`Mono.zip` подписывается на источники одновременно, поэтому задержка страницы определяется самым медленным, а не суммой. `timeout` нужен на каждом вызове: иначе зависший сервис удержит весь композит, а WebClient без ограничения ждёт ответа по умолчанию. В сервлетном стеке тот же эффект достигается `CompletableFuture` и ограниченным `Executor`, но блокирующие вызовы нельзя запускать в общем пуле без ограничений."
+        },
+        {
+          "title": "Деградация и контракт",
+          "text": "Необязательность источника определяет продукт или композитор, а не клиент. Ошибку необязательного вызова заменяют секцией с `available = false`, обязательный отказ может прерывать запрос. Пустой список без признака недоступности неотличим от «данных нет»; UI должен уметь показать неполный экран. Композитор не должен иметь собственных бизнес-правил: он только запрашивает и упаковывает."
+        },
+        {
+          "title": "Границы и ограничения",
+          "text": "In-memory join плохо масштабируется на большие наборы, фильтры, сортировки и пагинацию: нельзя применить `ORDER BY` и `LIMIT` к объединению ответов без выгрузки всего. Для таких запросов строят read-модель или асинхронный агрегатор. Композитор читает данные в разные моменты, поэтому не даёт строгой согласованности; если она нужна, API Composition не подходит."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Экран или API нуждается в данных из двух-пяти сервисов, и эти данные можно собрать в памяти по запросу.",
+      "Нет прямого доступа к чужим базам, а клиент не должен знать внутреннюю топологию.",
+      "Задержка важна, и вызовы можно выполнять параллельно с таймаутами.",
+      "Для сложных выборок планируется отдельная read-модель; простую страницу можно закрыть композицией."
+    ],
+    "whenNotToUse": [
+      "Нужны фильтрация, сортировка и пагинация по объединённым данным в большом объёме.",
+      "Нужна строгая согласованность или согласованный snapshot нескольких сервисов.",
+      "Данные принадлежат одному сервису: композитор добавит лишний hop и сложность.",
+      "Композиция должна выполнять бизнес-логику владельцев (расчёт цены, скоринг): правила начнут дублироваться."
+    ],
+    "pros": [
+      "Клиент получает один запрос и стабильное представление, не зная внутренних сервисов.",
+      "Параллельные вызовы и таймауты ограничивают задержку; композитор управляет деградацией.",
+      "Не нужны распределённые транзакции и копирование данных: читаются актуальные ответы владельцев.",
+      "Владельцы данных сохраняют свои правила, а композитор отвечает только за сборку."
+    ],
+    "cons": [
+      "In-memory join не масштабируется на большие объёмы, сортировки и пагинацию.",
+      "Дополнительный сервис и сетевой hop, которые нужно мониторить и масштабировать.",
+      "Данные из разных моментов времени, поэтому возможна рассогласованность.",
+      "Высокий риск превратить композитор в свалку бизнес-логики и зависимостей."
+    ],
+    "related": [
+      "database-per-service",
+      "bff",
+      "cqrs",
+      "api-gateway"
+    ]
+  },
+  {
+    "slug": "consumer-driven-contracts",
+    "tagline": "Контракт, написанный потребителем, становится тестом поставщика и заглушкой для клиента; переименование поля ломает сборку до того, как его увидит production.",
+    "summary": [
+      "Кабинет продавца показывает статус отправления, который отдаёт сервис грузовой компании. Без общего контракта каждая сторона проверяет только себя: потребитель тестирует свой клиент на придуманном JSON, поставщик — свой контроллер на собственных данных. Переименование `status` в `state` проходит все тесты и всплывает только у пользователей.",
+      "Подход Consumer-Driven Contracts делает границу явной: потребитель фиксирует нужные ему запрос, ответ и коды, а из контракта генерируются тест для поставщика и заглушка для потребителя. В Spring Cloud Contract контракт лежит в репозитории поставщика, плагин Verifier генерирует тест и публикует stub-артефакт, а Stub Runner поднимает его в тестах потребителя. Контракт проверяет совместимость формата и кодов, но не заменяет тесты бизнес-поведения."
+    ],
+    "tags": [
+      "Spring Cloud Contract",
+      "Тестирование",
+      "Контракты"
+    ],
+    "problem": {
+      "text": [
+        "Потребитель зависит от JSON-полей, заголовков и кодов ответа, но обычно не запускает сервис поставщика в своих тестах: он мокает HTTP-клиент или использует WireMock с вручную написанным ответом. Такой тест проверяет только десериализацию потребителя и повторяет предположения разработчика; реальный ответ поставщика может отличаться уже сегодня. Поставщик, в свою очередь, проверяет свои контроллеры и не знает, какие поля используют клиенты.",
+        "Интеграционный тест в общей среде дорог и нестабилен, а end-to-end перед релизом ловит поломку слишком поздно. Нужен артефакт, который одновременно служит проверяемым ожиданием потребителя и тестом поставщика; он должен быть маленьким, версионируемым и автоматически проверяться в обеих сборках."
+      ],
+      "symptoms": [
+        "Тесты потребителя проходят на заглушке, а в production поле приходит с другим именем или типом.",
+        "Поставщик узнаёт о несовместимом изменении от пользователей, а не из сборки.",
+        "Разные потребители поддерживают собственные ручные моки одного и того же API.",
+        "Изменение формата ответа не требует согласования и не видно в ревью API."
+      ]
+    },
+    "bad": {
+      "title": "Тест на придуманном ответе",
+      "description": "Тест потребителя сам придумывает JSON и проверяет десериализацию в свой DTO; он не обращается к настоящему контракту поставщика. Пока тест зелёный, поставщик может переименовать поле и изменить формат, а поломка проявится только в production.",
+      "filename": "ShipmentStatusClientTest.java",
+      "language": "java",
+      "code": "package ru.retail.seller.tracking;\n\nimport static org.assertj.core.api.Assertions.assertThat;\nimport static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;\nimport static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;\n\nimport org.junit.jupiter.api.Test;\nimport org.springframework.http.MediaType;\nimport org.springframework.test.web.client.MockRestServiceServer;\nimport org.springframework.web.client.RestClient;\n\nclass ShipmentStatusClientTest {\n\n    @Test\n    void readsStatusFromHandWrittenPayload() {\n        RestClient.Builder builder = RestClient.builder();\n        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();\n        server.expect(requestTo(\"http://tracking-service:8080/api/shipments/12345/status\"))\n                .andRespond(withSuccess(\"\"\"\n                        {\"shipmentId\":\"12345\",\"state\":\"IN_TRANSIT\",\"lastCheckpoint\":\"Казань\"}\n                        \"\"\", MediaType.APPLICATION_JSON));\n        RestClient client = builder.baseUrl(\"http://tracking-service:8080\").build();\n\n        ShipmentStatus status = client.get()\n                .uri(\"/api/shipments/12345/status\")\n                .retrieve()\n                .body(ShipmentStatus.class);\n\n        assertThat(status.state()).isEqualTo(\"IN_TRANSIT\");\n        server.verify();\n    }\n}",
+      "problems": [
+        {
+          "title": "Проверяется только сам потребитель",
+          "text": "`MockRestServiceServer` подставляет JSON, написанный в тесте; поставщик в проверке не участвует. Если он поменяет имена полей или тип статуса, тест останется зелёным, а клиент сломается в production."
+        },
+        {
+          "title": "Формат дублируется вручную",
+          "text": "Ожидаемый JSON живёт в каждом потребителе; при изменении API его правят в нескольких местах, и копии расходятся. Единого источника правды, который можно показать поставщику, нет."
+        },
+        {
+          "title": "Поставщик не видит требования",
+          "text": "Его тесты проверяют только собственные представления о контракте; он не узнает, что потребителю нужны `checkpoint` и `updatedAt`, и может удалить их без предупреждения."
+        },
+        {
+          "title": "Заглушка не соответствует реальности",
+          "text": "Ручной ответ удобен, но не генерируется из контракта; в CI нет шага, который сверил бы его с текущей версией API. Тест создаёт ложную уверенность в совместимости."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Контракт, тест поставщика и stub для потребителя",
+      "description": [
+        "Контракт хранится в репозитории поставщика рядом с контроллером (по умолчанию `src/test/resources/contracts`) и описывает только те поля, которые использует потребитель. Плагин `spring-cloud-contract-maven-plugin` с зависимостью `spring-cloud-starter-contract-verifier` читает YAML, генерирует тест, который отправляет запрос в приложение поставщика и проверяет ответ, и публикует stub-артефакт. Базовый класс `TrackingContractBase` поднимает `MockMvc` и связывает его с RestAssuredMockMvc, чтобы сгенерированный тест работал с реальным контекстом; в плагине задаются `testFramework = JUNIT5` и `baseClassForTests`.",
+        "Потребитель добавляет `spring-cloud-starter-contract-stub-runner` и аннотацию `@AutoConfigureStubRunner` с идентификатором stub-артефакта: Stub Runner скачивает или поднимает заглушку и запускает WireMock с ответами из контракта. Тест потребителя теперь проверяет клиент на том же формате, который обязан отдавать поставщик; при изменении контракта обе сборки должны быть обновлены. Это consumer-driven подход: потребитель формулирует нужду, а поставщик подтверждает её тестом; контракт при этом не заменяет интеграционные и сквозные тесты."
+      ],
+      "framework": "Spring Boot 3.x · Spring Cloud Contract",
+      "files": [
+        {
+          "filename": "shouldReturnShipmentStatus.yml",
+          "language": "yaml",
+          "code": "description: \"Кабинет продавца получает статус отправления и последнюю точку маршрута\"\n\nrequest:\n  method: GET\n  url: /api/shipments/12345/status\n  headers:\n    Accept: application/json\n\nresponse:\n  status: 200\n  headers:\n    Content-Type: application/json\n  body:\n    shipmentId: \"12345\"\n    status: \"IN_TRANSIT\"\n    checkpoint: \"Казань\"\n    updatedAt: \"2026-02-10T08:15:00Z\"\n  matchers:\n    body:\n      - path: $.updatedAt\n        type: by_regex\n        value: \"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\""
+        },
+        {
+          "filename": "TrackingContractBase.java",
+          "language": "java",
+          "code": "package ru.freight.tracking.contract;\n\nimport io.restassured.module.mockmvc.RestAssuredMockMvc;\nimport org.junit.jupiter.api.BeforeEach;\nimport org.springframework.beans.factory.annotation.Autowired;\nimport org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;\nimport org.springframework.boot.test.context.SpringBootTest;\nimport org.springframework.test.web.servlet.MockMvc;\n\n@SpringBootTest\n@AutoConfigureMockMvc\npublic abstract class TrackingContractBase {\n\n    private MockMvc mockMvc;\n\n    @Autowired\n    void setMockMvc(MockMvc mockMvc) {\n        this.mockMvc = mockMvc;\n    }\n\n    @BeforeEach\n    void setUpRestAssured() {\n        RestAssuredMockMvc.mockMvc(mockMvc);\n    }\n}"
+        },
+        {
+          "filename": "ShipmentStatusContractTest.java",
+          "language": "java",
+          "code": "package ru.retail.seller.tracking;\n\nimport static org.assertj.core.api.Assertions.assertThat;\n\nimport org.junit.jupiter.api.Test;\nimport org.springframework.boot.test.context.SpringBootTest;\nimport org.springframework.cloud.contract.stubrunner.StubRunnerProperties;\nimport org.springframework.cloud.contract.stubrunner.spring.AutoConfigureStubRunner;\nimport org.springframework.web.client.RestClient;\n\n@SpringBootTest\n@AutoConfigureStubRunner(\n        ids = \"ru.freight:tracking-service:1.0.0:stubs:8089\",\n        stubsMode = StubRunnerProperties.StubsMode.LOCAL)\nclass ShipmentStatusContractTest {\n\n    private final RestClient trackingClient = RestClient.create(\"http://localhost:8089\");\n\n    @Test\n    void readsStatusFromProducerStub() {\n        ShipmentStatus status = trackingClient.get()\n                .uri(\"/api/shipments/{id}/status\", \"12345\")\n                .retrieve()\n                .body(ShipmentStatus.class);\n\n        assertThat(status.status()).isEqualTo(\"IN_TRANSIT\");\n        assertThat(status.checkpoint()).isEqualTo(\"Казань\");\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Кто и что фиксирует",
+          "text": "Потребитель описывает только используемые поля, коды и заголовки; контракт лежит у поставщика или в общем репозитории и ревьюится вместе с API. Он не должен повторять всю схему: маленькая поверхность реже ломается и легче поддерживается. Изменения, ломающие потребителя (удаление поля, смена типа, новый обязательный параметр), проходят через обновление контракта и версию API."
+        },
+        {
+          "title": "Генерация теста и stubs",
+          "text": "Плагин Spring Cloud Contract Verifier читает YAML/Groovy, генерирует тест поставщика и stub JAR. Тест выполняется на реальном контроллере через `MockMvc` или `WebTestClient`; stub содержит ответы для WireMock. Потребитель подключает Stub Runner и `@AutoConfigureStubRunner`: заглушка стартует в тесте, поэтому проверяется именно тот JSON, который согласовали. `stubsPerConsumer = true` позволяет разным потребителям получать разные наборы стабов, если их ожидания расходятся."
+        },
+        {
+          "title": "JUnit 5 и версии",
+          "text": "В Boot 3 контрактные тесты обычно на JUnit 5, поэтому в Maven-плагине задают `testFramework = JUNIT5` и базовый класс с `MockMvc`; иначе сгенерированный тест может не запустить настройку. В consumer CI указывают версию stub-артефакта, а не `+`, чтобы тест не зависел от последнего опубликованного билда; для скачивания из репозитория используется `StubsMode.REMOTE`, для локальной сборки — `LOCAL`."
+        },
+        {
+          "title": "Что контракт не проверяет",
+          "text": "Он проверяет совместимость запроса и ответа на границе, но не бизнес-правила, авторизацию, работу с базой и сквозной сценарий. Заглушка не доказывает, что поставщик доступен и корректен под нагрузкой. Если менять контракт при каждом изменении реализации, тесты превратятся в дублирование и потеряют смысл; контракт должен быть стабильным и версионируемым."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Между потребителем и поставщиком есть явная HTTP-граница, стороны релизятся независимо, и поломка формата дорога.",
+      "Несколько потребителей используют один API, и нужно фиксировать только нужные им поля.",
+      "Поставщик готов держать тесты контракта в CI и публиковать stub-артефакт.",
+      "Потребителю нужны быстрые изолированные тесты без общей среды, но с реальным форматом ответов."
+    ],
+    "whenNotToUse": [
+      "Потребитель и поставщик — один сервис или деплоятся только вместе: обычный интеграционный тест проще.",
+      "Нужно проверить бизнес-логику, авторизацию, БД или сквозной сценарий: контракт этого не делает.",
+      "Команды не готовы поддерживать контракты и версии stubs; устаревшие заглушки дадут ложную уверенность.",
+      "API меняется без версионирования и договорённости о совместимости: контракт лишь зафиксирует хаос, сначала нужна дисциплина."
+    ],
+    "pros": [
+      "Несовместимость обнаруживается в CI до релиза, а не у пользователей.",
+      "Consumer-тесты быстрые и не зависят от доступности живого поставщика.",
+      "Контракт служит исполняемой документацией и фиксирует только нужные поля.",
+      "Стороны могут разрабатываться параллельно, используя stub-артефакт."
+    ],
+    "cons": [
+      "Нужны поддержка контрактов, версий stubs и отдельная настройка CI.",
+      "Проверяется совместимость формата, но не бизнес-поведение и сквозные сценарии.",
+      "Жёсткие ожидания и лишние поля дают ложные поломки при безобидных изменениях.",
+      "Несколько потребителей усложняют управление стабами и версиями; заглушка может отстать от поставщика."
+    ],
+    "related": [
+      "api-gateway",
+      "api-composition",
+      "database-per-service",
+      "bff"
+    ]
+  }
+]

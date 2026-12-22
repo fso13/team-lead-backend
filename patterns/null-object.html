@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Null Object (Нулевой объект) — Атлас паттернов</title>
+  <meta name="description" content="Отключённая фискализация не заставляет каждый сервис проверять null: в контексте появляется NoOp-реализация.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Null Object (Нулевой объект) — Атлас паттернов">
+  <meta property="og:description" content="Отключённая фискализация не заставляет каждый сервис проверять null: в контексте появляется NoOp-реализация.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Null Object (Нулевой объект) — Атлас паттернов">
+  <meta name="twitter:description" content="Отключённая фискализация не заставляет каждый сервис проверять null: в контексте появляется NoOp-реализация.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-behavioral">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html" aria-current="page">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/behavioral.html" aria-current="page">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/behavioral.html">Поведенческие паттерны</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Null Object (Нулевой объект)</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/behavioral.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.8"/><path d="M6.5 10v4.2A2.8 2.8 0 0 0 9.3 17h4.4"/><rect x="14" y="14" width="7" height="7" rx="1.8"/><path d="M17.5 14V9.8A2.8 2.8 0 0 0 14.7 7h-1.2"/></svg>
+              <span>Поведенческие паттерны</span>
+            </a>
+            
+            <span class="level-pill level-pill--medium">Средний</span>
+            <span class="article-hero__variants"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>2 варианта кода</span></span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин чтения</span></span>
+          </div>
+          <h1>Null Object (Нулевой объект)</h1>
+          <p class="article-hero__lede">Отключённая фискализация не заставляет каждый сервис проверять null: в контексте появляется NoOp-реализация.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">GoF</span><span class="tag-chip">Spring Boot</span><span class="tag-chip">Интеграции</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="null-object" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/behavioral.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">8 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Фискализация чеков в ОФД может быть выключена у небольшого магазина или временно недоступна. Если интеграция необязательна, её клиент приходит как <code>null</code>, и каждый вызов обрастает проверками.</p><p>Null Object даёт нейтральную реализацию интерфейса, которую можно внедрить как обычный бин. В Spring выбор между боевой и пустой реализацией удобно делать в автоконфигурации: собственный бин пользователя имеет приоритет, а <code>@ConditionalOnMissingBean</code> подставляет NoOp, если ничего не найдено.</p>
+          </div>
+
+          <figure class="pattern-diagram" id="diagram" aria-labelledby="diagram-title">
+    <div class="pattern-diagram__head">
+      <div>
+        <p class="pattern-diagram__eyebrow"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Схема</span></p>
+        <h2 class="pattern-diagram__title" id="diagram-title">Отключённая фискализация — не null</h2>
+      </div>
+      <span class="pattern-diagram__category">Поведенческие</span>
+    </div>
+    <div class="pattern-diagram__canvas"><svg class="pattern-diagram__svg" viewBox="0 0 820 360" role="img" aria-labelledby="svg-title-null-object svg-desc-null-object" preserveAspectRatio="xMidYMid meet">
+    <title id="svg-title-null-object">Отключённая фискализация — не null</title>
+    <desc id="svg-desc-null-object">`CheckoutService` всегда вызывает `Fiscalizer`, а `NoOpFiscalizer` просто ничего не делает. Ветки `if (fiscalizer != null)` исчезают, а реальная реализация подключается профилем или автоконфигурацией.</desc>
+    <defs><marker id="arrow-null-object-ink" class="diagram-marker diagram-marker--ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-null-object-accent" class="diagram-marker diagram-marker--accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-null-object-muted" class="diagram-marker diagram-marker--muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-null-object-good" class="diagram-marker diagram-marker--good" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-null-object-warn" class="diagram-marker diagram-marker--warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-null-object-danger" class="diagram-marker diagram-marker--danger" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker></defs>
+    <g class="diagram-panels"></g>
+    <g class="diagram-edges"><path class="diagram-edge diagram-edge--accent" d="M 218 187 L 270 182" marker-end="url(#arrow-null-object-accent)"/><path class="diagram-edge diagram-edge--muted diagram-edge--dashed" d="M 530 74 L 460 182" marker-end="url(#arrow-null-object-muted)"/><path class="diagram-edge diagram-edge--muted diagram-edge--dashed" d="M 530 264 L 460 182" marker-end="url(#arrow-null-object-muted)"/></g>
+    <g class="diagram-nodes"><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="28" y="148" width="190" height="78" rx="14"/>
+    
+    <text class="diagram-node__tag" x="123" y="171.9" text-anchor="middle">КЛИЕНТ</text><text class="diagram-node__title" x="123" y="189.6" text-anchor="middle" font-size="14.2">CheckoutService</text><text class="diagram-node__subtitle" x="123" y="207.1" text-anchor="middle" font-size="10.9">fiscalize(receipt)</text>
+  </g><g class="diagram-node diagram-node--core">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="270" y="140" width="190" height="84" rx="14"/>
+    
+    <text class="diagram-node__tag" x="365" y="166.9" text-anchor="middle">ПОРТ</text><text class="diagram-node__title" x="365" y="184.6" text-anchor="middle" font-size="14.2">Fiscalizer</text><text class="diagram-node__subtitle" x="365" y="202.1" text-anchor="middle" font-size="10.9">register(receipt)</text>
+  </g><g class="diagram-node diagram-node--accent">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="530" y="38" width="220" height="72" rx="14"/>
+    
+    <text class="diagram-node__tag" x="640" y="58.9" text-anchor="middle">РЕАЛЬНАЯ РЕАЛИЗАЦИЯ</text><text class="diagram-node__title" x="640" y="76.6" text-anchor="middle" font-size="14.2">OfdFiscalizer</text><text class="diagram-node__subtitle" x="640" y="94.1" text-anchor="middle" font-size="10.9">делегирует ОФД</text>
+  </g><g class="diagram-node diagram-node--muted">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="530" y="228" width="220" height="72" rx="14"/>
+    
+    <text class="diagram-node__tag" x="640" y="248.9" text-anchor="middle">NULL OBJECT</text><text class="diagram-node__title" x="640" y="266.6" text-anchor="middle" font-size="14.2">NoOpFiscalizer</text><text class="diagram-node__subtitle" x="640" y="284.1" text-anchor="middle" font-size="10.9">ничего не делает</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--note" x="28" y="276" width="420" height="48" rx="10"/>
+    
+    <text class="diagram-node__title" x="238" y="304.1" text-anchor="middle" font-size="12.2">Никаких проверок на null в сценарии</text>
+  </g></g>
+    <g class="diagram-edge-labels"><text class="diagram-edge-label diagram-edge-label--mono" x="244" y="184.5" text-anchor="middle"><tspan x="244" dy="0">fiscalize</tspan></text></g>
+    <g class="diagram-texts"></g>
+  </svg></div>
+    <figcaption class="pattern-diagram__caption"><code>CheckoutService</code> всегда вызывает <code>Fiscalizer</code>, а <code>NoOpFiscalizer</code> просто ничего не делает. Ветки <code>if (fiscalizer != null)</code> исчезают, а реальная реализация подключается профилем или автоконфигурацией.</figcaption>
+  </figure>
+
+          
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>В коде фискализация — необязательная внешняя система. Одни сервисы принимают её как nullable-зависимость, другие проверяют <code>if (client != null)</code>, третьи забывают.</p><p>Пути с интеграцией и без неё начинают различаться; тесты множатся, а пропущенная проверка приводит к <code>NullPointerException</code> в продакшене. При этом сам факт отключённой фискализации теряется в логике.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>В сервисах разбросаны проверки <code>fiscalClient != null</code>.</li><li>Часть зависимостей объявлена как <code>@Autowired(required = false)</code>.</li><li>Поведение без интеграции отличается от поведения с ней, хотя операция должна оставаться одинаковой.</li><li>Отключение флага не видно ни в метриках, ни в health.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Nullable-зависимость и проверки</h3>
+            <p class="article-section__lede">Сервис принимает необязательный клиент ОФД и проверяет его на null перед каждым вызовом. При отключённой интеграции ветка просто пропускается.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">CheckoutService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-null-object-bad" aria-label="Копировать код из файла CheckoutService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: CheckoutService.java"><code id="code-null-object-bad" class="language-java">@Service
+public class CheckoutService {
+    private final OrderRepository orders;
+    private final OfdClient ofdClient;
+
+    public CheckoutService(OrderRepository orders,
+                           @Autowired(required = false) OfdClient ofdClient) {
+        this.orders = orders;
+        this.ofdClient = ofdClient;
+    }
+
+    @Transactional
+    public void pay(long orderId) {
+        Order order = orders.findById(orderId).orElseThrow();
+        order.markPaid();
+        if (ofdClient != null) {
+            ofdClient.sendReceipt(order.id(), order.total(), Instant.now());
+        }
+    }
+
+    @Transactional
+    public void refund(long orderId) {
+        Order order = orders.findById(orderId).orElseThrow();
+        order.markRefunded();
+        if (ofdClient != null) {
+            ofdClient.sendCorrection(order.id(), order.total(), Instant.now());
+        }
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Проверка повторяется</strong>
+          <p>Каждый новый метод оплаты или возврата снова пишет <code>if (ofdClient != null)</code>; забытая проверка превращается в NPE.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Ветвление вместо полиморфизма</strong>
+          <p>Клиенты обязаны знать, что интеграция может отсутствовать; в доменной логике появляются технические ветки. Тесты должны покрывать оба варианта каждого метода.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Отключение незаметно</strong>
+          <p>Если флаг выключен, заказы проходят без чека, и никто об этом не узнаёт. Нет единой точки, где можно добавить метрику или health-проверку.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <p class="article-section__lede solution-intro">Один и тот же приём — в двух исполнениях: сначала на чистой Java, затем в Spring Boot.</p>
+            <div class="solution-variants" data-variants>
+              <div class="variant-tabs" role="tablist" aria-label="Варианты реализации">
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-plain" aria-selected="true" aria-controls="variant-panel-plain" tabindex="0" data-variant-tab="plain">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Без Spring</span>
+                </button>
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-spring" aria-selected="false" aria-controls="variant-panel-spring" tabindex="-1" data-variant-tab="spring">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot</span>
+                </button>
+              </div>
+              <div class="variant-panel" id="variant-panel-plain" role="tabpanel" aria-labelledby="variant-tab-plain" data-variant-panel="plain">
+                <h3 class="case-title">NoOp-реализация вместо null-проверок</h3>
+    <div class="article-prose">
+      <p><code>Fiscalizer</code> — порт с двумя операциями. <code>OfdFiscalizer</code> переводит их в <code>OfdClient</code>, а <code>NoOpFiscalizer</code> ничего не делает; <code>CheckoutService</code> зависит только от интерфейса и не проверяет его на <code>null</code>. Выбор реализации вынесен в <code>createFiscalizer</code>: включённый флаг создаёт боевой адаптер, выключенный — no-op.</p><p>В <code>main</code> создаются in-memory заказы и записывающий клиент ОФД; для первого заказа фискализация включена, для второго используется пустая реализация. Без автоконфигурации флаг обрабатывается обычным условием в composition root. Получатель вызова не знает, выключена ли интеграция, а число вызовов ОФД показывает разницу.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Java 21 · без Spring</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">Fiscalizer.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-null-object-plain-0" aria-label="Копировать код из файла Fiscalizer.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): Fiscalizer.java"><code id="code-null-object-plain-0" class="language-java">import java.time.Instant;
+
+public interface Fiscalizer {
+    void registerReceipt(Receipt receipt);
+
+    void registerCorrection(Receipt receipt);
+
+    record Receipt(long orderId, long total, Instant issuedAt) {
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">Fiscalizers.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-null-object-plain-1" aria-label="Копировать код из файла Fiscalizers.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): Fiscalizers.java"><code id="code-null-object-plain-1" class="language-java">import java.time.Instant;
+
+interface OfdClient {
+    void sendReceipt(long orderId, long total, Instant issuedAt);
+
+    void sendCorrection(long orderId, long total, Instant issuedAt);
+}
+
+final class OfdFiscalizer implements Fiscalizer {
+    private final OfdClient client;
+
+    OfdFiscalizer(OfdClient client) {
+        this.client = client;
+    }
+
+    @Override
+    public void registerReceipt(Fiscalizer.Receipt receipt) {
+        client.sendReceipt(receipt.orderId(), receipt.total(), receipt.issuedAt());
+    }
+
+    @Override
+    public void registerCorrection(Fiscalizer.Receipt receipt) {
+        client.sendCorrection(receipt.orderId(), receipt.total(), receipt.issuedAt());
+    }
+}
+
+final class NoOpFiscalizer implements Fiscalizer {
+    @Override
+    public void registerReceipt(Fiscalizer.Receipt receipt) {
+    }
+
+    @Override
+    public void registerCorrection(Fiscalizer.Receipt receipt) {
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">CheckoutService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-null-object-plain-2" aria-label="Копировать код из файла CheckoutService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): CheckoutService.java"><code id="code-null-object-plain-2" class="language-java">import java.time.Instant;
+import java.util.Optional;
+
+public final class CheckoutService {
+    private final OrderRepository orders;
+    private final Fiscalizer fiscalizer;
+
+    public CheckoutService(OrderRepository orders, Fiscalizer fiscalizer) {
+        this.orders = orders;
+        this.fiscalizer = fiscalizer;
+    }
+
+    public void pay(long orderId) {
+        Order order = load(orderId);
+        order.markPaid();
+        orders.save(order);
+        fiscalizer.registerReceipt(
+                new Fiscalizer.Receipt(order.id(), order.total(), Instant.now()));
+    }
+
+    public void refund(long orderId) {
+        Order order = load(orderId);
+        order.markRefunded();
+        orders.save(order);
+        fiscalizer.registerCorrection(
+                new Fiscalizer.Receipt(order.id(), order.total(), Instant.now()));
+    }
+
+    private Order load(long orderId) {
+        return orders.find(orderId)
+                .orElseThrow(() -&gt; new IllegalArgumentException(
+                        &quot;Заказ не найден: &quot; + orderId));
+    }
+}
+
+interface OrderRepository {
+    Optional&lt;Order&gt; find(long id);
+
+    void save(Order order);
+}
+
+final class Order {
+    private final long id;
+    private final long total;
+    private boolean paid;
+    private boolean refunded;
+
+    Order(long id, long total) {
+        this.id = id;
+        this.total = total;
+    }
+
+    long id() {
+        return id;
+    }
+
+    long total() {
+        return total;
+    }
+
+    void markPaid() {
+        if (paid || refunded) {
+            throw new IllegalStateException(&quot;Заказ уже оплачен или возвращён: &quot; + id);
+        }
+        paid = true;
+    }
+
+    void markRefunded() {
+        if (!paid || refunded) {
+            throw new IllegalStateException(
+                    &quot;Возврат возможен только для оплаченного заказа: &quot; + id);
+        }
+        refunded = true;
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">FiscalizationDemo.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-null-object-plain-3" aria-label="Копировать код из файла FiscalizationDemo.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): FiscalizationDemo.java"><code id="code-null-object-plain-3" class="language-java">import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+public final class FiscalizationDemo {
+    public static void main(String[] args) {
+        InMemoryOrderRepository orders = new InMemoryOrderRepository();
+        orders.save(new Order(1L, 5_400L));
+        orders.save(new Order(2L, 2_700L));
+
+        RecordingOfdClient client = new RecordingOfdClient();
+        CheckoutService enabled = new CheckoutService(orders, createFiscalizer(true, client));
+        enabled.pay(1L);
+        enabled.refund(1L);
+
+        CheckoutService disabled = new CheckoutService(orders, createFiscalizer(false, client));
+        disabled.pay(2L);
+
+        System.out.println(&quot;Вызовов ОФД: &quot; + client.calls().size());
+        client.calls().forEach(System.out::println);
+    }
+
+    private static Fiscalizer createFiscalizer(boolean enabled, OfdClient client) {
+        return enabled ? new OfdFiscalizer(client) : new NoOpFiscalizer();
+    }
+}
+
+final class RecordingOfdClient implements OfdClient {
+    private final List&lt;String&gt; calls = new ArrayList&lt;&gt;();
+
+    @Override
+    public void sendReceipt(long orderId, long total, Instant issuedAt) {
+        calls.add(&quot;receipt: order=&quot; + orderId + &quot;, total=&quot; + total);
+    }
+
+    @Override
+    public void sendCorrection(long orderId, long total, Instant issuedAt) {
+        calls.add(&quot;correction: order=&quot; + orderId + &quot;, total=&quot; + total);
+    }
+
+    List&lt;String&gt; calls() {
+        return List.copyOf(calls);
+    }
+}
+
+final class InMemoryOrderRepository implements OrderRepository {
+    private final Map&lt;Long, Order&gt; orders = new LinkedHashMap&lt;&gt;();
+
+    @Override
+    public Optional&lt;Order&gt; find(long id) {
+        return Optional.ofNullable(orders.get(id));
+    }
+
+    @Override
+    public void save(Order order) {
+        orders.put(order.id(), order);
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Нет проверок на null</strong>
+          <p><code>CheckoutService</code> всегда вызывает методы <code>Fiscalizer</code>; пустая реализация безопасно ничего не делает.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Выбор виден в сборке</strong>
+          <p>Флаг и создание реализации находятся в <code>main</code>; можно подставить другой адаптер или тестовый двойник.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Интеграция изолирована</strong>
+          <p>Включение и отключение не меняют код оплаты и возврата.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Что теряем</strong>
+          <p>NoOp может скрыть ошибку конфигурации: если ОФД обязателен, отсутствие вызовов заметят только по метрикам и логам.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+              <div class="variant-panel" id="variant-panel-spring" role="tabpanel" aria-labelledby="variant-tab-spring" data-variant-panel="spring" hidden>
+                <h3 class="case-title">NoOp-реализация и <code>@ConditionalOnMissingBean</code></h3>
+    <div class="article-prose">
+      <p><code>Fiscalizer</code> — порт с двумя операциями; <code>OfdFiscalizer</code> делегирует настоящему адаптеру, а <code>NoOpFiscalizer</code> ничего не делает. Сервис оплаты зависит только от интерфейса и никогда не проверяет его на <code>null</code>.</p><p>Автоконфигурация выбирает реализацию по свойству <code>fiscalization.enabled</code>. Два взаимоисключающих <code>@Bean</code> с <code>@ConditionalOnMissingBean</code> оставляют боевой бин, если пользователь сам объявил <code>Fiscalizer</code>, и подставляют NoOp, когда интеграция выключена.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.x · Autoconfiguration</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">Fiscalizer.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-null-object-spring-0" aria-label="Копировать код из файла Fiscalizer.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): Fiscalizer.java"><code id="code-null-object-spring-0" class="language-java">public interface Fiscalizer {
+    void registerReceipt(Receipt receipt);
+    void registerCorrection(Receipt receipt);
+
+    record Receipt(long orderId, long total, Instant issuedAt) {
+    }
+}
+
+interface OfdClient {
+    void sendReceipt(long orderId, long total, Instant issuedAt);
+    void sendCorrection(long orderId, long total, Instant issuedAt);
+}
+
+final class NoOpFiscalizer implements Fiscalizer {
+    @Override
+    public void registerReceipt(Receipt receipt) {
+    }
+
+    @Override
+    public void registerCorrection(Receipt receipt) {
+    }
+}
+
+final class OfdFiscalizer implements Fiscalizer {
+    private final OfdClient client;
+
+    OfdFiscalizer(OfdClient client) {
+        this.client = client;
+    }
+
+    @Override
+    public void registerReceipt(Receipt receipt) {
+        client.sendReceipt(receipt.orderId(), receipt.total(), receipt.issuedAt());
+    }
+
+    @Override
+    public void registerCorrection(Receipt receipt) {
+        client.sendCorrection(receipt.orderId(), receipt.total(), receipt.issuedAt());
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">FiscalizationAutoConfiguration.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-null-object-spring-1" aria-label="Копировать код из файла FiscalizationAutoConfiguration.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): FiscalizationAutoConfiguration.java"><code id="code-null-object-spring-1" class="language-java">/**
+ * Автоконфигурация фискализации: боевой бин или NoOp по свойству.
+ */
+@AutoConfiguration
+public class FiscalizationAutoConfiguration {
+    @Bean
+    @ConditionalOnMissingBean(Fiscalizer.class)
+    @ConditionalOnProperty(prefix = &quot;fiscalization&quot;, name = &quot;enabled&quot;,
+            havingValue = &quot;false&quot;, matchIfMissing = true)
+    Fiscalizer noOpFiscalizer() {
+        return new NoOpFiscalizer();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(Fiscalizer.class)
+    @ConditionalOnProperty(prefix = &quot;fiscalization&quot;, name = &quot;enabled&quot;, havingValue = &quot;true&quot;)
+    Fiscalizer ofdFiscalizer(OfdClient client) {
+        return new OfdFiscalizer(client);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">CheckoutService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-null-object-spring-2" aria-label="Копировать код из файла CheckoutService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): CheckoutService.java"><code id="code-null-object-spring-2" class="language-java">@Service
+public class CheckoutService {
+    private final OrderRepository orders;
+    private final Fiscalizer fiscalizer;
+
+    public CheckoutService(OrderRepository orders, Fiscalizer fiscalizer) {
+        this.orders = orders;
+        this.fiscalizer = fiscalizer;
+    }
+
+    @Transactional
+    public void pay(long orderId) {
+        Order order = orders.findById(orderId).orElseThrow();
+        order.markPaid();
+        fiscalizer.registerReceipt(
+                new Fiscalizer.Receipt(order.id(), order.total(), Instant.now()));
+    }
+
+    @Transactional
+    public void refund(long orderId) {
+        Order order = orders.findById(orderId).orElseThrow();
+        order.markRefunded();
+        fiscalizer.registerCorrection(
+                new Fiscalizer.Receipt(order.id(), order.total(), Instant.now()));
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>NoOp — полноценный объект</strong>
+          <p>Он реализует контракт и принимает вызовы, поэтому вызывающий код не ветвится. Это не <code>null</code> и не исключение: поведение «ничего не делать» должно быть осознанным и, желательно, наблюдаемым.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Условия и порядок</strong>
+          <p><code>@ConditionalOnMissingBean</code> рассчитан на автоконфигурацию, которая обрабатывается после пользовательских бинов; в обычной <code>@Configuration</code> порядок регистрации делает условие хрупким. Класс автоконфигурации нужно зарегистрировать в <code>META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports</code>.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Флаг и fail-fast</strong>
+          <p>При <code>fiscalization.enabled=false</code> создаётся NoOp, при <code>true</code> — боевой <code>Fiscalizer</code>, которому нужен <code>OfdClient</code>; его отсутствие должно падать на старте, а не тихо откатываться в NoOp. Разделяйте «интеграция выключена» и «интеграция сломана».</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Наблюдаемость</strong>
+          <p>Пустой объект скрывает отсутствие интеграции. Добавьте метрику, health indicator или лог при создании NoOp; для критичных операций, где чек обязателен, NoOp неуместен — лучше явный отказ.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Интеграция действительно опциональна, и отсутствие поведения допустимо.</li><li>Нужно убрать null-проверки из вызывающего кода и унифицировать сценарии.</li><li>Реализация выбирается конфигурацией, профилем или наличием бина.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>Отсутствие интеграции должно быть ошибкой, а не тихим бездействием.</li><li>Метод должен возвращать результат, отсутствие которого нельзя игнорировать; лучше <code>Optional</code> или явное исключение.</li><li>NoOp скрывает проблему в безопасности, платежах или аудите, где нужна заметная деградация.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Исчезают null-проверки и ветки в вызывающем коде.</li><li>Поведение без интеграции задано в одном месте.</li><li>Spring-конфигурация позволяет выбрать реализацию без правки сервисов.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Отсутствие интеграции легко не заметить.</li><li>NoOp добавляет класс и требует дисциплины в конфигурации.</li><li>Не подходит, когда операция обязательна; там лучше явный отказ.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-structural" data-slug="adapter" data-category="structural" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/adapter.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Структурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Adapter (Адаптер)</h3>
+      <p class="pattern-card__tagline">Адаптер переводит вызовы доменного порта в API legacy-клиента, чтобы бизнес-код не знал о его типах, кодах ответа и исключениях.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-principles" data-slug="dependency-inversion" data-category="principles" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/dependency-inversion.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Dependency Inversion (DIP)</h3>
+      <p class="pattern-card__tagline">Бизнес-логика не должна знать, что под ней MySQL: пусть склад зависит от собственного порта, а адаптер — от него.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-creational" data-slug="factory-method" data-category="creational" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/factory-method.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Порождающие</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Factory Method (Фабричный метод)</h3>
+      <p class="pattern-card__tagline">Фабричный метод прячет выбор конкретного класса за одним методом создания, чтобы новый канал уведомлений не требовал правки сценария отправки.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-creational" data-slug="singleton" data-category="creational" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/singleton.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Порождающие</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Singleton (Одиночка)</h3>
+      <p class="pattern-card__tagline">Один экземпляр на приложение нужен не для глобальной точки доступа, а чтобы один ресурс жил в одном жизненном цикле и был явной зависимостью.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/visitor.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий разбор</span>
+      <strong>Visitor (Посетитель)</strong>
+    </a>
+    <span></span>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

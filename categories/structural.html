@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Структурные паттерны — Атлас паттернов</title>
+  <meta name="description" content="Как собирать объекты в более крупные структуры, сохраняя гибкость. Семь классических паттернов GoF — от Adapter до Proxy.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Структурные паттерны — Атлас паттернов">
+  <meta property="og:description" content="Как собирать объекты в более крупные структуры, сохраняя гибкость. Семь классических паттернов GoF — от Adapter до Proxy.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Структурные паттерны — Атлас паттернов">
+  <meta name="twitter:description" content="Как собирать объекты в более крупные структуры, сохраняя гибкость. Семь классических паттернов GoF — от Adapter до Proxy.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-category theme-structural">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html" aria-current="page">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/structural.html" aria-current="page">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <section class="page-hero page-hero--category">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Структурные паттерны</span></nav>
+        <div class="page-hero__grid">
+          <div class="page-hero__copy">
+            <p class="eyebrow"><span class="eyebrow__dot"></span>Категория 03</p>
+            <h1>Структурные паттерны</h1>
+            <p class="page-hero__lede">Как собирать объекты в более крупные структуры, сохраняя гибкость. Семь классических паттернов GoF — от Adapter до Proxy.</p>
+            <div class="page-hero__meta">
+              <span class="meta-pill">7 материалов</span>
+              
+              <span class="meta-pill meta-pill--variants">2 варианта кода</span>
+            </div>
+          </div>
+          <div class="page-hero__visual" aria-hidden="true">
+            <span class="page-hero__icon"><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 2.5 9 4.8-9 4.8-9-4.8z"/><path d="m3.5 11.6 8.5 4.5 8.5-4.5M3.5 16.2l8.5 4.5 8.5-4.5"/></svg></span>
+            <span class="page-hero__num">07</span>
+            <span class="page-hero__unit">материалов</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="category-body">
+      <div class="container">
+        <h2 class="sr-only">Материалы раздела</h2><div class="cards-grid cards-grid--category"><article class="pattern-card theme-structural" data-slug="adapter" data-category="structural" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/adapter.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">01 / 07</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Adapter (Адаптер)</h3>
+      <p class="pattern-card__tagline">Адаптер переводит вызовы доменного порта в API legacy-клиента, чтобы бизнес-код не знал о его типах, кодах ответа и исключениях.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="bridge" data-category="structural" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/bridge.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">02 / 07</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Bridge (Мост)</h3>
+      <p class="pattern-card__tagline">Мост разводит два независимых измерения — тип сообщения и канал доставки — по разным иерархиям, чтобы их комбинации не превращались во взрыв классов.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="composite" data-category="structural" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/composite.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">03 / 07</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Composite (Компоновщик)</h3>
+      <p class="pattern-card__tagline">Компоновщик позволяет клиенту обращаться с отдельным блюдом и целым разделом меню одинаково, а рекурсивные операции выполняются на каждом узле дерева.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="decorator" data-category="structural" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/decorator.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">04 / 07</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Decorator (Декоратор)</h3>
+      <p class="pattern-card__tagline">Декоратор оборачивает объект с тем же интерфейсом и добавляет поведение — кэш, метрики или лог, — не меняя исходный класс и не наследуясь от него.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="facade" data-category="structural" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/facade.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">05 / 07</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Facade (Фасад)</h3>
+      <p class="pattern-card__tagline">Фасад собирает оформление заказа в один вызов, скрывая от контроллера порядок работы корзины, склада, оплаты и доставки.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="flyweight" data-category="structural" data-level="Продвинутый">
+    <a class="pattern-card__link" href="../patterns/flyweight.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">06 / 07</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Flyweight (Приспособленец)</h3>
+      <p class="pattern-card__tagline">Flyweight разделяет неизменяемые справочные значения между тысячами объектов, оставляя у каждого только внешние изменяемые данные.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--advanced">Продвинутый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="proxy" data-category="structural" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/proxy.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">07 / 07</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Proxy (Заместитель)</h3>
+      <p class="pattern-card__tagline">Прокси перехватывает вызов, чтобы лениво загрузить данные, проверить права или открыть транзакцию, не меняя интерфейс клиента.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>11 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+        <div class="category-outro">
+          <a class="outro-tile" href="../patterns.html">
+            <span class="outro-tile__icon"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+            <span class="outro-tile__copy">
+              <small>Каталог</small>
+              <strong>Все материалы</strong>
+            </span>
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+          </a>
+          <a class="outro-tile" href="../categories/behavioral.html">
+            <span class="outro-tile__icon"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.8"/><path d="M6.5 10v4.2A2.8 2.8 0 0 0 9.3 17h4.4"/><rect x="14" y="14" width="7" height="7" rx="1.8"/><path d="M17.5 14V9.8A2.8 2.8 0 0 0 14.7 7h-1.2"/></svg></span>
+            <span class="outro-tile__copy">
+              <small>Следующий раздел</small>
+              <strong>Поведенческие паттерны</strong>
+            </span>
+            <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

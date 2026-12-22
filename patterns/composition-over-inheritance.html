@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Composition over Inheritance — Атлас паттернов</title>
+  <meta name="description" content="Наследование склеивает возможности намертво, а композиция позволяет собрать нужное поведение из независимых частей.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Composition over Inheritance — Атлас паттернов">
+  <meta property="og:description" content="Наследование склеивает возможности намертво, а композиция позволяет собрать нужное поведение из независимых частей.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Composition over Inheritance — Атлас паттернов">
+  <meta name="twitter:description" content="Наследование склеивает возможности намертво, а композиция позволяет собрать нужное поведение из независимых частей.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-principles">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html" aria-current="page">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link is-active" href="../categories/principles.html" aria-current="page">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/principles.html">Принципы и подходы</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Composition over Inheritance</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/principles.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg>
+              <span>Принципы и подходы</span>
+            </a>
+            <span class="article-hero__group">Подходы и эвристики</span>
+            <span class="level-pill level-pill--basic">Базовый</span>
+            <span class="article-hero__variants"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>2 варианта кода</span></span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин чтения</span></span>
+          </div>
+          <h1>Composition over Inheritance</h1>
+          <p class="article-hero__lede">Наследование склеивает возможности намертво, а композиция позволяет собрать нужное поведение из независимых частей.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">Принципы</span><span class="tag-chip">Композиция</span><span class="tag-chip">Spring Boot</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="composition-over-inheritance" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/principles.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">8 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Наследование кажется естественным способом переиспользовать код, но вместе с методами оно забирает и обязательства родителя. Когда поведение складывается из нескольких независимых свойств — каналов доставки, повторов, логирования, — подкласс на каждую комбинацию быстро перестаёт помещаться в голове.</p><p>Композиция разворачивает задачу в другую сторону: канал остаётся маленьким объектом с одним умением, а нужное сочетание собирается из него в конструкторе или конфигурации. В Spring такие цепочки удобно описывать бинами, но важно не превратить их в непрозрачный клубок обёрток.</p>
+          </div>
+
+          
+
+          
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>Клиника отправляет напоминания о приёмах по электронной почте, SMS и с повтором при сбое. Каждый следующий вариант реализован отдельным подклассом: базовый <code>ReminderSender</code>, затем <code>EmailReminderSender</code> и <code>EmailSmsRetryReminderSender</code>.</p><p>Пока требований мало, иерархия выглядит упорядоченной, но подклассы уже отвечают не только за свой канал, а за всю последовательность вызовов родителя. Стоит добавить push-уведомления или журналирование, и число классов начнёт расти быстрее числа реальных требований.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>Чтобы понять, куда уходит напоминание, нужно пройти по цепочке <code>super.send</code> через несколько уровней.</li><li>Добавление нового канала требует новых подклассов для каждого сочетания с повтором и без.</li><li>Подкласс вынужден принимать зависимости, которые не использует, например <code>SmsSender</code> в email-ветке.</li><li>Порядок каналов и повторов зашит в иерархию и не настраивается для конкретного сценария.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Иерархия, где каждая комбинация — новый класс</h3>
+            <p class="article-section__lede">Цепочка наследования добавляет к email сначала SMS, затем повтор: каждый следующий вариант — отдельный класс. Добавить канал или изменить порядок без новой иерархии нельзя, а понять итоговое поведение можно только чтением всех уровней.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">ReminderSender.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-composition-over-inheritance-bad" aria-label="Копировать код из файла ReminderSender.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: ReminderSender.java"><code id="code-composition-over-inheritance-bad" class="language-java">package clinic.notifications;
+
+public abstract class ReminderSender {
+    protected final MailSender mail;
+    protected final SmsSender sms;
+
+    protected ReminderSender(MailSender mail, SmsSender sms) {
+        this.mail = mail;
+        this.sms = sms;
+    }
+
+    public abstract void send(Appointment appointment);
+}
+
+class EmailReminderSender extends ReminderSender {
+    EmailReminderSender(MailSender mail, SmsSender sms) {
+        super(mail, sms);
+    }
+
+    @Override
+    public void send(Appointment appointment) {
+        mail.send(appointment.patientEmail(), &quot;Напоминание о приёме&quot;);
+    }
+}
+
+class EmailSmsRetryReminderSender extends EmailReminderSender {
+    EmailSmsRetryReminderSender(MailSender mail, SmsSender sms) {
+        super(mail, sms);
+    }
+
+    @Override
+    public void send(Appointment appointment) {
+        for (int attempt = 1; attempt &lt;= 3; attempt++) {
+            try {
+                super.send(appointment);
+                sms.send(appointment.patientPhone(), &quot;Напоминание о приёме&quot;);
+                return;
+            } catch (RuntimeException exception) {
+                if (attempt == 3) {
+                    throw exception;
+                }
+            }
+        }
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Комбинации зашиты в типы</strong>
+          <p><code>EmailSmsRetryReminderSender</code> умеет только email плюс SMS с повтором. Вариант «только SMS», «email без повтора» или «push после SMS» потребует нового подкласса и повторения уже написанного кода.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Наследование тянет лишние зависимости</strong>
+          <p><code>EmailReminderSender</code> вынужден принимать <code>SmsSender</code>, хотя сам его не использует; подкласс не может отказаться от части контракта родителя.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Хрупкая последовательность</strong>
+          <p>Повтор обёрнут вокруг всего <code>super.send</code>, поэтому сбой SMS после успешного email запускает повторную отправку письма. Чтобы исправить это, придётся менять всю иерархию.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <p class="article-section__lede solution-intro">Один и тот же приём — в двух исполнениях: сначала на чистой Java, затем в Spring Boot.</p>
+            <div class="solution-variants" data-variants>
+              <div class="variant-tabs" role="tablist" aria-label="Варианты реализации">
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-plain" aria-selected="true" aria-controls="variant-panel-plain" tabindex="0" data-variant-tab="plain">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Без Spring</span>
+                </button>
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-spring" aria-selected="false" aria-controls="variant-panel-spring" tabindex="-1" data-variant-tab="spring">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot</span>
+                </button>
+              </div>
+              <div class="variant-panel" id="variant-panel-plain" role="tabpanel" aria-labelledby="variant-tab-plain" data-variant-panel="plain">
+                <h3 class="case-title">Каналы и повторы собираются в main</h3>
+    <div class="article-prose">
+      <p>Каждый канал — маленький объект с одним умением: <code>EmailNotifier</code> отправляет письмо, <code>SmsNotifier</code> — SMS. Повтор и объединение выражены декораторами <code>retrying</code> и <code>andThen</code> на том же интерфейсе; нужная последовательность собирается один раз в <code>main</code>: письмо с тремя попытками, затем SMS с тремя попытками.</p><p>Наследования нет: новый канал или новое украшение — отдельный класс, а не подкласс для каждой комбинации. Зависимости создаются вручную через <code>new</code>, поэтому итоговый состав поведения виден в одном месте. Плата — этот состав придётся читать в коде композиции, а не в конфигурации контейнера.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Java 21 · без Spring</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">Notifier.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-composition-over-inheritance-plain-0" aria-label="Копировать код из файла Notifier.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): Notifier.java"><code id="code-composition-over-inheritance-plain-0" class="language-java">package clinic;
+
+public interface Notifier {
+    void send(Reminder reminder);
+
+    default Notifier retrying(int maxAttempts) {
+        if (maxAttempts &lt; 1) {
+            throw new IllegalArgumentException(&quot;maxAttempts должен быть не меньше 1&quot;);
+        }
+        Notifier delegate = this;
+        return reminder -&gt; {
+            for (int attempt = 1; ; attempt++) {
+                try {
+                    delegate.send(reminder);
+                    return;
+                } catch (RuntimeException exception) {
+                    if (attempt == maxAttempts) {
+                        throw exception;
+                    }
+                }
+            }
+        };
+    }
+
+    default Notifier andThen(Notifier next) {
+        return reminder -&gt; {
+            send(reminder);
+            next.send(reminder);
+        };
+    }
+
+    record Reminder(String recipient, String text) {
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">EmailNotifier.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-composition-over-inheritance-plain-1" aria-label="Копировать код из файла EmailNotifier.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): EmailNotifier.java"><code id="code-composition-over-inheritance-plain-1" class="language-java">package clinic;
+
+public final class EmailNotifier implements Notifier {
+    private final EmailTransport transport;
+
+    public EmailNotifier(EmailTransport transport) {
+        this.transport = transport;
+    }
+
+    @Override
+    public void send(Reminder reminder) {
+        transport.send(reminder.recipient(), &quot;Напоминание о приёме&quot;, reminder.text());
+    }
+
+    public interface EmailTransport {
+        void send(String to, String subject, String text);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">SmsNotifier.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-composition-over-inheritance-plain-2" aria-label="Копировать код из файла SmsNotifier.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): SmsNotifier.java"><code id="code-composition-over-inheritance-plain-2" class="language-java">package clinic;
+
+public final class SmsNotifier implements Notifier {
+    private final SmsTransport transport;
+
+    public SmsNotifier(SmsTransport transport) {
+        this.transport = transport;
+    }
+
+    @Override
+    public void send(Reminder reminder) {
+        transport.send(reminder.recipient(), reminder.text());
+    }
+
+    public interface SmsTransport {
+        void send(String phone, String text);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">ReminderApplication.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-composition-over-inheritance-plain-3" aria-label="Копировать код из файла ReminderApplication.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): ReminderApplication.java"><code id="code-composition-over-inheritance-plain-3" class="language-java">package clinic;
+
+public final class ReminderApplication {
+    public static void main(String[] args) {
+        EmailNotifier email = new EmailNotifier(
+                (to, subject, text) -&gt; System.out.printf(&quot;Email %s: %s%n&quot;, to, text));
+        SmsNotifier sms = new SmsNotifier(
+                (phone, text) -&gt; System.out.printf(&quot;SMS %s: %s%n&quot;, phone, text));
+
+        Notifier notifier = email.retrying(3).andThen(sms.retrying(3));
+        notifier.send(new Notifier.Reminder(&quot;+7 900 000-00-00&quot;, &quot;Приём 12 мая в 10:00&quot;));
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Канал — одно умение</strong>
+          <p><code>EmailNotifier</code> и <code>SmsNotifier</code> не наследуют чужую последовательность вызовов и не знают друг о друге.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Декоратор вместо подклассов</strong>
+          <p><code>retrying</code> возвращает новый <code>Notifier</code>, оборачивающий исходный; повтор включается для любого канала без классов на каждую комбинацию.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Сборка в main</strong>
+          <p><code>email.retrying(3).andThen(sms.retrying(3))</code> — вся композиция; порядок каналов задаётся здесь, а не иерархией.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Чем платим</strong>
+          <p>Итоговая цепочка не видна в типе объекта, её читают по коду сборки; тесты проверяют каналы и обёртки по отдельности.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+              <div class="variant-panel" id="variant-panel-spring" role="tabpanel" aria-labelledby="variant-tab-spring" data-variant-panel="spring" hidden>
+                <h3 class="case-title">Каналы и обёртки собираются как бины</h3>
+    <div class="article-prose">
+      <p>Каждый канал — маленький <code>Notifier</code> с одним умением, а повтор и объединение выражены декораторами на том же интерфейсе. Письма отправляет <code>JavaMailSender</code> из <code>spring-boot-starter-mail</code>, SMS — существующий <code>SmsClient</code>; нужное сочетание собирается один раз в конфигурации: email с повтором, затем SMS с повтором.</p><p>Потребитель получает единственный <code>@Primary</code>-бин и не знает, какие каналы и обёртки внутри. При этом сами каналы остаются независимыми: их можно тестировать и переставлять, не создавая новых классов.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.x</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">Notifier.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-composition-over-inheritance-spring-0" aria-label="Копировать код из файла Notifier.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): Notifier.java"><code id="code-composition-over-inheritance-spring-0" class="language-java">package clinic.notifications;
+
+public interface Notifier {
+    void send(Reminder reminder);
+
+    default Notifier retrying(int maxAttempts) {
+        if (maxAttempts &lt; 1) {
+            throw new IllegalArgumentException(&quot;maxAttempts должен быть не меньше 1&quot;);
+        }
+        Notifier delegate = this;
+        return reminder -&gt; {
+            for (int attempt = 1; ; attempt++) {
+                try {
+                    delegate.send(reminder);
+                    return;
+                } catch (RuntimeException exception) {
+                    if (attempt == maxAttempts) {
+                        throw exception;
+                    }
+                }
+            }
+        };
+    }
+
+    default Notifier andThen(Notifier next) {
+        return reminder -&gt; {
+            send(reminder);
+            next.send(reminder);
+        };
+    }
+
+    record Reminder(String recipient, String text) {
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">EmailNotifier.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-composition-over-inheritance-spring-1" aria-label="Копировать код из файла EmailNotifier.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): EmailNotifier.java"><code id="code-composition-over-inheritance-spring-1" class="language-java">package clinic.notifications;
+
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.stereotype.Component;
+
+@Component
+public class EmailNotifier implements Notifier {
+    private final JavaMailSender mailSender;
+
+    public EmailNotifier(JavaMailSender mailSender) {
+        this.mailSender = mailSender;
+    }
+
+    @Override
+    public void send(Reminder reminder) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(reminder.recipient());
+        message.setSubject(&quot;Напоминание о приёме&quot;);
+        message.setText(reminder.text());
+        mailSender.send(message);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">NotificationConfiguration.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-composition-over-inheritance-spring-2" aria-label="Копировать код из файла NotificationConfiguration.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): NotificationConfiguration.java"><code id="code-composition-over-inheritance-spring-2" class="language-java">package clinic.notifications;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+
+@Configuration
+public class NotificationConfiguration {
+    @Bean
+    Notifier smsNotifier(SmsClient smsClient) {
+        return reminder -&gt; smsClient.send(reminder.recipient(), reminder.text());
+    }
+
+    @Bean
+    @Primary
+    Notifier reminderNotifier(EmailNotifier email,
+                              @Qualifier(&quot;smsNotifier&quot;) Notifier sms) {
+        return email.retrying(3).andThen(sms.retrying(3));
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Канал — один объект с одним умением</strong>
+          <p><code>EmailNotifier</code> отправляет письмо, SMS-канал вызывает <code>SmsClient</code>; ни один из них не знает о другом и не наследует чужую последовательность вызовов.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Нужное сочетание собирается в конфигурации</strong>
+          <p><code>reminderNotifier</code> — обычный <code>@Bean</code>, который получает каналы и складывает их через <code>andThen</code>; <code>@Primary</code> говорит Spring, какой из нескольких <code>Notifier</code> внедрять потребителю.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Декоратор без подкласса</strong>
+          <p>Метод <code>retrying</code> возвращает новый <code>Notifier</code>, оборачивающий исходный; повтор можно включить для любого канала, не создавая комбинаторных классов.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Границы композиции</strong>
+          <p>Порядок вызовов фиксируется в одном месте, а тесты проверяют каналы и обёртки по отдельности. Минус — итоговый состав поведения виден только по конфигурации, поэтому её стоит читать как часть сценария.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Поведение складывается из независимых возможностей, которые комбинируются в разных сочетаниях.</li><li>Нужно добавлять каналы и обёртки — повторы, метрики, логирование — без правки готовых классов.</li><li>Хочется переиспользовать реализацию, не наследуя лишние обязательства и зависимости.</li><li>Иерархия уже растёт комбинаторно: классов больше, чем реальных вариантов использования.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>Вариант ровно один и вряд ли изменится: обёртки добавят больше кода, чем пользы.</li><li>Нужен настоящий IS-A: тип действительно расширяет контракт и подкласс корректен по LSP.</li><li>Композиция усложняет отладку: цепочка делегирований ухудшает стек, а команда не привыкла читать стек из делегатов.</li><li>Наследование от одного абстрактного класса читается проще, если общие методы действительно принадлежат одной оси иерархии.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Комбинации собираются из небольших независимых частей, а не из подклассов.</li><li>Каналы и обёртки тестируются по отдельности и легко подменяются.</li><li>Изменение одной возможности не требует правки остальных.</li><li>Состав поведения задаётся в конфигурации Spring, а не в новых типах.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Появляется больше небольших классов и делегирующих вызовов, а стек становится глубже.</li><li>Композиция не заменяет полиморфизм там, где подтип действительно нужен для расширения контракта.</li><li>Лямбды и цепочки обёрток могут выглядеть непрозрачно, если у них нет имён и понятного порядка.</li><li>Итоговый состав поведения виден только по конфигурации, и её нужно читать целиком.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-structural" data-slug="decorator" data-category="structural" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/decorator.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Структурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Decorator (Декоратор)</h3>
+      <p class="pattern-card__tagline">Декоратор оборачивает объект с тем же интерфейсом и добавляет поведение — кэш, метрики или лог, — не меняя исходный класс и не наследуясь от него.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-behavioral" data-slug="strategy" data-category="behavioral" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/strategy.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Поведенческие</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Strategy (Стратегия)</h3>
+      <p class="pattern-card__tagline">Способы доставки становятся отдельными стратегиями, а Spring собирает их в Map и выбирает нужную по ключу.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>6 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-principles" data-slug="liskov-substitution" data-category="principles" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/liskov-substitution.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Liskov Substitution (LSP)</h3>
+      <p class="pattern-card__tagline">Если наследник запрещает операцию, которую обещал базовый тип, клиент ломается на данных, а не на компиляции.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/yagni.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий разбор</span>
+      <strong>YAGNI</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/law-of-demeter.html">
+      <span class="prev-next__label">Следующий разбор <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Law of Demeter</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

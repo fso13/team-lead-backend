@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CQRS (Command Query Responsibility Segregation) — Атлас паттернов</title>
+  <meta name="description" content="Команды и запросы требуют разных моделей: запись защищает инварианты, чтение отдаёт заранее собранную проекцию, но платить за это приходится eventual consistency и…">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="CQRS (Command Query Responsibility Segregation) — Атлас паттернов">
+  <meta property="og:description" content="Команды и запросы требуют разных моделей: запись защищает инварианты, чтение отдаёт заранее собранную проекцию, но платить за это приходится eventual consistency и…">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="CQRS (Command Query Responsibility Segregation) — Атлас паттернов">
+  <meta name="twitter:description" content="Команды и запросы требуют разных моделей: запись защищает инварианты, чтение отдаёт заранее собранную проекцию, но платить за это приходится eventual consistency и…">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-microservices">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html" aria-current="page">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/microservices.html" aria-current="page">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/microservices.html">Микросервисные паттерны</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">CQRS (Command Query Responsibility Segregation)</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/microservices.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="m12 7.4-5.6 8.3M12 7.4l5.6 8.3M7.4 18h9.2"/></svg>
+              <span>Микросервисные паттерны</span>
+            </a>
+            <span class="article-hero__group">Данные и согласованность</span>
+            <span class="level-pill level-pill--advanced">Продвинутый</span>
+            
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>6 мин чтения</span></span>
+          </div>
+          <h1>CQRS (Command Query Responsibility Segregation)</h1>
+          <p class="article-hero__lede">Команды и запросы требуют разных моделей: запись защищает инварианты, чтение отдаёт заранее собранную проекцию, но платить за это приходится eventual consistency и инфраструктурой.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">CQRS</span><span class="tag-chip">Spring Boot</span><span class="tag-chip">Архитектура</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="cqrs" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/microservices.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">6 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>В службе поддержки операторы меняют статусы, назначают исполнителей и отвечают клиентам, а консоль должна быстро показывать очереди с фильтрами. Если и запись, и чтение идут через один агрегат с ленивыми сообщениями, чтение становится тяжёлым: подгружает всё дерево, сортирует в памяти и мешает записи.</p><p>CQRS разделяет модели: write side принимает команды и хранит инварианты, read side обслуживает запросы из проекции, которую обновляют события. В синхронном варианте задержка мала, в асинхронном данные догоняют чуть позже; это не бесплатно — добавляются транспорт, идемпотентность и консистентность.</p>
+          </div>
+
+          <figure class="pattern-diagram" id="diagram" aria-labelledby="diagram-title">
+    <div class="pattern-diagram__head">
+      <div>
+        <p class="pattern-diagram__eyebrow"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Схема</span></p>
+        <h2 class="pattern-diagram__title" id="diagram-title">Разные модели для команд и чтения</h2>
+      </div>
+      <span class="pattern-diagram__category">Микросервисы</span>
+    </div>
+    <div class="pattern-diagram__canvas"><svg class="pattern-diagram__svg" viewBox="0 0 820 360" role="img" aria-labelledby="svg-title-cqrs svg-desc-cqrs" preserveAspectRatio="xMidYMid meet">
+    <title id="svg-title-cqrs">Разные модели для команд и чтения</title>
+    <desc id="svg-desc-cqrs">Команда меняет write-агрегат и публикует событие. Проекция применяет событие к плоской read-модели, поэтому чтение дешёвое, но становится eventually consistent: данные для консоли появляются после обработки события.</desc>
+    <defs><marker id="arrow-cqrs-ink" class="diagram-marker diagram-marker--ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-cqrs-accent" class="diagram-marker diagram-marker--accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-cqrs-muted" class="diagram-marker diagram-marker--muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-cqrs-good" class="diagram-marker diagram-marker--good" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-cqrs-warn" class="diagram-marker diagram-marker--warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-cqrs-danger" class="diagram-marker diagram-marker--danger" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker></defs>
+    <g class="diagram-panels"></g>
+    <g class="diagram-edges"><path class="diagram-edge diagram-edge--ink" d="M 134 142 L 134 188" marker-end="url(#arrow-cqrs-ink)"/><path class="diagram-edge diagram-edge--accent" d="M 240 100 L 310 161" marker-end="url(#arrow-cqrs-accent)"/><path class="diagram-edge diagram-edge--ink" d="M 500 161 L 540 92" marker-end="url(#arrow-cqrs-ink)"/><path class="diagram-edge diagram-edge--ink" d="M 665 134 L 665 190" marker-end="url(#arrow-cqrs-ink)"/></g>
+    <g class="diagram-nodes"><g class="diagram-node diagram-node--core">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="28" y="58" width="212" height="84" rx="14"/>
+    
+    <text class="diagram-node__tag" x="134" y="84.9" text-anchor="middle">WRITE SIDE</text><text class="diagram-node__title" x="134" y="102.6" text-anchor="middle" font-size="14.2">TicketService</text><text class="diagram-node__subtitle" x="134" y="120.1" text-anchor="middle" font-size="10.9">команды</text>
+  </g><g class="diagram-node diagram-node--muted">
+    <g class="diagram-node__shape diagram-node__shape--cylinder"><path d="M 28 198.6 C 28 184.3 240 184.3 240 198.6 L 240 243.4 C 240 257.7 28 257.7 28 243.4 Z"/><ellipse cx="134" cy="198.6" rx="106" ry="10.6"/></g>
+    
+    <text class="diagram-node__tag" x="134" y="214.6" text-anchor="middle">WRITE MODEL</text><text class="diagram-node__title" x="134" y="232.3" text-anchor="middle" font-size="14.2">ticket</text>
+  </g><g class="diagram-node diagram-node--accent">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="310" y="118" width="190" height="86" rx="14"/>
+    
+    <text class="diagram-node__tag" x="405" y="145.9" text-anchor="middle">EVENT STREAM</text><text class="diagram-node__title" x="405" y="163.6" text-anchor="middle" font-size="14.2">События</text><text class="diagram-node__subtitle" x="405" y="181.1" text-anchor="middle" font-size="10.9">TicketChanged</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="540" y="50" width="250" height="84" rx="14"/>
+    
+    <text class="diagram-node__tag" x="665" y="76.9" text-anchor="middle">READ SIDE</text><text class="diagram-node__title" x="665" y="94.6" text-anchor="middle" font-size="14.2">TicketConsoleProjection</text><text class="diagram-node__subtitle" x="665" y="112.1" text-anchor="middle" font-size="10.9">плоская таблица</text>
+  </g><g class="diagram-node diagram-node--accent">
+    <g class="diagram-node__shape diagram-node__shape--cylinder"><path d="M 540 200.6 C 540 186.3 790 186.3 790 200.6 L 790 245.4 C 790 259.7 540 259.7 540 245.4 Z"/><ellipse cx="665" cy="200.6" rx="125" ry="10.6"/></g>
+    
+    <text class="diagram-node__tag" x="665" y="216.6" text-anchor="middle">READ MODEL</text><text class="diagram-node__title" x="665" y="234.3" text-anchor="middle" font-size="14.2">ticket_console_view</text>
+  </g></g>
+    <g class="diagram-edge-labels"><text class="diagram-edge-label diagram-edge-label--mono" x="134" y="165" text-anchor="middle"><tspan x="134" dy="0">save</tspan></text><text class="diagram-edge-label diagram-edge-label--mono" x="275" y="130.5" text-anchor="middle"><tspan x="275" dy="0">publish</tspan></text><text class="diagram-edge-label diagram-edge-label--mono" x="520" y="126.5" text-anchor="middle"><tspan x="520" dy="0">apply</tspan></text><text class="diagram-edge-label diagram-edge-label--mono" x="665" y="162" text-anchor="middle"><tspan x="665" dy="0">upsert</tspan></text></g>
+    <g class="diagram-texts"></g>
+  </svg></div>
+    <figcaption class="pattern-diagram__caption">Команда меняет write-агрегат и публикует событие. Проекция применяет событие к плоской read-модели, поэтому чтение дешёвое, но становится eventually consistent: данные для консоли появляются после обработки события.</figcaption>
+  </figure>
+
+          
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>Модель для записи нормализована и защищает инварианты: тикет, сообщения, исполнитель, история. Модель для чтения отвечает на другой вопрос: какие тикеты сейчас в очереди, у кого и какие просрочены. Один класс на оба сценария вынуждает компромиссы: тяжёлые JOIN, ленивые коллекции, лишние поля и кэш.</p><p>Нагрузка на чтение обычно в разы выше нагрузки на запись. Без отдельной модели чтение конкурирует с командами за соединения и блокировки, а изменение способа отображения требует миграций таблиц, на которых держится запись.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>Консоль оператора грузит все тикеты и фильтрует их в памяти.</li><li>Список тикетов тормозит из-за N+1 при загрузке сообщений и исполнителей.</li><li>Новая сортировка или фильтр требуют изменения write-модели и сложных индексов.</li><li>Нагрузка на чтение мешает записи: команды ждут блокировки или соединения.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Один агрегат для записи и чтения</h3>
+            <p class="article-section__lede">Сервис и назначает исполнителя, и строит очередь, загружая все тикеты и ленивые сообщения из write-модели. Чтение превращается в N+1 и фильтрацию в памяти, а нагрузка на него делит ту же БД и те же сущности с командами.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">TicketService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-cqrs-bad" aria-label="Копировать код из файла TicketService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: TicketService.java"><code id="code-cqrs-bad" class="language-java">package ru.support.tickets;
+
+import java.util.Comparator;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class TicketService {
+    private final TicketRepository tickets;
+    private final AgentRepository agents;
+
+    public TicketService(TicketRepository tickets, AgentRepository agents) {
+        this.tickets = tickets;
+        this.agents = agents;
+    }
+
+    @Transactional
+    public void assign(long ticketId, long agentId) {
+        Ticket ticket = tickets.findById(ticketId).orElseThrow();
+        ticket.assignTo(agents.getReferenceById(agentId));
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;TicketSummary&gt; console(TicketFilter filter) {
+        return tickets.findAll().stream()
+                .filter(ticket -&gt; filter.status() == null || ticket.getStatus() == filter.status())
+                .filter(ticket -&gt; filter.assigneeId() == null
+                        || filter.assigneeId().equals(ticket.getAssigneeId()))
+                .sorted(Comparator.comparing(Ticket::getUpdatedAt).reversed())
+                .limit(50)
+                .map(ticket -&gt; new TicketSummary(
+                        ticket.getId(), ticket.getSubject(), ticket.getStatus(), ticket.getPriority(),
+                        ticket.getAssignee().getName(), ticket.getMessages().size(),
+                        ticket.getMessages().getLast().getCreatedAt()))
+                .toList();
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Чтение тянет весь агрегат</strong>
+          <p>Запрос загружает все тикеты, а обращение к сообщениям и исполнителю вызывает дополнительные SQL-запросы; латентность растёт с числом тикетов.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Фильтрация не в БД</strong>
+          <p>Фильтры и сортировка выполняются в памяти после загрузки всего набора; лимит применяется последним, поэтому база и JVM делают лишнюю работу.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Требования записи и чтения сталкиваются</strong>
+          <p>Нормализованный агрегат удобен для инвариантов, но не для плоской консоли; изменения представления заставляют менять модель записи.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Один ресурс на обе нагрузки</strong>
+          <p>Тяжёлые чтения занимают соединения и конкурируют с командами; масштабировать чтение отдельно нельзя.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <h3 class="case-title">Write-агрегат и проекция консоли</h3>
+    <div class="article-prose">
+      <p><code>TicketService</code> принимает только команды и публикует событие об изменении тикета. Чтение обслуживает <code>TicketConsoleProjection</code>: плоская таблица <code>ticket_console_view</code> с полями для фильтров и сортировки, без ленивых коллекций. Событие обновляет строку upsert&#39;ом; запрос консоли — один select с индексом.</p><p>Слушатель выполняется после коммита, то есть проекция на мгновение отстаёт; для консоли это приемлемо, а для ответа о только что созданном тикете — нет. В распределённом варианте доставку событий нужно делать надёжной (outbox и брокер), а проекцию — идемпотентной и пересобираемой. Без этого CQRS добавляет сложность без выигрыша. Слушатель после коммита открывает собственную транзакцию через <code>REQUIRES_NEW</code>: иначе запись в read-модель осталась бы в уже завершённой транзакции и не закоммитилась.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.x · Spring Data JPA</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">TicketService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-cqrs-spring-0" aria-label="Копировать код из файла TicketService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): TicketService.java"><code id="code-cqrs-spring-0" class="language-java">package ru.support.tickets;
+
+import java.time.Instant;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class TicketService {
+    private final TicketRepository tickets;
+    private final ApplicationEventPublisher events;
+
+    public TicketService(TicketRepository tickets, ApplicationEventPublisher events) {
+        this.tickets = tickets;
+        this.events = events;
+    }
+
+    @Transactional
+    public long create(CreateTicketCommand command) {
+        Ticket ticket = tickets.save(Ticket.create(command.subject(), command.priority()));
+        publish(ticket);
+        return ticket.getId();
+    }
+
+    @Transactional
+    public void assign(long ticketId, long agentId, String agentName) {
+        Ticket ticket = tickets.findById(ticketId).orElseThrow();
+        ticket.assignTo(agentId, agentName);
+        publish(ticket);
+    }
+
+    private void publish(Ticket ticket) {
+        events.publishEvent(new TicketChanged(ticket.getId(), ticket.getSubject(), ticket.getStatus(),
+                ticket.getPriority(), ticket.getAssigneeName(), ticket.getUpdatedAt()));
+    }
+
+    public record TicketChanged(long id, String subject, TicketStatus status, TicketPriority priority,
+                                String assigneeName, Instant updatedAt) {}
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">TicketConsoleProjection.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-cqrs-spring-1" aria-label="Копировать код из файла TicketConsoleProjection.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): TicketConsoleProjection.java"><code id="code-cqrs-spring-1" class="language-java">package ru.support.tickets;
+
+import java.time.Instant;
+import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+@Component
+public class TicketConsoleProjection {
+    private final JdbcTemplate jdbc;
+
+    public TicketConsoleProjection(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void on(TicketService.TicketChanged event) {
+        jdbc.update(&quot;&quot;&quot;
+                INSERT INTO ticket_console_view
+                    (ticket_id, subject, status, priority, assignee_name, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (ticket_id) DO UPDATE SET
+                    subject = EXCLUDED.subject, status = EXCLUDED.status,
+                    priority = EXCLUDED.priority, assignee_name = EXCLUDED.assignee_name,
+                    updated_at = EXCLUDED.updated_at
+                &quot;&quot;&quot;, event.id(), event.subject(), event.status().name(),
+                event.priority().name(), event.assigneeName(), event.updatedAt());
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;TicketView&gt; openQueue(String assigneeName) {
+        return jdbc.query(&quot;&quot;&quot;
+                SELECT ticket_id, subject, priority, updated_at
+                FROM ticket_console_view
+                WHERE status = &#39;OPEN&#39; AND assignee_name = ?
+                ORDER BY updated_at DESC
+                LIMIT 50
+                &quot;&quot;&quot;, (rs, rowNum) -&gt; new TicketView(
+                        rs.getLong(&quot;ticket_id&quot;), rs.getString(&quot;subject&quot;),
+                        TicketPriority.valueOf(rs.getString(&quot;priority&quot;)),
+                        rs.getTimestamp(&quot;updated_at&quot;).toInstant()), assigneeName);
+    }
+}
+
+record TicketView(long id, String subject, TicketPriority priority, Instant updatedAt) {}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Две модели и два контракта</strong>
+          <p>Write-модель — агрегат с инвариантами и транзакционными командами; read-модель — набор полей под конкретный экран с индексами и денормализацией. Их не нужно синхронизировать вручную в одном методе: изменение состояния публикует событие, а проекция обновляется по нему идемпотентным upsert&#39;ом.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Eventual consistency</strong>
+          <p>После коммита и обработки события чтение может отставать; консоль это выдержит, а сценарий «создал и сразу читаю тот же экран» — нет. Пользователю можно вернуть данные из write-модели или дождаться версии проекции; CQRS не даёт автоматической read-your-writes консистентности.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Доставка событий</strong>
+          <p><code>@TransactionalEventListener(AFTER_COMMIT)</code> работает в одном процессе и теряет событие при падении после коммита. Для надёжной межсервисной доставки нужен Transactional Outbox и брокер, а обработчик проекции должен быть идемпотентным; проекцию нужно уметь пересобрать из write-модели или журнала событий.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Цена и когда не надо</strong>
+          <p>CQRS добавляет вторую модель, транспорт, мониторинг отставания и вопросы консистентности; обычный CRUD с сильной read-your-writes от этого выигрыша не получает. Оправдание — реальная асимметрия чтения и записи, сложные выборки и готовность принять задержку; иначе достаточно индексов и представлений.</p>
+        </div>
+      </li></ul>
+    </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Нагрузка на чтение и запись сильно различается, и модели требуют разных индексов и представлений.</li><li>Нужны сложные фильтры, агрегаты или отдельные команды с инвариантами, которые неудобно смешивать с запросами.</li><li>Допустима eventual consistency, есть способ пересобрать проекцию и обработать дубли событий.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>Простой CRUD с небольшим объёмом данных и единственным представлением.</li><li>Требуется строгая read-your-writes или транзакционная согласованность экрана без обходных путей.</li><li>Нет инфраструктуры для надёжной доставки событий, идемпотентности и мониторинга проекций.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Чтение и запись оптимизируются независимо под разные нагрузки.</li><li>Сложные экранные выборки не усложняют доменную модель и команды.</li><li>Проекцию можно пересобрать и масштабировать отдельно.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Растёт число компонентов и моделей, которые нужно поддерживать.</li><li>Чтение становится eventual consistent; нужны стратегии для UX и повторных запросов.</li><li>Требуется надёжная доставка событий и идемпотентная обработка на проекции.</li><li>Ошибки проекции незаметны сразу и могут требовать пересборки.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-microservices" data-slug="event-sourcing" data-category="microservices" data-level="Продвинутый">
+    <a class="pattern-card__link" href="../patterns/event-sourcing.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Event Sourcing (Событийное хранение)</h3>
+      <p class="pattern-card__tagline">Состояние портфеля — это не только текущие позиции, но и вся история сделок; храните события, и любую версию можно восстановить, а новые проекции построить заново.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--advanced">Продвинутый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-microservices" data-slug="transactional-outbox" data-category="microservices" data-level="Продвинутый">
+    <a class="pattern-card__link" href="../patterns/transactional-outbox.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Transactional Outbox (Транзакционный outbox)</h3>
+      <p class="pattern-card__tagline">Событие и изменение бизнес-данных должны фиксироваться вместе: outbox пишет намерение в ту же транзакцию, а отдельный публикатор доставляет его в брокер с at-least-once.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--advanced">Продвинутый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-microservices" data-slug="database-per-service" data-category="microservices" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/database-per-service.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Database per Service (Своя база у сервиса)</h3>
+      <p class="pattern-card__tagline">У каждого сервиса своя схема и свои данные: чужие таблицы нельзя читать напрямую, иначе независимый деплой превращается в общую базу с распределёнными JOIN&#39;ами.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>6 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-microservices" data-slug="api-composition" data-category="microservices" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/api-composition.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">API Composition (Композиция API)</h3>
+      <p class="pattern-card__tagline">Страница объявления собирает объект, историю цен и ипотечные предложения из трёх сервисов; композитор вызывает их параллельно и отдаёт частичный ответ, не превращая экран в каскад запросов.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/transactional-outbox.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий разбор</span>
+      <strong>Transactional Outbox (Транзакционный outbox)</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/event-sourcing.html">
+      <span class="prev-next__label">Следующий разбор <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Event Sourcing (Событийное хранение)</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

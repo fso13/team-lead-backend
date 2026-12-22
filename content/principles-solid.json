@@ -1,0 +1,1017 @@
+[
+  {
+    "slug": "solid",
+    "tagline": "Пять принципов, которые превращают монолитный сервис в набор ролей с понятными причинами изменения.",
+    "summary": [
+      "SOLID — это не библиотека и не набор шаблонов, а пять ограничений, которые сдерживают разрастание класса и фиксируют границы ответственности. Принципы отвечают на разные вопросы: почему класс меняется, как добавлять поведение без правки существующего кода, можно ли подставить наследника, какие методы обязан видеть клиент и куда должны смотреть зависимости.",
+      "В Spring Boot эти идеи проявляются через конструкторное внедрение, небольшие порты и наборы бинов, которые контейнер собирает по ролям. Ниже — обзор пяти принципов, монолитный `OrderService` с несколькими нарушениями и его разложение на независимые компоненты."
+    ],
+    "tags": [
+      "SOLID",
+      "Архитектура",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Класс, который одновременно считает стоимость, выбирает скидку, пишет в базу и отправляет письмо, кажется удобным до первого изменения. Новый тип клиента, смена хранилища или шаблона письма задевают один и тот же файл, а тесты приходится переписывать целиком.",
+        "SOLID не требует плодить абстракции на каждый чих: он помогает назвать роли и зависимости так, чтобы изменение одного правила не ломало остальные. Каждый из пяти принципов ограничивает свой способ связности, и только вместе они дают предсказуемую структуру."
+      ],
+      "symptoms": [
+        "Добавление типа скидки ведёт в тот же класс, где хранится работа с базой и почтой.",
+        "Юнит-тест расчёта запускает подключение к БД и SMTP-клиент.",
+        "Смена хранилища или почтового провайдера затрагивает бизнес-логику заказа.",
+        "Чтобы понять сценарий, приходится читать класс целиком, включая SQL и текст письма."
+      ]
+    },
+    "bad": {
+      "title": "Монолитный `OrderService`",
+      "description": "Один класс считает стоимость, выбирает скидку, сохраняет заказ и отправляет письмо, а инфраструктурные объекты создаёт сам.",
+      "filename": "OrderService.java",
+      "language": "java",
+      "code": "public class OrderService {\n    private final MySqlOrderRepository repository = new MySqlOrderRepository();\n    private final SmtpEmailSender emailSender = new SmtpEmailSender(\"smtp.shop.local\");\n\n    public void placeOrder(Order order) {\n        BigDecimal total = order.items().stream()\n                .map(item -> item.price().multiply(BigDecimal.valueOf(item.quantity())))\n                .reduce(BigDecimal.ZERO, BigDecimal::add);\n\n        if (order.customerType() == CustomerType.VIP) {\n            total = total.multiply(new BigDecimal(\"0.85\"));\n        } else if (order.customerType() == CustomerType.WHOLESALE) {\n            total = total.multiply(new BigDecimal(\"0.80\"));\n        } else if (order.promoCode() != null) {\n            total = total.subtract(new BigDecimal(\"500\"));\n        }\n\n        repository.save(order.withTotal(total));\n        emailSender.send(order.customerEmail(), \"Заказ \" + order.id(), \"Сумма: \" + total);\n    }\n}",
+      "problems": [
+        {
+          "title": "Три причины изменения",
+          "text": "Расчёт скидки, сохранение и уведомление живут в одном классе; правка шаблона письма задевает расчёт заказа."
+        },
+        {
+          "title": "Ветвления по типам клиентов",
+          "text": "Новый тип клиента или новая акция требуют ещё одной ветки `if/else`, и каждая правка рискует сломать работающие сценарии."
+        },
+        {
+          "title": "Создание инфраструктуры вручную",
+          "text": "Сервис создаёт `MySqlOrderRepository` и `SmtpEmailSender` через `new`, поэтому зависит от деталей и не тестируется без базы и почты."
+        },
+        {
+          "title": "Внешний эффект вне границы",
+          "text": "Письмо уходит сразу после сохранения, поэтому при сбое или повторе клиент может получить уведомление о заказе, которого нет. SMTP-вызов нельзя включить в транзакцию БД: нужен outbox или событие, отправляемое после коммита."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Разложение на роли",
+      "description": [
+        "`OrderService` остаётся координатором сценария: просит цену у `PricingService`, сохраняет заказ через порт `OrderRepository` и публикует событие `OrderPlaced`; уведомление отправляется после коммита, а не внутри транзакции. Ценовая политика вынесена в набор `DiscountRule`, а инфраструктурные адаптеры знают про JDBC и почту только сами.",
+        "У каждой роли своя причина изменения и свой набор тестов; Spring собирает связи через конструкторы, а порт `OrderRepository` объявлен рядом с потребителем. Уведомление вынесено в обработчик события: сбой почты не откатывает заказ, а для гарантированной доставки за пределы процесса понадобится outbox."
+      ],
+      "framework": "Spring Boot 3.x · Spring JDBC · Spring Mail · Spring Events",
+      "files": [
+        {
+          "filename": "OrderService.java",
+          "language": "java",
+          "code": "@Service\npublic class OrderService {\n    private final OrderRepository orders;\n    private final PricingService pricing;\n    private final ApplicationEventPublisher events;\n\n    public OrderService(OrderRepository orders, PricingService pricing,\n                        ApplicationEventPublisher events) {\n        this.orders = orders;\n        this.pricing = pricing;\n        this.events = events;\n    }\n\n    @Transactional\n    public Order place(Order order) {\n        var saved = orders.save(order.withTotal(pricing.total(order)));\n        events.publishEvent(new OrderPlaced(saved));\n        return saved;\n    }\n}\n\ninterface OrderRepository {\n    Order save(Order order);\n}\n\nrecord OrderPlaced(Order order) {\n}"
+        },
+        {
+          "filename": "PricingService.java",
+          "language": "java",
+          "code": "@Service\npublic class PricingService {\n    private final List<DiscountRule> rules;\n\n    public PricingService(List<DiscountRule> rules) {\n        this.rules = List.copyOf(rules);\n    }\n\n    public BigDecimal total(Order order) {\n        BigDecimal total = order.items().stream()\n                .map(item -> item.price().multiply(BigDecimal.valueOf(item.quantity())))\n                .reduce(BigDecimal.ZERO, BigDecimal::add);\n        for (var rule : rules) {\n            if (rule.supports(order)) {\n                return rule.apply(order, total);\n            }\n        }\n        return total;\n    }\n}\n\ninterface DiscountRule {\n    boolean supports(Order order);\n\n    BigDecimal apply(Order order, BigDecimal total);\n}\n\n@Component\n@Order(10)\nclass VipDiscount implements DiscountRule {\n    @Override\n    public boolean supports(Order order) {\n        return order.customerType() == CustomerType.VIP;\n    }\n\n    @Override\n    public BigDecimal apply(Order order, BigDecimal total) {\n        return total.multiply(new BigDecimal(\"0.85\"));\n    }\n}\n\n@Component\n@Order(20)\nclass WholesaleDiscount implements DiscountRule {\n    @Override\n    public boolean supports(Order order) {\n        return order.customerType() == CustomerType.WHOLESALE;\n    }\n\n    @Override\n    public BigDecimal apply(Order order, BigDecimal total) {\n        return total.multiply(new BigDecimal(\"0.80\"));\n    }\n}\n\n@Component\n@Order(30)\nclass PromoDiscount implements DiscountRule {\n    @Override\n    public boolean supports(Order order) {\n        return order.promoCode() != null;\n    }\n\n    @Override\n    public BigDecimal apply(Order order, BigDecimal total) {\n        return total.subtract(new BigDecimal(\"500\"));\n    }\n}"
+        },
+        {
+          "filename": "JdbcOrderRepository.java",
+          "language": "java",
+          "code": "@Repository\npublic class JdbcOrderRepository implements OrderRepository {\n    private final JdbcTemplate jdbc;\n\n    public JdbcOrderRepository(JdbcTemplate jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    @Override\n    public Order save(Order order) {\n        jdbc.update(\"insert into orders (id, customer_id, total) values (?, ?, ?)\",\n                order.id(), order.customerId(), order.total());\n        return order;\n    }\n}\n@Component\nclass EmailOrderNotifier {\n    private final JavaMailSender mailSender;\n\n    public EmailOrderNotifier(JavaMailSender mailSender) {\n        this.mailSender = mailSender;\n    }\n\n    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)\n    public void orderPlaced(OrderPlaced event) {\n        var order = event.order();\n        var message = new SimpleMailMessage();\n        message.setTo(order.customerEmail());\n        message.setSubject(\"Заказ \" + order.id() + \" оформлен\");\n        message.setText(\"Сумма заказа: \" + order.total());\n        mailSender.send(message);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Роли вместо одной ответственности",
+          "text": "`OrderService` координирует сценарий, `PricingService` считает сумму, `JdbcOrderRepository` пишет в БД, а `EmailOrderNotifier` отправляет письмо; у каждой части своя причина изменения."
+        },
+        {
+          "title": "Расширение без правки",
+          "text": "Новая скидка — это ещё один бин `DiscountRule`; Spring внедряет все реализации в список, `@Order` задаёт приоритет, а `PricingService` выбирает первое подходящее правило и не меняется."
+        },
+        {
+          "title": "Зависимости направлены к портам",
+          "text": "`OrderRepository` объявлен рядом с потребителем, а `JdbcOrderRepository` — деталь инфраструктуры, которую Spring подставляет через конструктор. Уведомление подписано на событие после коммита и не удлиняет транзакцию сохранения заказа."
+        },
+        {
+          "title": "Компромисс",
+          "text": "Больше типов и файлов; для простого CRUD-сценария с одним правилом такое разложение может быть излишним."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Сервис уже смешивает бизнес-правила, хранение и интеграции, и правка одной части регулярно задевает другие.",
+      "Нужно регулярно добавлять варианты поведения: скидки, каналы уведомлений, хранилища.",
+      "Команда растёт, и границы ответственности нужно зафиксировать до превращения класса в `God object`."
+    ],
+    "whenNotToUse": [
+      "Простой сценарий из одного запроса и одного вызова репозитория: абстракции добавят шум без выигрыша.",
+      "Прототип или одноразовый скрипт, который не будет развиваться.",
+      "Принципы применяются дословно к каждой функции; важнее реальные причины изменения, а не число интерфейсов."
+    ],
+    "pros": [
+      "Класс проще тестировать: расчёт скидки проверяется без базы и почты.",
+      "Новое поведение добавляется новым кодом, а не правкой работающего.",
+      "Зависимости видны в конструкторе, поэтому лишнюю связь замечаешь до запуска."
+    ],
+    "cons": [
+      "Сценарий читается через несколько файлов.",
+      "Абстракции могут стать преждевременными, если у роли одна реализация и она не меняется.",
+      "Неверно выбранные границы превращают логику в россыпь мелких сервисов."
+    ],
+    "related": [
+      "single-responsibility",
+      "open-closed",
+      "liskov-substitution",
+      "interface-segregation",
+      "dependency-inversion"
+    ],
+    "pillars": [
+      {
+        "letter": "S",
+        "title": "Single Responsibility",
+        "description": "У класса должна быть одна причина изменения: расчёт скидки, сохранение заказа и отправка письма разъезжаются по разным ролям.",
+        "slug": "single-responsibility"
+      },
+      {
+        "letter": "O",
+        "title": "Open/Closed",
+        "description": "Новое поведение добавляется новым бином-реализацией, а не очередной веткой `if/else` в уже работающем сервисе.",
+        "slug": "open-closed"
+      },
+      {
+        "letter": "L",
+        "title": "Liskov Substitution",
+        "description": "Наследник обязан выполнять контракт базового типа, а не запрещать его операции и не ужесточать предусловия.",
+        "slug": "liskov-substitution"
+      },
+      {
+        "letter": "I",
+        "title": "Interface Segregation",
+        "description": "Клиент зависит только от используемых методов, поэтому толстый интерфейс распадается на узкие порты.",
+        "slug": "interface-segregation"
+      },
+      {
+        "letter": "D",
+        "title": "Dependency Inversion",
+        "description": "Бизнес-логика зависит от абстракций, а детали вроде JDBC и почты реализуют порты и внедряются контейнером.",
+        "slug": "dependency-inversion"
+      }
+    ],
+    "plainSolution": {
+      "title": "SOLID без контейнера: роли и ручная сборка",
+      "description": [
+        "Монолитный `OrderService` разложен на роли: `OrderService` ведёт сценарий, `PricingService` применяет правила скидок, `OrderRepository` сохраняет заказ, а `OrderNotifier` отправляет уведомление. Все зависимости создаются в `ShopMain` через `new` и передаются в конструкторы; контейнера, сканирования и прокси здесь нет.",
+        "Порядок правил задаёт список, переданный в `PricingService`, поэтому новая скидка — это новый `DiscountRule` и одна строка в composition root. Уведомление вызывается после сохранения; для гарантированной доставки при падении процесса понадобится outbox, но граница «заказ сохранён — письмо отправлено» уже видна в коде."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "Order.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.List;\n\npublic record Order(String id, String customerEmail, CustomerType customerType,\n                    String promoCode, List<Item> items, BigDecimal total) {\n    public Order {\n        items = List.copyOf(items);\n    }\n\n    public Order withTotal(BigDecimal newTotal) {\n        return new Order(id, customerEmail, customerType, promoCode, items, newTotal);\n    }\n\n    public record Item(String name, BigDecimal price, int quantity) {\n        public BigDecimal subtotal() {\n            return price.multiply(BigDecimal.valueOf(quantity));\n        }\n    }\n}\n\nenum CustomerType {\n    REGULAR, VIP, WHOLESALE\n}"
+        },
+        {
+          "filename": "PricingService.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.List;\n\npublic class PricingService {\n    private final List<DiscountRule> rules;\n\n    public PricingService(List<DiscountRule> rules) {\n        this.rules = List.copyOf(rules);\n    }\n\n    public BigDecimal total(Order order) {\n        var base = order.items().stream()\n                .map(Order.Item::subtotal)\n                .reduce(BigDecimal.ZERO, BigDecimal::add);\n        for (var rule : rules) {\n            if (rule.supports(order)) {\n                return rule.apply(order, base).setScale(2, RoundingMode.HALF_UP);\n            }\n        }\n        return base.setScale(2, RoundingMode.HALF_UP);\n    }\n}\n\ninterface DiscountRule {\n    boolean supports(Order order);\n\n    BigDecimal apply(Order order, BigDecimal total);\n}\n\nrecord VipDiscount() implements DiscountRule {\n    @Override\n    public boolean supports(Order order) {\n        return order.customerType() == CustomerType.VIP;\n    }\n\n    @Override\n    public BigDecimal apply(Order order, BigDecimal total) {\n        return total.multiply(new BigDecimal(\"0.85\"));\n    }\n}\n\nrecord WholesaleDiscount() implements DiscountRule {\n    @Override\n    public boolean supports(Order order) {\n        return order.customerType() == CustomerType.WHOLESALE;\n    }\n\n    @Override\n    public BigDecimal apply(Order order, BigDecimal total) {\n        return total.multiply(new BigDecimal(\"0.80\"));\n    }\n}\n\nrecord PromoDiscount() implements DiscountRule {\n    @Override\n    public boolean supports(Order order) {\n        return order.promoCode() != null;\n    }\n\n    @Override\n    public BigDecimal apply(Order order, BigDecimal total) {\n        return total.subtract(new BigDecimal(\"500\")).max(BigDecimal.ZERO);\n    }\n}"
+        },
+        {
+          "filename": "OrderService.java",
+          "language": "java",
+          "code": "public class OrderService {\n    private final OrderRepository orders;\n    private final PricingService pricing;\n    private final OrderNotifier notifier;\n\n    public OrderService(OrderRepository orders, PricingService pricing, OrderNotifier notifier) {\n        this.orders = orders;\n        this.pricing = pricing;\n        this.notifier = notifier;\n    }\n\n    public Order place(Order order) {\n        var saved = orders.save(order.withTotal(pricing.total(order)));\n        notifier.orderPlaced(saved);\n        return saved;\n    }\n}\n\ninterface OrderRepository {\n    Order save(Order order);\n}\n\ninterface OrderNotifier {\n    void orderPlaced(Order order);\n}"
+        },
+        {
+          "filename": "ShopMain.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.concurrent.ConcurrentHashMap;\n\npublic class ShopMain {\n    public static void main(String[] args) {\n        OrderRepository orders = new InMemoryOrderRepository();\n        OrderNotifier notifier = order ->\n                System.out.println(\"Письмо для \" + order.customerEmail()\n                        + \": заказ \" + order.id() + \" на сумму \" + order.total());\n\n        var pricing = new PricingService(List.of(\n                new VipDiscount(),\n                new WholesaleDiscount(),\n                new PromoDiscount()));\n        var service = new OrderService(orders, pricing, notifier);\n\n        var order = new Order(\"A-100\", \"vip@shop.local\", CustomerType.VIP, null,\n                List.of(new Order.Item(\"Куртка\", new BigDecimal(\"4000.00\"), 2)),\n                BigDecimal.ZERO);\n        System.out.println(\"Сохранён заказ: \" + service.place(order));\n    }\n}\n\nfinal class InMemoryOrderRepository implements OrderRepository {\n    private final Map<String, Order> storage = new ConcurrentHashMap<>();\n\n    @Override\n    public Order save(Order order) {\n        storage.put(order.id(), order);\n        return order;\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Роли и причины изменения",
+          "text": "`OrderService` координирует сценарий, `PricingService` считает сумму, `InMemoryOrderRepository` хранит заказ, а `OrderNotifier` отвечает за письмо. Каждая часть меняется по своему поводу и тестируется отдельно."
+        },
+        {
+          "title": "Ручная сборка",
+          "text": "`ShopMain` — единственное место, где известны конкретные классы; зависимости передаются через конструкторы. В тесте достаточно подставить свои `OrderRepository` и `OrderNotifier`, не поднимая контейнер."
+        },
+        {
+          "title": "Расширение без правки",
+          "text": "Новая скидка — отдельная реализация `DiscountRule` и запись в списке `ShopMain`; `PricingService` не меняется. Приоритет правил задаёт порядок списка, а не аннотации."
+        },
+        {
+          "title": "Компромисс",
+          "text": "Нет автоматического поиска бинов и управления жизненным циклом: wiring виден в коде, но его нужно поддерживать вручную. Уведомление синхронно вызывается после `save`; сбой между шагами требует повтора или outbox."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "single-responsibility",
+    "tagline": "Класс должен меняться по одной причине: расчёт цены, сохранение зачисления и письмо студенту — разные поводы для правки.",
+    "summary": [
+      "Single Responsibility отвечает не за количество методов, а за количество причин, по которым класс приходится менять. Если правка маркетингового правила, схемы таблицы и шаблона письма ведёт в один файл, ответственности смешаны. Граница проходит там, где заканчивается один повод для изменения и начинается другой.",
+      "В Spring Boot это выражается в разделении сценария и инфраструктуры: сервис оркестрирует, расчёт цены живёт в отдельном компоненте, запись и уведомление — в адаптерах. Речь не о запрете больших классов, а о дисциплине поводов для правки."
+    ],
+    "tags": [
+      "SOLID",
+      "SRP",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "`EnrollmentService` сам считает скидку, пишет строку в `enrollments` и отправляет письмо через SMTP. Три требования принадлежат разным людям и меняются в разном темпе, но вынуждают выпускать один релиз и прогонять одни и те же тесты.",
+        "Когда правила цены, схема БД и текст письма лежат рядом, любая правка начинает влиять на соседние обязанности. Ошибка в SQL может сорвать уведомление, а смена шаблона письма — заставить перепроверять расчёт."
+      ],
+      "symptoms": [
+        "Письмо о зачислении меняется в том же файле, где живёт формула цены.",
+        "Тест расчёта цены требует заглушки JDBC и почтового клиента.",
+        "Сбой отправки письма откатывает уже записанное зачисление.",
+        "Ревью формулы цены требует понимать SQL и шаблон письма."
+      ]
+    },
+    "bad": {
+      "title": "`EnrollmentService`: три причины для изменения",
+      "description": "Метод `enroll` одновременно рассчитывает цену, пишет в таблицу `enrollments` и отправляет письмо, поэтому изменение любой из трёх частей задевает остальные.",
+      "filename": "EnrollmentService.java",
+      "language": "java",
+      "code": "@Service\npublic class EnrollmentService {\n    private final JdbcTemplate jdbc;\n    private final JavaMailSender mailSender;\n\n    public EnrollmentService(JdbcTemplate jdbc, JavaMailSender mailSender) {\n        this.jdbc = jdbc;\n        this.mailSender = mailSender;\n    }\n\n    @Transactional\n    public void enroll(Student student, Course course, boolean earlyBird) {\n        BigDecimal price = course.price();\n        if (earlyBird) {\n            price = price.multiply(new BigDecimal(\"0.90\"));\n        }\n        if (course.price().compareTo(new BigDecimal(\"50000\")) > 0) {\n            price = price.multiply(new BigDecimal(\"0.95\"));\n        }\n\n        jdbc.update(\"insert into enrollments (student_id, course_id, price) values (?, ?, ?)\",\n                student.id(), course.id(), price);\n\n        var message = new SimpleMailMessage();\n        message.setTo(student.email());\n        message.setSubject(\"Вы записаны на курс \" + course.title());\n        message.setText(\"Стоимость обучения: \" + price + \" руб. Доступ откроется завтра.\");\n        mailSender.send(message);\n    }\n}",
+      "problems": [
+        {
+          "title": "Расчёт и уведомление связаны",
+          "text": "Правка текста письма требует пересборки и повторной проверки расчёта, хотя правила цены не менялись."
+        },
+        {
+          "title": "SQL протекает в сервис",
+          "text": "Схема таблицы и параметры запроса стали частью бизнес-сценария; смена хранилища затрагивает зачисление."
+        },
+        {
+          "title": "Письмо внутри транзакции",
+          "text": "Недоступность почты откатывает зачисление, а повторная попытка после таймаута может продублировать уведомление."
+        },
+        {
+          "title": "Тест зависит от инфраструктуры",
+          "text": "Без заглушек `JdbcTemplate` и `JavaMailSender` сценарий не проверить, поэтому проверка цены тянет за собой весь контекст."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Расчёт, запись и уведомление — три роли",
+      "description": [
+        "`EnrollmentService` теперь только оркестрирует: получает цену от `EnrollmentPriceCalculator`, сохраняет зачисление через порт и публикует событие. SQL живёт в `JdbcEnrollmentRepository`, а письмо отправляет отдельный слушатель после коммита.",
+        "Роли различаются по причине изменения, а не по количеству строк: процессор цены меняется вместе с правилами оплаты, репозиторий — со схемой, слушатель — с каналом уведомления."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "EnrollmentService.java",
+          "language": "java",
+          "code": "@Service\npublic class EnrollmentService {\n    private final EnrollmentPriceCalculator prices;\n    private final EnrollmentRepository repository;\n    private final ApplicationEventPublisher events;\n\n    public EnrollmentService(EnrollmentPriceCalculator prices,\n                             EnrollmentRepository repository,\n                             ApplicationEventPublisher events) {\n        this.prices = prices;\n        this.repository = repository;\n        this.events = events;\n    }\n\n    @Transactional\n    public void enroll(Student student, Course course, boolean earlyBird) {\n        var price = prices.calculate(course.price(), earlyBird);\n        repository.save(new Enrollment(student.id(), course.id(), price));\n        events.publishEvent(new EnrollmentCreated(student.email(), course.title(), price));\n    }\n\n    public record EnrollmentCreated(String email, String courseTitle, BigDecimal price) {\n    }\n}\n\ninterface EnrollmentRepository {\n    void save(Enrollment enrollment);\n}"
+        },
+        {
+          "filename": "EnrollmentPriceCalculator.java",
+          "language": "java",
+          "code": "@Component\npublic class EnrollmentPriceCalculator {\n    private static final BigDecimal EARLY_BIRD_RATE = new BigDecimal(\"0.90\");\n    private static final BigDecimal LARGE_COURSE_RATE = new BigDecimal(\"0.95\");\n    private static final BigDecimal LARGE_COURSE_THRESHOLD = new BigDecimal(\"50000\");\n\n    /**\n     * Скидка за раннее зачисление и скидка для дорогого курса применяются последовательно.\n     */\n    public BigDecimal calculate(BigDecimal basePrice, boolean earlyBird) {\n        if (basePrice.signum() < 0) {\n            throw new IllegalArgumentException(\"Цена курса не может быть отрицательной\");\n        }\n        BigDecimal price = earlyBird ? basePrice.multiply(EARLY_BIRD_RATE) : basePrice;\n        if (basePrice.compareTo(LARGE_COURSE_THRESHOLD) > 0) {\n            price = price.multiply(LARGE_COURSE_RATE);\n        }\n        return price.setScale(2, RoundingMode.HALF_UP);\n    }\n}"
+        },
+        {
+          "filename": "JdbcEnrollmentRepository.java",
+          "language": "java",
+          "code": "@Repository\npublic class JdbcEnrollmentRepository implements EnrollmentRepository {\n    private final JdbcTemplate jdbc;\n\n    public JdbcEnrollmentRepository(JdbcTemplate jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    @Override\n    public void save(Enrollment enrollment) {\n        jdbc.update(\"\"\"\n                insert into enrollments (student_id, course_id, price)\n                values (?, ?, ?)\n                \"\"\", enrollment.studentId(), enrollment.courseId(), enrollment.price());\n    }\n}\n\n@Component\nclass EnrollmentEmailListener {\n    private final JavaMailSender mailSender;\n\n    public EnrollmentEmailListener(JavaMailSender mailSender) {\n        this.mailSender = mailSender;\n    }\n\n    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)\n    public void onEnrollmentCreated(EnrollmentService.EnrollmentCreated event) {\n        var message = new SimpleMailMessage();\n        message.setTo(event.email());\n        message.setSubject(\"Вы записаны на курс \" + event.courseTitle());\n        message.setText(\"Стоимость обучения: \" + event.price() + \" руб.\");\n        mailSender.send(message);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Расчёт цены отдельно",
+          "text": "`EnrollmentPriceCalculator` не знает ни о БД, ни о почте и меняется только при изменении правил оплаты."
+        },
+        {
+          "title": "Запись и уведомление разведены",
+          "text": "`JdbcEnrollmentRepository` отвечает за SQL, а слушатель события — за письмо; сервис лишь публикует событие после сохранения."
+        },
+        {
+          "title": "Граница транзакции",
+          "text": "`@TransactionalEventListener(phase = AFTER_COMMIT)` отправляет письмо после коммита, поэтому сбой почты не откатывает зачисление. Без transactional outbox событие может потеряться, если процесс упадёт после коммита, но до отправки."
+        },
+        {
+          "title": "Порт рядом с потребителем",
+          "text": "Интерфейс `EnrollmentRepository` объявлен рядом с сервисом, а JDBC-адаптер реализует его, поэтому логику можно проверить с другой реализацией."
+        }
+      ]
+    },
+    "whenToUse": [
+      "У класса несколько причин изменения: бизнес-правила, формат хранения и внешние уведомления смешаны.",
+      "Правки в одной части регулярно ломают тесты и релизы другой.",
+      "Нужно переиспользовать расчёт или уведомление в другом сценарии без копирования."
+    ],
+    "whenNotToUse": [
+      "Класс — тонкая обёртка над одним вызовом репозитория или контроллера; дробить нечего.",
+      "Функция состоит из одного шага и пока не имеет реально разных причин изменения.",
+      "Правило «один метод — один класс» превращает сценарий в лабиринт."
+    ],
+    "pros": [
+      "Правка одной ответственности не требует понимать остальные.",
+      "Части тестируются по отдельности и переиспользуются.",
+      "Границы транзакции и внешних вызовов видны в коде."
+    ],
+    "cons": [
+      "Сценарий читается через несколько файлов.",
+      "Много мелких классов без реальных границ усложняет навигацию.",
+      "Между ролями появляется слой вызовов, который нужно поддерживать."
+    ],
+    "related": [
+      "solid",
+      "separation-of-concerns",
+      "dependency-inversion",
+      "kiss"
+    ],
+    "plainSolution": {
+      "title": "SRP без контейнера: три роли и один composition root",
+      "description": [
+        "`EnrollmentService` теперь только оркестрирует зачисление: получает цену от `EnrollmentPriceCalculator`, сохраняет запись через `EnrollmentRepository` и передаёт событие `EnrollmentNotifier`. SQL вынесен в `JdbcEnrollmentRepository`, а текст письма — в реализацию уведомителя, которую создаёт `EnrollmentMain`.",
+        "Связи собираются вручную в `EnrollmentMain`: сервис, калькулятор, репозиторий и уведомитель создаются через `new` и передаются в конструктор. Каждая роль меняется по своей причине, а тест расчёта цены не требует ни `Connection`, ни почтового клиента."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "EnrollmentPriceCalculator.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\n\npublic class EnrollmentPriceCalculator {\n    private static final BigDecimal EARLY_BIRD_RATE = new BigDecimal(\"0.90\");\n    private static final BigDecimal LARGE_COURSE_RATE = new BigDecimal(\"0.95\");\n    private static final BigDecimal LARGE_COURSE_THRESHOLD = new BigDecimal(\"50000\");\n\n    public BigDecimal calculate(BigDecimal basePrice, boolean earlyBird) {\n        if (basePrice.signum() < 0) {\n            throw new IllegalArgumentException(\"Цена курса не может быть отрицательной\");\n        }\n        var price = earlyBird ? basePrice.multiply(EARLY_BIRD_RATE) : basePrice;\n        if (basePrice.compareTo(LARGE_COURSE_THRESHOLD) > 0) {\n            price = price.multiply(LARGE_COURSE_RATE);\n        }\n        return price.setScale(2, RoundingMode.HALF_UP);\n    }\n}"
+        },
+        {
+          "filename": "EnrollmentService.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\n\npublic class EnrollmentService {\n    private final EnrollmentPriceCalculator prices;\n    private final EnrollmentRepository repository;\n    private final EnrollmentNotifier notifier;\n\n    public EnrollmentService(EnrollmentPriceCalculator prices,\n                             EnrollmentRepository repository,\n                             EnrollmentNotifier notifier) {\n        this.prices = prices;\n        this.repository = repository;\n        this.notifier = notifier;\n    }\n\n    public Enrollment enroll(Student student, Course course, boolean earlyBird) {\n        var price = prices.calculate(course.price(), earlyBird);\n        var enrollment = new Enrollment(student.id(), course.id(), price);\n        repository.save(enrollment);\n        notifier.enrollmentCreated(new EnrollmentCreated(student.email(), course.title(), price));\n        return enrollment;\n    }\n\n    public record EnrollmentCreated(String email, String courseTitle, BigDecimal price) {\n    }\n}\n\nrecord Student(long id, String email) {\n}\n\nrecord Course(long id, String title, BigDecimal price) {\n}\n\nrecord Enrollment(long studentId, long courseId, BigDecimal price) {\n}\n\ninterface EnrollmentRepository {\n    void save(Enrollment enrollment);\n}\n\ninterface EnrollmentNotifier {\n    void enrollmentCreated(EnrollmentService.EnrollmentCreated event);\n}"
+        },
+        {
+          "filename": "JdbcEnrollmentRepository.java",
+          "language": "java",
+          "code": "import java.sql.Connection;\nimport java.sql.SQLException;\n\npublic class JdbcEnrollmentRepository implements EnrollmentRepository {\n    private final Connection connection;\n\n    public JdbcEnrollmentRepository(Connection connection) {\n        this.connection = connection;\n    }\n\n    @Override\n    public void save(Enrollment enrollment) {\n        var sql = \"\"\"\n                insert into enrollments (student_id, course_id, price)\n                values (?, ?, ?)\n                \"\"\";\n        try (var statement = connection.prepareStatement(sql)) {\n            statement.setLong(1, enrollment.studentId());\n            statement.setLong(2, enrollment.courseId());\n            statement.setBigDecimal(3, enrollment.price());\n            statement.executeUpdate();\n        } catch (SQLException e) {\n            throw new IllegalStateException(\"Не удалось сохранить зачисление\", e);\n        }\n    }\n}"
+        },
+        {
+          "filename": "EnrollmentMain.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.Map;\nimport java.util.concurrent.ConcurrentHashMap;\n\npublic class EnrollmentMain {\n    public static void main(String[] args) {\n        EnrollmentRepository repository = new InMemoryEnrollmentRepository();\n        EnrollmentNotifier notifier = event ->\n                System.out.println(\"Письмо для \" + event.email()\n                        + \": курс «\" + event.courseTitle() + \"», стоимость \" + event.price());\n        var service = new EnrollmentService(\n                new EnrollmentPriceCalculator(), repository, notifier);\n\n        var student = new Student(1L, \"student@courses.local\");\n        var course = new Course(10L, \"Java 21 без Spring\", new BigDecimal(\"60000.00\"));\n        System.out.println(\"Зачисление: \" + service.enroll(student, course, true));\n    }\n}\n\nfinal class InMemoryEnrollmentRepository implements EnrollmentRepository {\n    private final Map<String, Enrollment> storage = new ConcurrentHashMap<>();\n\n    @Override\n    public void save(Enrollment enrollment) {\n        storage.put(enrollment.studentId() + \":\" + enrollment.courseId(), enrollment);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Расчёт цены отдельно",
+          "text": "`EnrollmentPriceCalculator` не знает ни о БД, ни о почте и меняется только при изменении правил оплаты. Его можно проверить обычным юнит-тестом с `BigDecimal` на входе."
+        },
+        {
+          "title": "Запись и уведомление разведены",
+          "text": "`JdbcEnrollmentRepository` отвечает за SQL, уведомитель — за текст письма и канал доставки, а сервис лишь вызывает порты. Правка шаблона не задевает формулу цены."
+        },
+        {
+          "title": "Ручная сборка",
+          "text": "`EnrollmentMain` создаёт in-memory репозиторий и консольный уведомитель для запуска демо; для боевого профиля там же подставляется `JdbcEnrollmentRepository`. Транзакций нет: письмо отправляется после сохранения, поэтому для атомарности нужен outbox или явная граница транзакции."
+        },
+        {
+          "title": "Граница ответственности",
+          "text": "SRP — про причины изменения, а не про число методов. Если части всегда меняются вместе, дробить их на отдельные классы не стоит."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "open-closed",
+    "tagline": "Новый тариф должен появляться новым бином, а не очередной веткой в сервисе, который уже работает в продакшене.",
+    "summary": [
+      "Open/Closed держит баланс: систему открыто расширяют новым кодом, но закрывают от правок ради каждого нового варианта поведения. Если добавление тарифа заставляет менять `calculate`, принцип нарушен, даже когда тесты зелёные. Цена такого нарушения — рост числа ветвлений и страх что-то сломать в уже работающей формуле.",
+      "В Spring Boot точкой расширения служит интерфейс и набор бинов: сервис получает реализации через конструктор, строит реестр по типу и не знает конкретные классы. Расширять стоит только то, что действительно меняется, иначе абстракции становятся дороже задачи."
+    ],
+    "tags": [
+      "SOLID",
+      "OCP",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Тарифы на переводы меняются часто: банк вводит новый канал, меняет лимит или добавляет надбавку. Когда все формулы лежат в одном `if/else`, каждая новая строка становится правкой бизнес-метода, который уже обслуживает реальные операции.",
+        "Ветви знают друг о друге через общие переменные и порядок проверок, а новый тип перевода легко забыть: компилятор не требует для него реализации, и ошибка всплывает только в рантайме."
+      ],
+      "symptoms": [
+        "`TransferFeeService.calculate` растёт с каждым новым каналом перевода.",
+        "Правка тарифа SWIFT может случайно изменить условие для INTERNAL.",
+        "Чтобы добавить тариф, нужно проверить все места, где упомянут `TransferType`.",
+        "Неизвестный тип перевода обнаруживается исключением во время операции."
+      ]
+    },
+    "bad": {
+      "title": "Все тарифы — в одном `if/else`",
+      "description": "`calculate` перебирает известные типы переводов и содержит все формулы; новый тариф означает правку этого метода и новый релиз сервиса.",
+      "filename": "TransferFeeService.java",
+      "language": "java",
+      "code": "@Service\npublic class TransferFeeService {\n    public BigDecimal calculate(TransferType type, BigDecimal amount) {\n        if (amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма перевода должна быть положительной\");\n        }\n        if (type == TransferType.INTERNAL) {\n            return amount.compareTo(new BigDecimal(\"100000\")) > 0\n                    ? new BigDecimal(\"10.00\")\n                    : BigDecimal.ZERO;\n        }\n        if (type == TransferType.SEPA) {\n            return amount.multiply(new BigDecimal(\"0.002\"));\n        }\n        if (type == TransferType.SWIFT) {\n            return new BigDecimal(\"1500\").max(amount.multiply(new BigDecimal(\"0.005\")));\n        }\n        throw new IllegalArgumentException(\"Неизвестный тип перевода: \" + type);\n    }\n}",
+      "problems": [
+        {
+          "title": "Новый тариф требует правки",
+          "text": "Добавление канала меняет `TransferFeeService`, поэтому принцип открытости для расширения нарушен."
+        },
+        {
+          "title": "Формулы влияют друг на друга",
+          "text": "Ветви лежат рядом и разделяют переменные, поэтому правка одного тарифа может задеть другой."
+        },
+        {
+          "title": "Пропущенный тип не виден",
+          "text": "Компилятор не подсказывает о новом элементе `TransferType`, и он молча проваливается в исключение."
+        },
+        {
+          "title": "Тариф нельзя заменить конфигурацией",
+          "text": "Включить другой тариф на время акции или для региона можно только правкой кода сервиса."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Тариф как бин, а не ветка",
+      "description": [
+        "`TransferFeePolicy` описывает один тариф, а `TransferFeeService` собирает реализации в неизменяемую карту по типу перевода. Новый канал — новый бин с формулой; сервис и существующие политики не меняются.",
+        "Spring внедряет `List<TransferFeePolicy>` со всеми компонентами, а `Collectors.toUnmodifiableMap` падает при старте при дубликате типа. Это лучше молчаливой перезаписи тарифа."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "TransferFeePolicy.java",
+          "language": "java",
+          "code": "public interface TransferFeePolicy {\n    TransferType type();\n\n    BigDecimal fee(BigDecimal amount);\n}\n\n@Component\nclass InternalTransferFeePolicy implements TransferFeePolicy {\n    @Override\n    public TransferType type() {\n        return TransferType.INTERNAL;\n    }\n\n    @Override\n    public BigDecimal fee(BigDecimal amount) {\n        return amount.compareTo(new BigDecimal(\"100000\")) > 0\n                ? new BigDecimal(\"10.00\")\n                : BigDecimal.ZERO;\n    }\n}\n\n@Component\nclass SepaTransferFeePolicy implements TransferFeePolicy {\n    @Override\n    public TransferType type() {\n        return TransferType.SEPA;\n    }\n\n    @Override\n    public BigDecimal fee(BigDecimal amount) {\n        return amount.multiply(new BigDecimal(\"0.002\"));\n    }\n}\n\n@Component\nclass SwiftTransferFeePolicy implements TransferFeePolicy {\n    @Override\n    public TransferType type() {\n        return TransferType.SWIFT;\n    }\n\n    @Override\n    public BigDecimal fee(BigDecimal amount) {\n        return new BigDecimal(\"1500\").max(amount.multiply(new BigDecimal(\"0.005\")));\n    }\n}"
+        },
+        {
+          "filename": "TransferFeeService.java",
+          "language": "java",
+          "code": "@Service\npublic class TransferFeeService {\n    private final Map<TransferType, TransferFeePolicy> policies;\n\n    public TransferFeeService(List<TransferFeePolicy> policies) {\n        this.policies = policies.stream()\n                .collect(Collectors.toUnmodifiableMap(TransferFeePolicy::type, Function.identity()));\n    }\n\n    public BigDecimal calculate(TransferType type, BigDecimal amount) {\n        if (amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма перевода должна быть положительной\");\n        }\n        var policy = policies.get(type);\n        if (policy == null) {\n            throw new IllegalStateException(\"Для типа перевода нет тарифа: \" + type);\n        }\n        return policy.fee(amount).setScale(2, RoundingMode.HALF_UP);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Конструкторный реестр",
+          "text": "Сервис получает список тарифов через конструктор и строит неизменяемую карту; конкретные классы остаются деталями реализаций."
+        },
+        {
+          "title": "Расширение без правки",
+          "text": "Новый канал — отдельный `@Component`; существующие тарифы и метод `calculate` не меняются."
+        },
+        {
+          "title": "Защита от дублей",
+          "text": "`toUnmodifiableMap` выбрасывает исключение при старте контекста, если два бина вернули один `TransferType`."
+        },
+        {
+          "title": "Граница принципа",
+          "text": "Новый элемент `TransferType` всё ещё меняет общий enum, а неизвестный тип без политики обрабатывается явной ошибкой; не стоит прятать сюда валюту и лимиты без нужды."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Семейство однотипных правил уже разрослось в ветвления и регулярно пополняется.",
+      "Нужно добавлять варианты без релиза основного сервиса, например новым бином.",
+      "Есть естественная точка расширения: небольшой интерфейс и несколько реализаций."
+    ],
+    "whenNotToUse": [
+      "Вариантов один-два и они стабильны: интерфейс с одной реализацией добавит шум.",
+      "Новое поведение меняет не только алгоритм, но и контракт API или структуру данных.",
+      "Расширения ожидаются на всякий случай, без подтверждённых требований: это преждевременная абстракция."
+    ],
+    "pros": [
+      "Существующий код не меняется при добавлении варианта.",
+      "Тарифы тестируются независимо и могут включаться конфигурацией.",
+      "Дубли типов ловятся при старте контекста, а не на операции."
+    ],
+    "cons": [
+      "Больше бинов и интерфейсов даже для простых правил.",
+      "Выбор реализации переезжает в реестр, и поток управления ищется по бинам.",
+      "Слишком широкая точка расширения плодит классы с единственным тарифом."
+    ],
+    "related": [
+      "strategy",
+      "solid",
+      "yagni",
+      "dependency-inversion"
+    ],
+    "plainSolution": {
+      "title": "OCP без Spring: политики тарифов в ручном реестре",
+      "description": [
+        "`TransferFeePolicy` описывает один тариф, а `TransferFeeService` получает список политик через конструктор и строит неизменяемую карту по `TransferType`. В `TransferMain` политики перечисляются вручную; новый канал — это новый `record` и одна строка в composition root, метод `calculate` не меняется.",
+        "Дубликаты типов отлавливаются при сборке карты: `Collectors.toUnmodifiableMap` выбрасывает исключение, если два тарифа заявили один тип. Контейнера нет, поэтому состав тарифов и проверка уникальности видны в одном месте — в `main`."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "TransferFeePolicy.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\n\npublic interface TransferFeePolicy {\n    TransferType type();\n\n    BigDecimal fee(BigDecimal amount);\n}\n\nenum TransferType {\n    INTERNAL, SEPA, SWIFT\n}\n\nrecord InternalTransferFeePolicy() implements TransferFeePolicy {\n    @Override\n    public TransferType type() {\n        return TransferType.INTERNAL;\n    }\n\n    @Override\n    public BigDecimal fee(BigDecimal amount) {\n        return amount.compareTo(new BigDecimal(\"100000\")) > 0\n                ? new BigDecimal(\"10.00\")\n                : BigDecimal.ZERO;\n    }\n}\n\nrecord SepaTransferFeePolicy() implements TransferFeePolicy {\n    @Override\n    public TransferType type() {\n        return TransferType.SEPA;\n    }\n\n    @Override\n    public BigDecimal fee(BigDecimal amount) {\n        return amount.multiply(new BigDecimal(\"0.002\"));\n    }\n}\n\nrecord SwiftTransferFeePolicy() implements TransferFeePolicy {\n    @Override\n    public TransferType type() {\n        return TransferType.SWIFT;\n    }\n\n    @Override\n    public BigDecimal fee(BigDecimal amount) {\n        return new BigDecimal(\"1500\").max(amount.multiply(new BigDecimal(\"0.005\")));\n    }\n}"
+        },
+        {
+          "filename": "TransferFeeService.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.function.Function;\nimport java.util.stream.Collectors;\n\npublic class TransferFeeService {\n    private final Map<TransferType, TransferFeePolicy> policies;\n\n    public TransferFeeService(List<TransferFeePolicy> policies) {\n        this.policies = policies.stream()\n                .collect(Collectors.toUnmodifiableMap(\n                        TransferFeePolicy::type, Function.identity()));\n    }\n\n    public BigDecimal calculate(TransferType type, BigDecimal amount) {\n        if (amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма перевода должна быть положительной\");\n        }\n        var policy = policies.get(type);\n        if (policy == null) {\n            throw new IllegalStateException(\"Для типа перевода нет тарифа: \" + type);\n        }\n        return policy.fee(amount).setScale(2, RoundingMode.HALF_UP);\n    }\n}"
+        },
+        {
+          "filename": "TransferMain.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.List;\n\npublic class TransferMain {\n    public static void main(String[] args) {\n        var service = new TransferFeeService(List.of(\n                new InternalTransferFeePolicy(),\n                new SepaTransferFeePolicy(),\n                new SwiftTransferFeePolicy()));\n\n        var amount = new BigDecimal(\"120000\");\n        for (var type : TransferType.values()) {\n            System.out.println(type + \" (\" + amount + \"): \"\n                    + service.calculate(type, amount));\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Конструкторный реестр",
+          "text": "Сервис получает список тарифов через конструктор и строит неизменяемую карту; конкретные классы остаются деталями реализаций."
+        },
+        {
+          "title": "Расширение без правки",
+          "text": "Новый канал — отдельный `record` с политикой и одна запись в `TransferMain`; существующие тарифы и метод `calculate` не меняются."
+        },
+        {
+          "title": "Защита от дублей",
+          "text": "`toUnmodifiableMap` выбрасывает исключение при сборке объекта, если два тарифа вернули один `TransferType`. Ошибка видна сразу при запуске, а не при первом переводе."
+        },
+        {
+          "title": "Граница принципа",
+          "text": "Новый элемент `TransferType` всё ещё меняет общий enum, а неизвестный тип без политики обрабатывается явной ошибкой. Не стоит прятать сюда валюту и лимиты без реальной потребности."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "liskov-substitution",
+    "tagline": "Если наследник запрещает операцию, которую обещал базовый тип, клиент ломается на данных, а не на компиляции.",
+    "summary": [
+      "Liskov Substitution требует, чтобы наследник или реализация интерфейса подставлялись вместо базового типа без сюрпризов для клиента. Запрещённая операция, более строгое предусловие или неожиданное исключение ломают код, который доверяет контракту. Компилятор такую подмену пропустит, ошибка проявится на конкретных данных.",
+      "В примере с возвратом билетов тарифы различаются правилом, а не типом клиента; правило вынесено в неизменяемое значение с единой семантикой. Spring внедряет в сервис репозиторий и платёжный шлюз, а полиморфизм работает там, где обещание типа одинаково для всех реализаций."
+    ],
+    "tags": [
+      "SOLID",
+      "LSP",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "`RefundService` принимает `Ticket` и верит, что `refundAmount()` вернёт сумму. Для `NonRefundableTicket` этот же вызов бросает исключение, хотя билет проходит проверку типов и является допустимым объектом базового класса.",
+        "Такая иерархия обещает больше, чем умеет наследник: предусловия и постусловия не описаны, поэтому нарушение видно только в рантайме и только на конкретном тарифе. Клиенту приходится добавлять `instanceof`, а расширение новым подтипом снова ломает контракт."
+      ],
+      "symptoms": [
+        "Клиент ловит `UnsupportedOperationException` или проверяет тип перед вызовом базового метода.",
+        "Наследник ужесточает условия: операция, доступная для базового типа, запрещена для части экземпляров.",
+        "Метод базового класса возвращает значение, а наследник возвращает `null` или бросает исключение.",
+        "Тесты базового сценария проходят, но не проверяют поведение на всех подстановках."
+      ]
+    },
+    "bad": {
+      "title": "Невозвратный тариф как наследник",
+      "description": "`NonRefundableTicket` наследует `Ticket`, но вместо суммы возврата бросает исключение; клиент, работающий с базовым типом, падает на допустимом билете.",
+      "filename": "RefundService.java",
+      "language": "java",
+      "code": "public class RefundService {\n    private final PaymentGateway payments;\n\n    public RefundService(PaymentGateway payments) {\n        this.payments = payments;\n    }\n\n    public void refund(Ticket ticket) {\n        payments.refund(ticket.number(), ticket.refundAmount());\n    }\n}\n\nclass Ticket {\n    private final String number;\n    private final BigDecimal paid;\n\n    Ticket(String number, BigDecimal paid) {\n        this.number = number;\n        this.paid = paid;\n    }\n\n    String number() {\n        return number;\n    }\n\n    BigDecimal refundAmount() {\n        return paid;\n    }\n}\n\nclass NonRefundableTicket extends Ticket {\n    NonRefundableTicket(String number, BigDecimal paid) {\n        super(number, paid);\n    }\n\n    @Override\n    BigDecimal refundAmount() {\n        throw new UnsupportedOperationException(\"Невозвратный тариф\");\n    }\n}",
+      "problems": [
+        {
+          "title": "Нарушен контракт базового типа",
+          "text": "`NonRefundableTicket` вместо суммы возврата бросает исключение, и `RefundService` не может безопасно обработать возврат."
+        },
+        {
+          "title": "Полиморфизм не работает",
+          "text": "Клиент вынужден проверять конкретный класс через `instanceof`, иначе базовый вызов падает."
+        },
+        {
+          "title": "Контракт не описан",
+          "text": "Неясно, допустимо ли исключение, что означает сумма и какие предусловия у операции; наследник толкует это по-своему."
+        },
+        {
+          "title": "Поломка на данных",
+          "text": "Новый тариф может так же запретить возврат, и сбой обнаружится только на конкретном билете, а не при сборке."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Правило возврата как значение",
+      "description": [
+        "`Ticket` больше не базовый класс с наследниками: он хранит `RefundRule` — политику, которая для любого билета возвращает сумму в диапазоне от нуля до уплаченной. `FullRefund`, `PartialRefund` и `NonRefundable` подчиняются одному контракту и взаимозаменяемы, поэтому `RefundService` не проверяет конкретный тип.",
+        "Отказ от возврата — это результат «ноль», а не исключение. Клиент отдельно обрабатывает нулевую сумму, а не ловит `UnsupportedOperationException`; поведение всех реализаций остаётся предсказуемым. Внешний платёжный вызов не входит в транзакцию БД: возврат и отметка билета — два разных шага, поэтому `PaymentGateway.refund` должен быть идемпотентным по номеру билета, а при сбое между шагами нужен повтор или компенсация."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "Ticket.java",
+          "language": "java",
+          "code": "public record Ticket(String number, BigDecimal paid, RefundRule refundRule) {\n    public Ticket {\n        Objects.requireNonNull(number, \"number\");\n        Objects.requireNonNull(refundRule, \"refundRule\");\n        if (paid.signum() < 0) {\n            throw new IllegalArgumentException(\"Стоимость билета не может быть отрицательной\");\n        }\n    }\n\n    public BigDecimal refundAmount() {\n        return refundRule.amount(paid);\n    }\n\n    public sealed interface RefundRule permits Ticket.FullRefund, Ticket.PartialRefund, Ticket.NonRefundable {\n        BigDecimal amount(BigDecimal paid);\n    }\n\n    public record FullRefund() implements RefundRule {\n        @Override\n        public BigDecimal amount(BigDecimal paid) {\n            return paid;\n        }\n    }\n\n    public record PartialRefund(BigDecimal retainedRate) implements RefundRule {\n        public PartialRefund {\n            if (retainedRate.signum() < 0 || retainedRate.compareTo(BigDecimal.ONE) > 0) {\n                throw new IllegalArgumentException(\"Удержание должно быть в пределах от 0 до 1\");\n            }\n        }\n\n        @Override\n        public BigDecimal amount(BigDecimal paid) {\n            return paid.multiply(BigDecimal.ONE.subtract(retainedRate));\n        }\n    }\n\n    public record NonRefundable() implements RefundRule {\n        @Override\n        public BigDecimal amount(BigDecimal paid) {\n            return BigDecimal.ZERO;\n        }\n    }\n}"
+        },
+        {
+          "filename": "RefundService.java",
+          "language": "java",
+          "code": "@Service\npublic class RefundService {\n    private final TicketRepository tickets;\n    private final PaymentGateway payments;\n\n    public RefundService(TicketRepository tickets, PaymentGateway payments) {\n        this.tickets = tickets;\n        this.payments = payments;\n    }\n\n    public RefundReceipt refund(String ticketNumber) {\n        var ticket = tickets.findByNumber(ticketNumber)\n                .orElseThrow(() -> new IllegalArgumentException(\"Билет не найден: \" + ticketNumber));\n        var amount = ticket.refundAmount();\n        if (amount.signum() > 0) {\n            payments.refund(ticket.number(), amount);\n        }\n        tickets.markRefunded(ticketNumber, amount);\n        return new RefundReceipt(ticketNumber, amount);\n    }\n\n    public record RefundReceipt(String ticketNumber, BigDecimal amount) {\n    }\n}\n\ninterface TicketRepository {\n    Optional<Ticket> findByNumber(String number);\n\n    void markRefunded(String ticketNumber, BigDecimal amount);\n}\n\ninterface PaymentGateway {\n    void refund(String ticketNumber, BigDecimal amount);\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Единый контракт",
+          "text": "`RefundRule.amount` для любого билета возвращает сумму от нуля до уплаченной; исключения и `null` запрещены семантикой."
+        },
+        {
+          "title": "Без проверки типа",
+          "text": "`RefundService` не использует `instanceof`: правило возврата — часть состояния билета, и все реализации взаимозаменяемы."
+        },
+        {
+          "title": "Проверка инвариантов",
+          "text": "Компактные конструкторы `Ticket` и `PartialRefund` не пропускают отрицательную цену, некорректное удержание и отсутствие правила."
+        },
+        {
+          "title": "Spring",
+          "text": "`RefundService`, репозиторий и платёжный шлюз внедряются через конструктор; правила возврата — значения, поэтому их не регистрируют бинами. Внешний возврат не оборачивается в транзакцию: иначе деньги могли бы вернуться, а транзакция БД откатиться."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Есть иерархия, где часть наследников запрещает операцию или ужесточает условия базового типа.",
+      "Клиент работает с базовым типом и не должен знать о конкретных наследниках.",
+      "Нужно, чтобы любая реализация интерфейса была взаимозаменяемой в тестах и в рантайме."
+    ],
+    "whenNotToUse": [
+      "Наследник усиливает поведение, не нарушая предусловий и постусловий; тогда наследование уместно.",
+      "Различия между вариантами лежат в данных, а не в поведении: хватит одного класса с параметром.",
+      "Клиенту всегда нужен конкретный класс и полиморфная подстановка не предполагается."
+    ],
+    "pros": [
+      "Любую реализацию можно подставить вместо базового типа без сюрпризов.",
+      "Клиентский код обходится без проверок типа и неожиданных исключений.",
+      "Контракт можно закрепить общими тестами для базового типа."
+    ],
+    "cons": [
+      "Проектирование явных предусловий и постусловий требует времени.",
+      "Подгонка всех вариантов под один контракт иногда рождает «нулевые» операции и размытые правила.",
+      "Композиция добавляет больше типов, чем простое наследование."
+    ],
+    "related": [
+      "composition-over-inheritance",
+      "interface-segregation",
+      "solid",
+      "strategy"
+    ],
+    "plainSolution": {
+      "title": "LSP без Spring: правило возврата как значение",
+      "description": [
+        "`Ticket` хранит `RefundRule` — запечатанный интерфейс с тремя реализациями, которые для любого билета возвращают сумму от нуля до уплаченной. Отказ от возврата — это ноль, а не `UnsupportedOperationException`, поэтому `RefundService` работает с `Ticket` и не проверяет конкретный тип.",
+        "Зависимости `RefundService` — `TicketRepository` и `PaymentGateway` — переданы через конструктор в `RefundMain`; в примере используются in-memory репозиторий и консольный шлюз. Внешний платёжный вызов остаётся вне транзакции, поэтому шлюз должен быть идемпотентным по номеру билета."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "Ticket.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.Objects;\n\npublic record Ticket(String number, BigDecimal paid, RefundRule refundRule) {\n    public Ticket {\n        Objects.requireNonNull(number, \"number\");\n        Objects.requireNonNull(refundRule, \"refundRule\");\n        if (paid.signum() < 0) {\n            throw new IllegalArgumentException(\"Стоимость билета не может быть отрицательной\");\n        }\n    }\n\n    public BigDecimal refundAmount() {\n        return refundRule.amount(paid);\n    }\n\n    public sealed interface RefundRule permits FullRefund, PartialRefund, NonRefundable {\n        BigDecimal amount(BigDecimal paid);\n    }\n\n    public record FullRefund() implements RefundRule {\n        @Override\n        public BigDecimal amount(BigDecimal paid) {\n            return paid;\n        }\n    }\n\n    public record PartialRefund(BigDecimal retainedRate) implements RefundRule {\n        public PartialRefund {\n            if (retainedRate.signum() < 0 || retainedRate.compareTo(BigDecimal.ONE) > 0) {\n                throw new IllegalArgumentException(\"Удержание должно быть в пределах от 0 до 1\");\n            }\n        }\n\n        @Override\n        public BigDecimal amount(BigDecimal paid) {\n            return paid.multiply(BigDecimal.ONE.subtract(retainedRate));\n        }\n    }\n\n    public record NonRefundable() implements RefundRule {\n        @Override\n        public BigDecimal amount(BigDecimal paid) {\n            return BigDecimal.ZERO;\n        }\n    }\n}"
+        },
+        {
+          "filename": "RefundService.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.Optional;\n\npublic class RefundService {\n    private final TicketRepository tickets;\n    private final PaymentGateway payments;\n\n    public RefundService(TicketRepository tickets, PaymentGateway payments) {\n        this.tickets = tickets;\n        this.payments = payments;\n    }\n\n    public RefundReceipt refund(String ticketNumber) {\n        var ticket = tickets.findByNumber(ticketNumber)\n                .orElseThrow(() -> new IllegalArgumentException(\n                        \"Билет не найден: \" + ticketNumber));\n        var amount = ticket.refundAmount();\n        if (amount.signum() > 0) {\n            payments.refund(ticket.number(), amount);\n        }\n        tickets.markRefunded(ticketNumber, amount);\n        return new RefundReceipt(ticketNumber, amount);\n    }\n\n    public record RefundReceipt(String ticketNumber, BigDecimal amount) {\n    }\n}\n\ninterface TicketRepository {\n    Optional<Ticket> findByNumber(String number);\n\n    void markRefunded(String ticketNumber, BigDecimal amount);\n}\n\ninterface PaymentGateway {\n    void refund(String ticketNumber, BigDecimal amount);\n}"
+        },
+        {
+          "filename": "RefundMain.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.Optional;\n\npublic class RefundMain {\n    public static void main(String[] args) {\n        var repository = new InMemoryTicketRepository();\n        repository.add(new Ticket(\"T-1\", new BigDecimal(\"12000\"), new Ticket.FullRefund()));\n        repository.add(new Ticket(\"T-2\", new BigDecimal(\"9000\"),\n                new Ticket.PartialRefund(new BigDecimal(\"0.30\"))));\n        repository.add(new Ticket(\"T-3\", new BigDecimal(\"5000\"), new Ticket.NonRefundable()));\n\n        PaymentGateway gateway = (number, amount) ->\n                System.out.println(\"Возврат по билету \" + number + \": \" + amount);\n        var service = new RefundService(repository, gateway);\n\n        for (var ticket : repository.all()) {\n            System.out.println(service.refund(ticket.number()));\n        }\n    }\n}\n\nfinal class InMemoryTicketRepository implements TicketRepository {\n    private final Map<String, Ticket> tickets = new HashMap<>();\n    private final Map<String, BigDecimal> refunded = new HashMap<>();\n\n    void add(Ticket ticket) {\n        tickets.put(ticket.number(), ticket);\n    }\n\n    Iterable<Ticket> all() {\n        return tickets.values();\n    }\n\n    @Override\n    public Optional<Ticket> findByNumber(String number) {\n        return Optional.ofNullable(tickets.get(number));\n    }\n\n    @Override\n    public void markRefunded(String ticketNumber, BigDecimal amount) {\n        refunded.put(ticketNumber, amount);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Единый контракт",
+          "text": "`RefundRule.amount` для любого билета возвращает сумму от нуля до уплаченной; исключения и `null` запрещены семантикой, поэтому реализации взаимозаменяемы."
+        },
+        {
+          "title": "Без проверки типа",
+          "text": "`RefundService` не использует `instanceof`: правило возврата — часть состояния билета, и клиент не зависит от конкретного тарифа."
+        },
+        {
+          "title": "Проверка инвариантов",
+          "text": "Компактные конструкторы `Ticket` и `PartialRefund` не пропускают отрицательную цену, некорректное удержание и отсутствие правила."
+        },
+        {
+          "title": "Ручная сборка и граница",
+          "text": "Репозиторий и платёжный шлюз передаются в конструктор из `RefundMain`; контейнер не нужен. Внешний возврат не оборачивается в транзакцию: идемпотентность и повтор забота шлюза."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "interface-segregation",
+    "tagline": "Клиенту нужны только запись и отмена, а интерфейс навязывает ещё рецепты и счета: узкие порты избавляют реализации от пустых заглушек.",
+    "summary": [
+      "Interface Segregation запрещает заставлять клиента зависеть от методов, которые он не вызывает. Толстый интерфейс раздувает реализации заглушками, а изменение редкой операции задевает всех потребителей. Признак нарушения — класс, который умеет делать одну вещь и вынужден бросать исключение для остальных.",
+      "В Spring Boot роли удобно разносить по узким интерфейсам, а нужный порт получать через конструктор: контроллер записи видит только `book` и `cancel`. Это уменьшает связность, но требует не дробить методы, которые всегда используются и меняются вместе."
+    ],
+    "tags": [
+      "SOLID",
+      "ISP",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "`PatientService` объединяет запись, рецепты и счета, хотя эти операции меняются вместе с разными отделами. `AppointmentService` нужен только для записи, но обязан реализовать выписку рецепта и выставление счёта и закрывает их исключениями.",
+        "Клиенты, которым нужна одна операция, компилируются против всего интерфейса: новая подпись в рецептах пересобирает модуль записи, а заглушки с `UnsupportedOperationException` прячут несовместимость до рантайма."
+      ],
+      "symptoms": [
+        "В реализации есть методы с пустым телом или `UnsupportedOperationException`.",
+        "Клиент передаёт интерфейс, у которого использует меньше половины методов.",
+        "Изменение метода для счетов требует пересборки модуля записи.",
+        "Новый метод в интерфейсе ломает все реализации, даже если он нужен одному сценарию."
+      ]
+    },
+    "bad": {
+      "title": "Один интерфейс на все клиники",
+      "description": "`PatientService` требует от сервиса записи уметь выписывать рецепты и счета, поэтому `AppointmentService` реализует ненужные операции заглушками.",
+      "filename": "PatientService.java",
+      "language": "java",
+      "code": "public interface PatientService {\n    Appointment book(long patientId, long doctorId, LocalDateTime at);\n\n    void cancel(long appointmentId);\n\n    Prescription prescribe(long patientId, String drug, int days);\n\n    Invoice bill(long patientId, BigDecimal amount);\n}\n\n@Service\nclass AppointmentService implements PatientService {\n    private final AppointmentRepository appointments;\n\n    AppointmentService(AppointmentRepository appointments) {\n        this.appointments = appointments;\n    }\n\n    @Override\n    public Appointment book(long patientId, long doctorId, LocalDateTime at) {\n        return appointments.save(new Appointment(patientId, doctorId, at));\n    }\n\n    @Override\n    public void cancel(long appointmentId) {\n        appointments.deleteById(appointmentId);\n    }\n\n    @Override\n    public Prescription prescribe(long patientId, String drug, int days) {\n        throw new UnsupportedOperationException(\"Запись не выписывает рецепты\");\n    }\n\n    @Override\n    public Invoice bill(long patientId, BigDecimal amount) {\n        throw new UnsupportedOperationException(\"Запись не выставляет счета\");\n    }\n}",
+      "problems": [
+        {
+          "title": "Чужие обязанности в реализации",
+          "text": "`AppointmentService` вынужден реализовать выписку рецептов и выставление счетов, хотя это отдельные роли."
+        },
+        {
+          "title": "Клиент зависит от всего интерфейса",
+          "text": "Модулю записи приходится компилироваться против методов счетов и рецептов; любая правка этих методов задевает его."
+        },
+        {
+          "title": "Заглушки переносят ошибку в рантайм",
+          "text": "`UnsupportedOperationException` обещает операции, которых реализация не выполняет, и делает контракт интерфейса ложным."
+        },
+        {
+          "title": "Расширение ломает всех",
+          "text": "Добавление метода в `PatientService` требует изменений во всех реализациях, даже если метод нужен одному сценарию."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Узкие порты вместо одного интерфейса",
+      "description": [
+        "Толстый `PatientService` распадается на три роли: `AppointmentScheduler`, `PrescriptionIssuer` и `BillingPort`. `VideoAppointmentService` реализует только запись, а контроллер телемедицины внедряет только этот порт и не знает о рецептах и счетах.",
+        "Spring находит бины по типу узкого интерфейса; если модулю понадобится рецепт, он получит `PrescriptionIssuer` отдельно. Пустые реализации исчезают, потому что интерфейс не обещает методов, которых у класса нет. Внешние вызовы видео-платформы не входят в транзакцию БД: при сбое сохранения комната закрывается компенсирующим вызовом, а шлюз комнат должен поддерживать идемпотентное закрытие и повтор."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "ClinicPorts.java",
+          "language": "java",
+          "code": "/**\n * Узкие порты клиники: каждый потребитель зависит только от своей роли.\n */\npublic final class ClinicPorts {\n    private ClinicPorts() {\n    }\n\n    public interface AppointmentScheduler {\n        Appointment book(long patientId, long doctorId, LocalDateTime at);\n\n        void cancel(long appointmentId);\n    }\n\n    public interface PrescriptionIssuer {\n        Prescription issue(long patientId, String drug, int days);\n    }\n\n    public interface BillingPort {\n        Invoice create(long patientId, BigDecimal amount);\n    }\n}"
+        },
+        {
+          "filename": "VideoAppointmentService.java",
+          "language": "java",
+          "code": "@Service\npublic class VideoAppointmentService implements ClinicPorts.AppointmentScheduler {\n    private final AppointmentRepository appointments;\n    private final VideoRoomGateway rooms;\n\n    public VideoAppointmentService(AppointmentRepository appointments, VideoRoomGateway rooms) {\n        this.appointments = appointments;\n        this.rooms = rooms;\n    }\n\n    @Override\n    public Appointment book(long patientId, long doctorId, LocalDateTime at) {\n        var room = rooms.open(patientId, doctorId);\n        try {\n            return appointments.save(new Appointment(patientId, doctorId, at, room.url()));\n        } catch (RuntimeException failure) {\n            rooms.close(room.url());\n            throw failure;\n        }\n    }\n\n    @Override\n    public void cancel(long appointmentId) {\n        var appointment = appointments.findById(appointmentId)\n                .orElseThrow(() -> new IllegalArgumentException(\"Приём не найден: \" + appointmentId));\n        rooms.close(appointment.roomUrl());\n        appointments.delete(appointment);\n    }\n}"
+        },
+        {
+          "filename": "TelemedicineController.java",
+          "language": "java",
+          "code": "@RestController\n@RequestMapping(\"/api/telemedicine/appointments\")\npublic class TelemedicineController {\n    private final ClinicPorts.AppointmentScheduler appointments;\n\n    public TelemedicineController(ClinicPorts.AppointmentScheduler appointments) {\n        this.appointments = appointments;\n    }\n\n    @PostMapping\n    public Appointment book(@RequestBody BookAppointmentRequest request) {\n        return appointments.book(request.patientId(), request.doctorId(), request.at());\n    }\n\n    @DeleteMapping(\"/{id}\")\n    @ResponseStatus(HttpStatus.NO_CONTENT)\n    public void cancel(@PathVariable long id) {\n        appointments.cancel(id);\n    }\n\n    public record BookAppointmentRequest(long patientId, long doctorId, LocalDateTime at) {\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Клиент зависит от нужной роли",
+          "text": "`TelemedicineController` видит только `book` и `cancel`, поэтому изменения в счетах и рецептах его не затрагивают."
+        },
+        {
+          "title": "Реализация без заглушек",
+          "text": "`VideoAppointmentService` не переопределяет чужие операции; `UnsupportedOperationException` больше не является частью контракта."
+        },
+        {
+          "title": "Контейнер как источник связей",
+          "text": "Spring внедряет бин по конкретному узкому интерфейсу; новый потребитель просто просит нужный порт в конструкторе."
+        },
+        {
+          "title": "Граница дробления",
+          "text": "Методы, которые всегда используются и меняются вместе, стоит оставить в одном порте, иначе сценарий распадётся на десяток интерфейсов."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Интерфейс реализуют несколько классов, и большинство методов им не нужны.",
+      "Разные потребители используют разные части одного контракта.",
+      "Изменения в одной группе методов заставляют пересобирать и тестировать других клиентов."
+    ],
+    "whenNotToUse": [
+      "Все клиенты используют контракт целиком; дробление добавит лишние типы.",
+      "Интерфейс имеет одну реализацию и один сценарий использования.",
+      "Методы связаны инвариантом и всегда вызываются вместе; разделение разорвёт согласованность."
+    ],
+    "pros": [
+      "Клиенты зависят только от нужных операций.",
+      "Реализации не тащат пустые методы.",
+      "Правки в одной роли не задевают другие модули."
+    ],
+    "cons": [
+      "Больше интерфейсов и бинов, сложнее навигация.",
+      "Дробление может разорвать сценарий на мелкие куски без явного владельца.",
+      "Без границ модулей порты превращаются в хаос одноимённых интерфейсов."
+    ],
+    "related": [
+      "solid",
+      "single-responsibility",
+      "dependency-inversion",
+      "hexagonal-architecture"
+    ],
+    "plainSolution": {
+      "title": "ISP без Spring: узкие порты и клиенты, которые видят только своё",
+      "description": [
+        "Вместо общего `PatientService` введены три порта: `AppointmentScheduler`, `PrescriptionIssuer` и `BillingPort`. `VideoAppointmentService` реализует только запись и отмену, поэтому у него нет методов-заглушек; `TelemedicineBookings` зависит лишь от `AppointmentScheduler` и не компилируется против рецептов и счетов.",
+        "В `ClinicMain` конкретные реализации создаются через `new` и передаются узкими портами. Клиент офиса получает `PrescriptionIssuer` и `BillingPort` по отдельности, а клиент телемедицины — только запись; при необходимости другого порта он запрашивает его явно."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "ClinicPorts.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.time.LocalDateTime;\n\npublic final class ClinicPorts {\n    private ClinicPorts() {\n    }\n\n    public interface AppointmentScheduler {\n        Appointment book(long patientId, long doctorId, LocalDateTime at);\n\n        void cancel(long appointmentId);\n    }\n\n    public interface PrescriptionIssuer {\n        Prescription issue(long patientId, String drug, int days);\n    }\n\n    public interface BillingPort {\n        Invoice create(long patientId, BigDecimal amount);\n    }\n\n    public record Appointment(long id, long patientId, long doctorId,\n                              LocalDateTime at, String roomUrl) {\n    }\n\n    public record Prescription(long id, long patientId, String drug, int days) {\n    }\n\n    public record Invoice(long id, long patientId, BigDecimal amount) {\n    }\n}"
+        },
+        {
+          "filename": "VideoAppointmentService.java",
+          "language": "java",
+          "code": "import java.time.LocalDateTime;\nimport java.util.Optional;\n\npublic class VideoAppointmentService implements ClinicPorts.AppointmentScheduler {\n    private final AppointmentRepository appointments;\n    private final VideoRoomGateway rooms;\n\n    public VideoAppointmentService(AppointmentRepository appointments, VideoRoomGateway rooms) {\n        this.appointments = appointments;\n        this.rooms = rooms;\n    }\n\n    @Override\n    public ClinicPorts.Appointment book(long patientId, long doctorId, LocalDateTime at) {\n        var room = rooms.open(patientId, doctorId);\n        try {\n            return appointments.save(new ClinicPorts.Appointment(\n                    0L, patientId, doctorId, at, room.url()));\n        } catch (RuntimeException failure) {\n            rooms.close(room.url());\n            throw failure;\n        }\n    }\n\n    @Override\n    public void cancel(long appointmentId) {\n        var appointment = appointments.findById(appointmentId)\n                .orElseThrow(() -> new IllegalArgumentException(\n                        \"Приём не найден: \" + appointmentId));\n        rooms.close(appointment.roomUrl());\n        appointments.delete(appointment);\n    }\n}\n\ninterface AppointmentRepository {\n    ClinicPorts.Appointment save(ClinicPorts.Appointment appointment);\n\n    Optional<ClinicPorts.Appointment> findById(long id);\n\n    void delete(ClinicPorts.Appointment appointment);\n}\n\ninterface VideoRoomGateway {\n    Room open(long patientId, long doctorId);\n\n    void close(String roomUrl);\n\n    record Room(String url) {\n    }\n}"
+        },
+        {
+          "filename": "ClinicOfficeService.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.HashMap;\nimport java.util.Map;\n\npublic class ClinicOfficeService\n        implements ClinicPorts.PrescriptionIssuer, ClinicPorts.BillingPort {\n    private final Map<Long, ClinicPorts.Prescription> prescriptions = new HashMap<>();\n    private final Map<Long, ClinicPorts.Invoice> invoices = new HashMap<>();\n    private long nextPrescriptionId = 1;\n    private long nextInvoiceId = 1;\n\n    @Override\n    public ClinicPorts.Prescription issue(long patientId, String drug, int days) {\n        if (days <= 0) {\n            throw new IllegalArgumentException(\"Курс приёма должен быть положительным\");\n        }\n        var prescription = new ClinicPorts.Prescription(\n                nextPrescriptionId++, patientId, drug, days);\n        prescriptions.put(prescription.id(), prescription);\n        return prescription;\n    }\n\n    @Override\n    public ClinicPorts.Invoice create(long patientId, BigDecimal amount) {\n        if (amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма счёта должна быть положительной\");\n        }\n        var invoice = new ClinicPorts.Invoice(nextInvoiceId++, patientId, amount);\n        invoices.put(invoice.id(), invoice);\n        return invoice;\n    }\n}"
+        },
+        {
+          "filename": "ClinicMain.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.time.LocalDateTime;\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.Optional;\n\npublic class ClinicMain {\n    public static void main(String[] args) {\n        var scheduler = new VideoAppointmentService(\n                new InMemoryAppointmentRepository(), new FakeVideoRooms());\n        var bookings = new TelemedicineBookings(scheduler);\n\n        var appointment = bookings.book(1L, 7L, LocalDateTime.parse(\"2026-01-15T10:00\"));\n        System.out.println(\"Запись: \" + appointment);\n        bookings.cancel(appointment.id());\n\n        var office = new ClinicOfficeService();\n        ClinicPorts.PrescriptionIssuer prescriptions = office;\n        ClinicPorts.BillingPort billing = office;\n        var officeClient = new ClinicOfficeClient(prescriptions, billing);\n        officeClient.prescribeAndBill(1L, \"Ибупрофен\", 5, new BigDecimal(\"2500.00\"));\n    }\n}\n\nfinal class ClinicOfficeClient {\n    private final ClinicPorts.PrescriptionIssuer prescriptions;\n    private final ClinicPorts.BillingPort billing;\n\n    ClinicOfficeClient(ClinicPorts.PrescriptionIssuer prescriptions,\n                       ClinicPorts.BillingPort billing) {\n        this.prescriptions = prescriptions;\n        this.billing = billing;\n    }\n\n    void prescribeAndBill(long patientId, String drug, int days, BigDecimal amount) {\n        System.out.println(\"Рецепт: \" + prescriptions.issue(patientId, drug, days));\n        System.out.println(\"Счёт: \" + billing.create(patientId, amount));\n    }\n}\n\nfinal class TelemedicineBookings {\n    private final ClinicPorts.AppointmentScheduler scheduler;\n\n    TelemedicineBookings(ClinicPorts.AppointmentScheduler scheduler) {\n        this.scheduler = scheduler;\n    }\n\n    ClinicPorts.Appointment book(long patientId, long doctorId, LocalDateTime at) {\n        return scheduler.book(patientId, doctorId, at);\n    }\n\n    void cancel(long appointmentId) {\n        scheduler.cancel(appointmentId);\n    }\n}\n\nfinal class InMemoryAppointmentRepository implements AppointmentRepository {\n    private final Map<Long, ClinicPorts.Appointment> storage = new HashMap<>();\n    private long nextId = 1;\n\n    @Override\n    public ClinicPorts.Appointment save(ClinicPorts.Appointment appointment) {\n        var saved = new ClinicPorts.Appointment(nextId++, appointment.patientId(),\n                appointment.doctorId(), appointment.at(), appointment.roomUrl());\n        storage.put(saved.id(), saved);\n        return saved;\n    }\n\n    @Override\n    public Optional<ClinicPorts.Appointment> findById(long id) {\n        return Optional.ofNullable(storage.get(id));\n    }\n\n    @Override\n    public void delete(ClinicPorts.Appointment appointment) {\n        storage.remove(appointment.id());\n    }\n}\n\nfinal class FakeVideoRooms implements VideoRoomGateway {\n    private int next = 1;\n\n    @Override\n    public Room open(long patientId, long doctorId) {\n        return new Room(\"https://video.local/room/\" + next++);\n    }\n\n    @Override\n    public void close(String roomUrl) {\n        System.out.println(\"Комната закрыта: \" + roomUrl);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Клиент зависит от нужной роли",
+          "text": "`TelemedicineBookings` видит только `book` и `cancel`, поэтому изменения в счетах и рецептах его не затрагивают."
+        },
+        {
+          "title": "Реализация без заглушек",
+          "text": "`VideoAppointmentService` не переопределяет чужие операции; `UnsupportedOperationException` больше не является частью контракта."
+        },
+        {
+          "title": "Ручная сборка",
+          "text": "`ClinicMain` создаёт сервис записи и офисный сервис через `new` и передаёт их клиентам по узким интерфейсам. Контейнера, который ищет бин по типу, нет — связи видны в коде."
+        },
+        {
+          "title": "Граница дробления",
+          "text": "Методы, которые всегда используются и меняются вместе, стоит оставить в одном порте, иначе сценарий распадётся на десяток интерфейсов."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "dependency-inversion",
+    "tagline": "Бизнес-логика не должна знать, что под ней MySQL: пусть склад зависит от собственного порта, а адаптер — от него.",
+    "summary": [
+      "Dependency Inversion разворачивает направление зависимостей: бизнес-правило формулирует нужный контракт, а инфраструктура его реализует. Когда сервис сам создаёт `new MySqlStockRepository`, его поведение зависит от драйвера, схемы и строки подключения. Меняется хранилище — приходится трогать код, который к нему не относится.",
+      "Spring внедряет порт в конструктор, а конкретный адаптер выбирается конфигурацией или профилем. Порт должен описывать потребность домена, а не повторять API библиотеки, иначе абстракция не спасает от протечки деталей."
+    ],
+    "tags": [
+      "SOLID",
+      "DIP",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "`StockService` создаёт `MySqlStockRepository` через `new` и передаёт ему строку подключения с паролем. Сценарий резервирования зависит от драйвера, схемы и деталей JDBC, хотя его интересует только остаток и факт списания.",
+        "Проверить политику склада без MySQL нельзя, а переход на другую СУБД или профиль тестирования превращается в правку бизнес-класса. Абстракции нет, поэтому высокоуровневый модуль знает о низкоуровневой детали больше, чем должен."
+      ],
+      "symptoms": [
+        "В сервисе встречаются `new` для репозиториев, клиентов HTTP или отправителей почты.",
+        "В бизнес-код протекают `Connection`, `DataSource`, SQL или URL с учётными данными.",
+        "Тест сценария требует поднять реальную БД.",
+        "Замена инфраструктуры начинается с правки классов, которые описывают правила, а не интеграции."
+      ]
+    },
+    "bad": {
+      "title": "Сервис сам собирает MySQL",
+      "description": "`StockService` создаёт `MySqlStockRepository` через `new` вместе со строкой подключения; его сценарий зависит от конкретной БД и не может быть заменён в тесте.",
+      "filename": "StockService.java",
+      "language": "java",
+      "code": "@Service\npublic class StockService {\n    private final MySqlStockRepository repository =\n            new MySqlStockRepository(\"jdbc:mysql://localhost:3306/warehouse\", \"warehouse\", \"secret\");\n\n    public void reserve(String sku, int quantity) {\n        if (repository.findQuantity(sku) < quantity) {\n            throw new IllegalStateException(\"Недостаточно товара: \" + sku);\n        }\n        repository.decrease(sku, quantity);\n    }\n}\n\nclass MySqlStockRepository {\n    private final Connection connection;\n\n    MySqlStockRepository(String url, String user, String password) {\n        try {\n            this.connection = DriverManager.getConnection(url, user, password);\n        } catch (SQLException e) {\n            throw new IllegalStateException(\"MySQL недоступен\", e);\n        }\n    }\n\n    int findQuantity(String sku) {\n        try (var statement = connection.prepareStatement(\"select quantity from stock where sku = ?\")) {\n            statement.setString(1, sku);\n            var result = statement.executeQuery();\n            return result.next() ? result.getInt(1) : 0;\n        } catch (SQLException e) {\n            throw new IllegalStateException(\"Ошибка чтения остатка\", e);\n        }\n    }\n\n    void decrease(String sku, int quantity) {\n        try (var statement = connection.prepareStatement(\n                \"update stock set quantity = quantity - ? where sku = ?\")) {\n            statement.setInt(1, quantity);\n            statement.setString(2, sku);\n            statement.executeUpdate();\n        } catch (SQLException e) {\n            throw new IllegalStateException(\"Ошибка списания\", e);\n        }\n    }\n}",
+      "problems": [
+        {
+          "title": "Бизнес-код знает о MySQL",
+          "text": "Сервис сам создаёт репозиторий и хранит строку подключения с паролем; политика склада зависит от драйвера и учётных данных."
+        },
+        {
+          "title": "Реализацию нельзя подменить",
+          "text": "Подставить in-memory реализацию в тесте или перейти на другую СУБД без правки сервиса невозможно."
+        },
+        {
+          "title": "Инфраструктура вне контроля Spring",
+          "text": "Соединение открывается в конструкторе и не закрывается; пул, транзакции и восстановление после сбоя остаются вне контейнера."
+        },
+        {
+          "title": "Нет единицы работы",
+          "text": "Метод `reserve` не помечен `@Transactional`: чтение остатка и списание не образуют транзакцию, и проверка может устареть до обновления."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Порт в домене, JDBC-адаптер в инфраструктуре",
+      "description": [
+        "`StockService` объявляет, что ему нужно от хранилища, в виде порта `StockRepository`, а `JdbcStockRepository` реализует этот порт через `JdbcTemplate`. Зависимость направлена от детали к абстракции: домен не знает о MySQL, а инфраструктура знает о доменном интерфейсе.",
+        "Spring внедряет адаптер через конструктор сервиса, поэтому in-memory реализация для тестов или другой драйвер подключаются на уровне бина. Порт описывает потребность сценария, а не возможности библиотеки."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "StockRepository.java",
+          "language": "java",
+          "code": "public interface StockRepository {\n    int findQuantity(String sku);\n\n    boolean decreaseIfAvailable(String sku, int quantity);\n}\n\nclass InMemoryStockRepository implements StockRepository {\n    private final Map<String, Integer> quantities = new HashMap<>();\n\n    InMemoryStockRepository(Map<String, Integer> initial) {\n        quantities.putAll(initial);\n    }\n\n    @Override\n    public int findQuantity(String sku) {\n        return quantities.getOrDefault(sku, 0);\n    }\n\n    @Override\n    public boolean decreaseIfAvailable(String sku, int quantity) {\n        int available = findQuantity(sku);\n        if (available < quantity) {\n            return false;\n        }\n        quantities.put(sku, available - quantity);\n        return true;\n    }\n}"
+        },
+        {
+          "filename": "JdbcStockRepository.java",
+          "language": "java",
+          "code": "@Repository\npublic class JdbcStockRepository implements StockRepository {\n    private final JdbcTemplate jdbc;\n\n    public JdbcStockRepository(JdbcTemplate jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    @Override\n    public int findQuantity(String sku) {\n        return jdbc.query(\"select quantity from stock where sku = ?\",\n                        (rs, rowNum) -> rs.getInt(\"quantity\"), sku)\n                .stream()\n                .findFirst()\n                .orElse(0);\n    }\n\n    @Override\n    public boolean decreaseIfAvailable(String sku, int quantity) {\n        return jdbc.update(\n                \"update stock set quantity = quantity - ? where sku = ? and quantity >= ?\",\n                quantity, sku, quantity) > 0;\n    }\n}"
+        },
+        {
+          "filename": "StockService.java",
+          "language": "java",
+          "code": "/**\n * Резервирует товар через порт, не зная о конкретном хранилище.\n */\n@Service\npublic class StockService {\n    private final StockRepository repository;\n\n    public StockService(StockRepository repository) {\n        this.repository = repository;\n    }\n\n    @Transactional\n    public void reserve(String sku, int quantity) {\n        if (quantity <= 0) {\n            throw new IllegalArgumentException(\"Количество должно быть положительным\");\n        }\n        if (!repository.decreaseIfAvailable(sku, quantity)) {\n            throw new IllegalStateException(\"Недостаточно товара: \" + sku);\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Владение интерфейсом",
+          "text": "Порт объявлен рядом с потребителем и описывает его потребности, а адаптер подстраивается под контракт, а не наоборот."
+        },
+        {
+          "title": "Инъекция через конструктор",
+          "text": "`StockService` получает `StockRepository` от контейнера, поэтому реализацию легко подменить в тесте или выбрать профилем."
+        },
+        {
+          "title": "Инфраструктура на краю",
+          "text": "`JdbcStockRepository` использует `JdbcTemplate` и знает таблицу `stock`; смена СУБД не требует правки сценария."
+        },
+        {
+          "title": "Ограничение",
+          "text": "Интерфейс не скрывает транзакционность и гонки: условный `update` в адаптере отвечает за атомарность списания, а контракт должен описывать результат при нехватке товара."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Бизнес-логика напрямую создаёт клиентов БД, HTTP или очередей и знает их API.",
+      "Нужно подменять инфраструктуру в тестах, на разных стендах или при миграции.",
+      "Модуль должен зависеть от стабильного контракта, а не от конкретной библиотеки."
+    ],
+    "whenNotToUse": [
+      "Утилита из одного вызова без бизнес-логики; порт ради порта усложняет код.",
+      "Интерфейс нужен только для одной реализации и никогда не будет заменён.",
+      "Абстракция повторяет чужой API один в один, превращаясь в тонкую копию библиотеки."
+    ],
+    "pros": [
+      "Направление зависимостей контролируется: детали знают о домене, а не наоборот.",
+      "Тесты идут на дешёвой in-memory реализации.",
+      "Смена хранилища ограничена адаптером."
+    ],
+    "cons": [
+      "Появляется дополнительный слой и маппинг между доменом и БД.",
+      "Абстракция может скрыть важные свойства транзакций и блокировок.",
+      "Порт на каждый чих раздувает кодовую базу."
+    ],
+    "related": [
+      "solid",
+      "repository",
+      "hexagonal-architecture",
+      "di-ioc"
+    ],
+    "plainSolution": {
+      "title": "DIP без Spring: порт домена, JDBC-адаптер и composition root",
+      "description": [
+        "`StockService` объявляет, что ему нужно от хранилища, через `StockRepository`, а `JdbcStockRepository` реализует порт, используя `DataSource` и условный `update`. Зависимость направлена от детали к абстракции: сценарий не знает ни драйвера, ни таблицы `stock`, ни строки подключения.",
+        "В `WarehouseMain` создаётся in-memory реализация и передаётся в `StockService` через конструктор; для JDBC-профиля в этом же месте достаточно взять `JdbcStockRepository` с `DataSource`. Абстракция описана как потребность сценария, поэтому адаптер можно заменить, не меняя правила резервирования."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "StockRepository.java",
+          "language": "java",
+          "code": "public interface StockRepository {\n    int findQuantity(String sku);\n\n    boolean decreaseIfAvailable(String sku, int quantity);\n}"
+        },
+        {
+          "filename": "StockService.java",
+          "language": "java",
+          "code": "public class StockService {\n    private final StockRepository repository;\n\n    public StockService(StockRepository repository) {\n        this.repository = repository;\n    }\n\n    public void reserve(String sku, int quantity) {\n        if (quantity <= 0) {\n            throw new IllegalArgumentException(\"Количество должно быть положительным\");\n        }\n        if (!repository.decreaseIfAvailable(sku, quantity)) {\n            throw new IllegalStateException(\"Недостаточно товара: \" + sku);\n        }\n    }\n}"
+        },
+        {
+          "filename": "JdbcStockRepository.java",
+          "language": "java",
+          "code": "import java.sql.SQLException;\nimport javax.sql.DataSource;\n\npublic class JdbcStockRepository implements StockRepository {\n    private final DataSource dataSource;\n\n    public JdbcStockRepository(DataSource dataSource) {\n        this.dataSource = dataSource;\n    }\n\n    @Override\n    public int findQuantity(String sku) {\n        var sql = \"select quantity from stock where sku = ?\";\n        try (var connection = dataSource.getConnection();\n             var statement = connection.prepareStatement(sql)) {\n            statement.setString(1, sku);\n            var result = statement.executeQuery();\n            return result.next() ? result.getInt(1) : 0;\n        } catch (SQLException e) {\n            throw new IllegalStateException(\"Ошибка чтения остатка\", e);\n        }\n    }\n\n    @Override\n    public boolean decreaseIfAvailable(String sku, int quantity) {\n        var sql = \"update stock set quantity = quantity - ? where sku = ? and quantity >= ?\";\n        try (var connection = dataSource.getConnection();\n             var statement = connection.prepareStatement(sql)) {\n            statement.setInt(1, quantity);\n            statement.setString(2, sku);\n            statement.setInt(3, quantity);\n            return statement.executeUpdate() > 0;\n        } catch (SQLException e) {\n            throw new IllegalStateException(\"Ошибка списания\", e);\n        }\n    }\n}"
+        },
+        {
+          "filename": "WarehouseMain.java",
+          "language": "java",
+          "code": "import java.util.HashMap;\nimport java.util.Map;\n\npublic class WarehouseMain {\n    public static void main(String[] args) {\n        Map<String, Integer> initial = new HashMap<>();\n        initial.put(\"SKU-1\", 10);\n        initial.put(\"SKU-2\", 0);\n\n        StockRepository repository = new InMemoryStockRepository(initial);\n        var service = new StockService(repository);\n\n        service.reserve(\"SKU-1\", 4);\n        System.out.println(\"Остаток SKU-1: \" + repository.findQuantity(\"SKU-1\"));\n\n        try {\n            service.reserve(\"SKU-2\", 1);\n        } catch (IllegalStateException e) {\n            System.out.println(e.getMessage());\n        }\n    }\n}\n\nfinal class InMemoryStockRepository implements StockRepository {\n    private final Map<String, Integer> quantities = new HashMap<>();\n\n    InMemoryStockRepository(Map<String, Integer> initial) {\n        quantities.putAll(initial);\n    }\n\n    @Override\n    public synchronized int findQuantity(String sku) {\n        return quantities.getOrDefault(sku, 0);\n    }\n\n    @Override\n    public synchronized boolean decreaseIfAvailable(String sku, int quantity) {\n        var available = findQuantity(sku);\n        if (available < quantity) {\n            return false;\n        }\n        quantities.put(sku, available - quantity);\n        return true;\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Владение интерфейсом",
+          "text": "Порт объявлен рядом с потребителем и описывает его потребности, а адаптер подстраивается под контракт, а не наоборот."
+        },
+        {
+          "title": "Инверсия через конструктор",
+          "text": "`StockService` получает `StockRepository` из `WarehouseMain`; в тесте или при смене хранилища подставляется другая реализация без правки сервиса."
+        },
+        {
+          "title": "Инфраструктура на краю",
+          "text": "`JdbcStockRepository` знает `DataSource` и таблицу `stock`, а сценарий — только порт. Условный `update` обеспечивает атомарность списания на стороне БД."
+        },
+        {
+          "title": "Что остаётся явным",
+          "text": "Без контейнера нет автоматического пула, управления жизненным циклом и транзакций: `DataSource` и границы транзакций настраиваются вручную в composition root."
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Config Server (Сервер конфигурации) — Атлас паттернов</title>
+  <meta name="description" content="Spring Cloud Config Server отдаёт сервисам настройки из одного репозитория, а @RefreshScope применяет изменения без пересборки и рестарта.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Config Server (Сервер конфигурации) — Атлас паттернов">
+  <meta property="og:description" content="Spring Cloud Config Server отдаёт сервисам настройки из одного репозитория, а @RefreshScope применяет изменения без пересборки и рестарта.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Config Server (Сервер конфигурации) — Атлас паттернов">
+  <meta name="twitter:description" content="Spring Cloud Config Server отдаёт сервисам настройки из одного репозитория, а @RefreshScope применяет изменения без пересборки и рестарта.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-microservices">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html" aria-current="page">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/microservices.html" aria-current="page">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/microservices.html">Микросервисные паттерны</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Config Server (Сервер конфигурации)</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/microservices.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="m12 7.4-5.6 8.3M12 7.4l5.6 8.3M7.4 18h9.2"/></svg>
+              <span>Микросервисные паттерны</span>
+            </a>
+            <span class="article-hero__group">Эксплуатация и эволюция</span>
+            <span class="level-pill level-pill--medium">Средний</span>
+            
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин чтения</span></span>
+          </div>
+          <h1>Config Server (Сервер конфигурации)</h1>
+          <p class="article-hero__lede">Spring Cloud Config Server отдаёт сервисам настройки из одного репозитория, а <code>@RefreshScope</code> применяет изменения без пересборки и рестарта.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">Spring Cloud Config</span><span class="tag-chip">Конфигурация</span><span class="tag-chip">Микросервисы</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="config-server" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/microservices.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">7 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Пока сервис один, <code>application.yml</code> рядом с кодом — нормальное решение. С ростом числа приложений и сред одинаковые ключи начинают расходиться, изменение тарифа требует пересборки нескольких сервисов, а ключи доступа незаметно оказываются в git.</p><p>Spring Cloud Config Server выносит конфигурацию в отдельный сервис: он читает репозиторий и отдаёт свойства по имени приложения и профилю, а клиент Boot 3 подключает его через <code>spring.config.import</code>. Секреты в открытом git не хранят: их подают из Vault или шифруют через SOPS и отдельно управляют доступом.</p>
+          </div>
+
+          <figure class="pattern-diagram" id="diagram" aria-labelledby="diagram-title">
+    <div class="pattern-diagram__head">
+      <div>
+        <p class="pattern-diagram__eyebrow"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Схема</span></p>
+        <h2 class="pattern-diagram__title" id="diagram-title">Настройки из одного репозитория</h2>
+      </div>
+      <span class="pattern-diagram__category">Микросервисы</span>
+    </div>
+    <div class="pattern-diagram__canvas"><svg class="pattern-diagram__svg" viewBox="0 0 820 348" role="img" aria-labelledby="svg-title-config-server svg-desc-config-server" preserveAspectRatio="xMidYMid meet">
+    <title id="svg-title-config-server">Настройки из одного репозитория</title>
+    <desc id="svg-desc-config-server">Config Server читает git-репозиторий и выдаёт сервису конфигурацию по имени и профилю. `@RefreshScope` применяет изменения без пересборки и рестарта, поэтому окружение и версия конфигурации должны быть предсказуемыми.</desc>
+    <defs><marker id="arrow-config-server-ink" class="diagram-marker diagram-marker--ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-config-server-accent" class="diagram-marker diagram-marker--accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-config-server-muted" class="diagram-marker diagram-marker--muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-config-server-good" class="diagram-marker diagram-marker--good" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-config-server-warn" class="diagram-marker diagram-marker--warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-config-server-danger" class="diagram-marker diagram-marker--danger" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker></defs>
+    <g class="diagram-panels"></g>
+    <g class="diagram-edges"><path class="diagram-edge diagram-edge--accent" d="M 228 168 L 270 168" marker-end="url(#arrow-config-server-accent)"/><path class="diagram-edge diagram-edge--ink" d="M 480 168 L 540 74" marker-end="url(#arrow-config-server-ink)"/><path class="diagram-edge diagram-edge--ink" d="M 480 168 L 540 198" marker-end="url(#arrow-config-server-ink)"/></g>
+    <g class="diagram-nodes"><g class="diagram-node diagram-node--paper">
+    <g class="diagram-node__shape diagram-node__shape--document"><path d="M 28 133 Q 28 128 33 128 L 210 128 L 228 146 L 228 203 Q 228 208 223 208 L 33 208 Q 28 208 28 203 Z"/><path class="diagram-node__fold" d="M 210 128 L 210 146 L 228 146"/></g>
+    
+    <text class="diagram-node__tag" x="128" y="152.9" text-anchor="middle">КОНФИГУРАЦИЯ</text><text class="diagram-node__title" x="128" y="170.6" text-anchor="middle" font-size="14.2">Git-репозиторий</text><text class="diagram-node__subtitle" x="128" y="188.1" text-anchor="middle" font-size="10.9">application.yml</text>
+  </g><g class="diagram-node diagram-node--core">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="270" y="120" width="210" height="96" rx="14"/>
+    
+    <text class="diagram-node__tag" x="375" y="152.9" text-anchor="middle">SPRING CLOUD</text><text class="diagram-node__title" x="375" y="170.6" text-anchor="middle" font-size="14.2">Config Server</text><text class="diagram-node__subtitle" x="375" y="188.1" text-anchor="middle" font-size="10.9">профиль и версия</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="540" y="38" width="230" height="72" rx="14"/>
+    
+    <text class="diagram-node__tag" x="655" y="58.9" text-anchor="middle">КЛИЕНТ</text><text class="diagram-node__title" x="655" y="76.6" text-anchor="middle" font-size="14.2">RentalPricingService</text><text class="diagram-node__subtitle" x="655" y="94.1" text-anchor="middle" font-size="10.9">@RefreshScope</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="540" y="166" width="230" height="64" rx="14"/>
+    
+    <text class="diagram-node__tag" x="655" y="191.6" text-anchor="middle">КЛИЕНТЫ</text><text class="diagram-node__title" x="655" y="209.3" text-anchor="middle" font-size="14.2">Другие сервисы</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--note" x="540" y="266" width="230" height="52" rx="10"/>
+    
+    <text class="diagram-node__title" x="655" y="296.8" text-anchor="middle" font-size="14.2">Refresh без рестарта</text>
+  </g></g>
+    <g class="diagram-edge-labels"><text class="diagram-edge-label" x="249" y="168" text-anchor="middle"><tspan x="249" dy="0">читает</tspan></text><text class="diagram-edge-label" x="510" y="121" text-anchor="middle"><tspan x="510" dy="0">config</tspan></text><text class="diagram-edge-label" x="510" y="183" text-anchor="middle"><tspan x="510" dy="0">config</tspan></text></g>
+    <g class="diagram-texts"></g>
+  </svg></div>
+    <figcaption class="pattern-diagram__caption">Config Server читает git-репозиторий и выдаёт сервису конфигурацию по имени и профилю. <code>@RefreshScope</code> применяет изменения без пересборки и рестарта, поэтому окружение и версия конфигурации должны быть предсказуемыми.</figcaption>
+  </figure>
+
+          
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>Парк электросамокатов растёт по городам, и вместе с ним растёт число сервисов: аренда, тарификация, геозоны, платежи, уведомления и телеметрия. У каждого свой <code>application.yml</code>, свои значения по умолчанию и свой цикл релиза. Один и тот же лимит бесплатных минут в Москве и Казани живёт в трёх разных файлах, и никто не помнит, какая копия сейчас в production.</p><p>Ситуация усугубляется секретами: ключ платёжного провайдера и токен карт шеринга копируются из файла в файл, попадают в историю коммитов и меняются вручную. Когда нужно срочно поднять цену минуты в одном городе, команда собирает и выкатывает четыре сервиса, хотя бизнес просил изменить одно число.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>Изменение одного тарифа требует релиза нескольких сервисов и согласованного окна деплоя.</li><li>Значения по умолчанию в <code>@Value</code> различаются между сервисами, поэтому отсутствие ключа в production замечают не сразу.</li><li>Ключ платёжного API лежит в открытом виде в репозитории и виден всем, у кого есть доступ к коду.</li><li>Часть подов работает на старой конфигурации после раскатки, и расхождение приходит вместе с багом.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Настройки вшиты в бин</h3>
+            <p class="article-section__lede">В каждом сервисе тарифы и ключ провайдера подставляются через <code>@Value</code> с жёсткими значениями по умолчанию, поэтому изменение становится релизом, а секрет оказывается в коде.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">RentalPricingService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-config-server-bad" aria-label="Копировать код из файла RentalPricingService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: RentalPricingService.java"><code id="code-config-server-bad" class="language-java">package com.example.fleet.pricing;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+@Service
+public class RentalPricingService {
+
+    private final int freeMinutes;
+    private final BigDecimal unlockFee;
+    private final BigDecimal perMinuteFee;
+    private final String paymentApiKey;
+
+    public RentalPricingService(
+            @Value(&quot;${rental.free-minutes:5}&quot;) int freeMinutes,
+            @Value(&quot;${rental.unlock-fee:49.00}&quot;) BigDecimal unlockFee,
+            @Value(&quot;${rental.per-minute-fee:7.00}&quot;) BigDecimal perMinuteFee,
+            @Value(&quot;${payment.provider.api-key:demo-key}&quot;) String paymentApiKey) {
+        this.freeMinutes = freeMinutes;
+        this.unlockFee = unlockFee;
+        this.perMinuteFee = perMinuteFee;
+        this.paymentApiKey = paymentApiKey;
+    }
+
+    public Price quote(Ride ride) {
+        long minutes = Duration.between(ride.startedAt(), ride.finishedAt()).toMinutes();
+        long billableMinutes = Math.max(0, minutes - freeMinutes);
+        BigDecimal total = unlockFee.add(perMinuteFee.multiply(BigDecimal.valueOf(billableMinutes)));
+        return new Price(total);
+    }
+
+    public Map&lt;String, String&gt; paymentHeaders() {
+        return Map.of(&quot;X-Api-Key&quot;, paymentApiKey);
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Изменение настройки — релиз</strong>
+          <p><code>@Value</code> заполняется при создании контекста, поэтому новый тариф требует собрать артефакт и перезапустить все поды. Между решением бизнеса и применением цены проходит цикл деплоя.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Секрет в коде и в истории</strong>
+          <p>Ключ провайдера записан в конфигурации рядом с тарифами, попадает в git и остаётся там после ротации; значение по умолчанию <code>demo-key</code> вдобавок маскирует отсутствие production-настройки.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Разные умолчания — разные тарифы</strong>
+          <p>У каждого сервиса собственный набор fallback-значений: пропущенный ключ не роняет старт, а тихо включает неверную цену, и расхождение находят уже по выручке.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Нет единого аудита</strong>
+          <p>Правки размазаны по нескольким репозиториям и релизам, поэтому по истории изменений нельзя понять, кто и когда поменял лимит для города.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <h3 class="case-title">Config Server и refresh без рестарта</h3>
+    <div class="article-prose">
+      <p>Config Server — отдельный Spring Boot сервис с зависимостью <code>spring-cloud-config-server</code> и аннотацией <code>@EnableConfigServer</code>: он читает git-репозиторий, адрес которого задан в <code>spring.cloud.config.server.git.uri</code>, и отдаёт свойства клиенту по имени приложения и профилю. Клиент добавляет зависимость <code>spring-cloud-starter-config</code>, Actuator и строку <code>spring.config.import=optional:configserver:http://config-server:8888</code>; сервер читает файлы вида <code>rental-pricing-prod.yml</code> и версионирует их обычными коммитами.</p><p>Бин с <code>@RefreshScope</code> пересоздаётся после <code>POST /actuator/refresh</code>: <code>@Value</code> получает новые значения из обновлённого Environment, и следующие вызовы видят новый тариф. Секреты в этот git-репозиторий не коммитят: Config Server умеет отдавать их из Vault, а файлы в git можно шифровать SOPS с ключом вне репозитория.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.x · Spring Cloud Config</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">ConfigServerApplication.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-config-server-spring-0" aria-label="Копировать код из файла ConfigServerApplication.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): ConfigServerApplication.java"><code id="code-config-server-spring-0" class="language-java">package com.example.fleet.config;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.config.server.EnableConfigServer;
+
+/**
+ * Config Server для парка самокатов.
+ *
+ * Читает git-репозиторий и отдаёт клиентам настройки
+ * по имени приложения и профилю.
+ */
+@SpringBootApplication
+@EnableConfigServer
+public class ConfigServerApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ConfigServerApplication.class, args);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">RentalPricingService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-config-server-spring-1" aria-label="Копировать код из файла RentalPricingService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): RentalPricingService.java"><code id="code-config-server-spring-1" class="language-java">package com.example.fleet.pricing;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.stereotype.Service;
+
+@Service
+@RefreshScope
+public class RentalPricingService {
+
+    private final BigDecimal unlockFee;
+    private final BigDecimal perMinuteFee;
+    private final int freeMinutes;
+
+    public RentalPricingService(
+            @Value(&quot;${rental.unlock-fee}&quot;) BigDecimal unlockFee,
+            @Value(&quot;${rental.per-minute-fee}&quot;) BigDecimal perMinuteFee,
+            @Value(&quot;${rental.free-minutes}&quot;) int freeMinutes) {
+        this.unlockFee = unlockFee;
+        this.perMinuteFee = perMinuteFee;
+        this.freeMinutes = freeMinutes;
+    }
+
+    public Price quote(Ride ride) {
+        long minutes = Duration.between(ride.startedAt(), ride.finishedAt()).toMinutes();
+        long billableMinutes = Math.max(0, minutes - freeMinutes);
+        BigDecimal total = unlockFee.add(perMinuteFee.multiply(BigDecimal.valueOf(billableMinutes)));
+        return new Price(total);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">application.yml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-config-server-spring-2" aria-label="Копировать код из файла application.yml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): application.yml"><code id="code-config-server-spring-2" class="language-yaml">spring:
+  application:
+    name: rental-pricing
+  profiles:
+    active: prod
+  config:
+    import: optional:configserver:http://config-server:8888
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,refresh</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">config-server-application.yml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-config-server-spring-3" aria-label="Копировать код из файла config-server-application.yml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): config-server-application.yml"><code id="code-config-server-spring-3" class="language-yaml">server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  cloud:
+    config:
+      server:
+        git:
+          uri: https://git.example.com/fleet-config.git
+          default-label: main</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Один сервер, много приложений</strong>
+          <p>Config Server отвечает на запрос <code>/{application}/{profile}</code> набором PropertySource: файлы из git становятся настройками клиента. Клиент Boot 3 импортирует сервер через <code>spring.config.import</code>; без этого свойства сервер не участвует в загрузке контекста, даже если зависимость добавлена. Файл <code>config-server-application.yml</code> задаёт серверный порт 8888 и git-URI, поэтому адрес из клиентского <code>spring.config.import</code> совпадает с адресом сервера.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Refresh в пределах процесса</strong>
+          <p><code>@RefreshScope</code> создаёт ленивый прокси: после <code>POST /actuator/refresh</code> целевой бин разрушается и при следующем обращении создаётся заново с новыми <code>@Value</code>. Обновляется только тот инстанс, куда пришёл запрос: для остальных нужен broadcast или новая раскатка, а сам эндпоинт закрывают авторизацией, потому что он пересоздаёт бины.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Секреты не в открытом git</strong>
+          <p>Ключ провайдера не кладут в репозиторий с тарифами: Config Server может читать секреты из Vault, а для шифрования файлов в git применяют SOPS с ключом вне репозитория. Доступ к секретам и к самому Config Server разделяют по ролям, а ротация ключа не должна требовать пересборки клиентских сервисов.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Git как журнал изменений</strong>
+          <p>Коммит в репозиторий конфигурации даёт историю, ревью и откат, но не меняет работающие бины сам по себе: между коммитом и refresh есть окно, где сервис живёт на старых значениях. Для отката возвращают предыдущую версию файла и повторяют refresh; пересборка приложения не требуется.</p>
+        </div>
+      </li></ul>
+    </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Несколько сервисов используют общие настройки, окружений больше одного, и ручное копирование ключей уже приводит к расхождениям.</li><li>Нужны версионирование, ревью и быстрый откат конфигурации без пересборки приложений.</li><li>Команда готова эксплуатировать отдельный Config Server с мониторингом и закрытым доступом, а не только добавить зависимость.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>Один сервис с небольшим набором статических параметров: локальный <code>application.yml</code> и переменные окружения проще в поддержке.</li><li>Секреты планируется хранить в открытом git или у команды нет способа ограничить доступ к серверу.</li><li>Изменение значения должно менять wiring бинов или схему данных: это задача релиза и профилей, а не hot refresh.</li><li>Пер-пользовательские флаги и эксперименты: для них нужен механизм feature flags с аудиторией и TTL, а не общая конфигурация.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Настройки нескольких сервисов и профилей сводятся в одном месте с едиными правилами доступа.</li><li>Изменения конфигурации проходят через git, получают историю, ревью и откат коммитом.</li><li>Refresh применяет новое значение без сборки и рестарта, если бин находится в refresh scope.</li><li>Профили и регионы описываются файлами в репозитории, поэтому один артефакт работает в нескольких средах.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Config Server — дополнительный критичный сервис: его доступность, мониторинг и безопасность нужно эксплуатировать.</li><li>Refresh действует на один инстанс; согласованное обновление всех подов требует отдельного механизма.</li><li>Секреты в git требуют Vault или SOPS, а это ключи, ротация и отдельные права.</li><li>Коммит в конфигурацию может обойти тесты приложения; нужны проверки значений и дисциплина ревью.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-microservices" data-slug="feature-toggle" data-category="microservices" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/feature-toggle.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Feature Toggle (Переключатель функций)</h3>
+      <p class="pattern-card__tagline">Временный переключатель с типом, kill switch и сроком жизни меняет поведение системы без релиза и без вечных ветвей в коде.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-microservices" data-slug="service-discovery" data-category="microservices" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/service-discovery.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Service Discovery (Обнаружение сервисов)</h3>
+      <p class="pattern-card__tagline">Сервисы находят друг друга по имени через реестр, поэтому новый экземпляр полива и переезд пода не требуют правки адресов у потребителей.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-microservices" data-slug="sidecar" data-category="microservices" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/sidecar.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Sidecar (Боковой прокси)</h3>
+      <p class="pattern-card__tagline">TLS, метрики и ретраи уезжают в отдельный контейнер рядом с сервисом, и приложению не нужно знать о mesh.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/event-sourcing.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий разбор</span>
+      <strong>Event Sourcing (Событийное хранение)</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/sidecar.html">
+      <span class="prev-next__label">Следующий разбор <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Sidecar (Боковой прокси)</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

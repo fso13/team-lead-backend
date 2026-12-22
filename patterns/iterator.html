@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iterator (Итератор) — Атлас паттернов</title>
+  <meta name="description" content="Сборщик получает задачи по зонам через итератор и не знает, как склад хранит строки заказа внутри.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Iterator (Итератор) — Атлас паттернов">
+  <meta property="og:description" content="Сборщик получает задачи по зонам через итератор и не знает, как склад хранит строки заказа внутри.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Iterator (Итератор) — Атлас паттернов">
+  <meta name="twitter:description" content="Сборщик получает задачи по зонам через итератор и не знает, как склад хранит строки заказа внутри.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-behavioral">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html" aria-current="page">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/behavioral.html" aria-current="page">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/behavioral.html">Поведенческие паттерны</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Iterator (Итератор)</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/behavioral.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.8"/><path d="M6.5 10v4.2A2.8 2.8 0 0 0 9.3 17h4.4"/><rect x="14" y="14" width="7" height="7" rx="1.8"/><path d="M17.5 14V9.8A2.8 2.8 0 0 0 14.7 7h-1.2"/></svg>
+              <span>Поведенческие паттерны</span>
+            </a>
+            
+            <span class="level-pill level-pill--basic">Базовый</span>
+            <span class="article-hero__variants"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>2 варианта кода</span></span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин чтения</span></span>
+          </div>
+          <h1>Iterator (Итератор)</h1>
+          <p class="article-hero__lede">Сборщик получает задачи по зонам через итератор и не знает, как склад хранит строки заказа внутри.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">GoF</span><span class="tag-chip">Spring Boot</span><span class="tag-chip">Spring Data</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="iterator" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/behavioral.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">7 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Заказ на складе состоит из строк, сгруппированных по зонам хранения. Если сборщик обходит публичный список по индексам, любое изменение внутреннего устройства — сортировка, группировка, ленивая загрузка — ломает клиентов.</p><p>Собственный <code>Iterable</code> скрывает структуру и выдаёт задачи в порядке маршрута, а Spring Data уже умеет возвращать итераторы и потоки по результатам запроса. Итератор не заменяет транзакцию и загрузку данных: он определяет только способ обхода.</p>
+          </div>
+
+          <figure class="pattern-diagram" id="diagram" aria-labelledby="diagram-title">
+    <div class="pattern-diagram__head">
+      <div>
+        <p class="pattern-diagram__eyebrow"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Схема</span></p>
+        <h2 class="pattern-diagram__title" id="diagram-title">Клиент видит задачи, а не зоны</h2>
+      </div>
+      <span class="pattern-diagram__category">Поведенческие</span>
+    </div>
+    <div class="pattern-diagram__canvas"><svg class="pattern-diagram__svg" viewBox="0 0 820 356" role="img" aria-labelledby="svg-title-iterator svg-desc-iterator" preserveAspectRatio="xMidYMid meet">
+    <title id="svg-title-iterator">Клиент видит задачи, а не зоны</title>
+    <desc id="svg-desc-iterator">`PickList` хранит задачи по зонам, но наружу отдаёт только итератор. Внутренний порядок обхода остаётся скрытым: клиент получает задачи через обычный `for-each`, а не читает структуру склада.</desc>
+    <defs><marker id="arrow-iterator-ink" class="diagram-marker diagram-marker--ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-iterator-accent" class="diagram-marker diagram-marker--accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-iterator-muted" class="diagram-marker diagram-marker--muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-iterator-good" class="diagram-marker diagram-marker--good" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-iterator-warn" class="diagram-marker diagram-marker--warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-iterator-danger" class="diagram-marker diagram-marker--danger" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker></defs>
+    <g class="diagram-panels"></g>
+    <g class="diagram-edges"><path class="diagram-edge diagram-edge--accent" d="M 220 185 L 268 165" marker-end="url(#arrow-iterator-accent)"/><path class="diagram-edge diagram-edge--ink" d="M 472 165 L 530 165" marker-end="url(#arrow-iterator-ink)"/><path class="diagram-edge diagram-edge--muted diagram-edge--dashed" d="M 530 165 L 472 287" marker-end="url(#arrow-iterator-muted)"/><path class="diagram-edge diagram-edge--muted diagram-edge--dashed" d="M 640 210 L 640 262" marker-end="url(#arrow-iterator-muted)"/></g>
+    <g class="diagram-nodes"><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="28" y="148" width="192" height="74" rx="14"/>
+    
+    <text class="diagram-node__tag" x="124" y="169.9" text-anchor="middle">КЛИЕНТ</text><text class="diagram-node__title" x="124" y="187.6" text-anchor="middle" font-size="14.2">PickingService</text><text class="diagram-node__subtitle" x="124" y="205.1" text-anchor="middle" font-size="10.9">for-each по задачам</text>
+  </g><g class="diagram-node diagram-node--core">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="268" y="120" width="204" height="90" rx="14"/>
+    
+    <text class="diagram-node__tag" x="370" y="149.9" text-anchor="middle">ITERABLE</text><text class="diagram-node__title" x="370" y="167.6" text-anchor="middle" font-size="14.2">PickList</text><text class="diagram-node__subtitle" x="370" y="185.1" text-anchor="middle" font-size="10.9">задачи по зонам</text>
+  </g><g class="diagram-node diagram-node--accent">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="530" y="120" width="220" height="90" rx="14"/>
+    
+    <text class="diagram-node__tag" x="640" y="149.9" text-anchor="middle">ITERATOR</text><text class="diagram-node__title" x="640" y="167.6" text-anchor="middle" font-size="14.2">PickListIterator</text><text class="diagram-node__subtitle" x="640" y="185.1" text-anchor="middle" font-size="10.9">hasNext() · next()</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="268" y="262" width="204" height="50" rx="14"/>
+    
+    <text class="diagram-node__tag" x="370" y="280.6" text-anchor="middle">ВНУТРИ</text><text class="diagram-node__title" x="370" y="298.3" text-anchor="middle" font-size="14.2">Зона A</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="530" y="262" width="220" height="50" rx="14"/>
+    
+    <text class="diagram-node__tag" x="640" y="280.6" text-anchor="middle">ВНУТРИ</text><text class="diagram-node__title" x="640" y="298.3" text-anchor="middle" font-size="14.2">Зона B</text>
+  </g></g>
+    <g class="diagram-edge-labels"><text class="diagram-edge-label diagram-edge-label--mono" x="244" y="175" text-anchor="middle"><tspan x="244" dy="0">iterator()</tspan></text><text class="diagram-edge-label" x="501" y="165" text-anchor="middle"><tspan x="501" dy="0">создаёт</tspan></text></g>
+    <g class="diagram-texts"></g>
+  </svg></div>
+    <figcaption class="pattern-diagram__caption"><code>PickList</code> хранит задачи по зонам, но наружу отдаёт только итератор. Внутренний порядок обхода остаётся скрытым: клиент получает задачи через обычный <code>for-each</code>, а не читает структуру склада.</figcaption>
+  </figure>
+
+          
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>Строки заказа нужны сборщику, упаковщику и отчёту. Каждый из них получает коллекцию и сам решает, как её обходить; кто-то идёт по индексам, кто-то копирует в новый список.</p><p>Пока внутри обычный список, это работает. После сортировки по зонам или появления ленивых строк клиенты начинают зависеть от деталей реализации, а ошибка обхода проявляется только на большом заказе.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>Клиенты вызывают <code>getLines()</code> и используют индексы или <code>subList</code>.</li><li>Добавление фильтрации или сортировки заставляет менять все места обхода.</li><li>Из сущности или сервиса возвращается изменяемая коллекция.</li><li>Код обхода копируется в сборщике, отчёте и тестах.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Обход по индексам через публичный список</h3>
+            <p class="article-section__lede">Сервис достаёт внутренний список заказа, проходит его по индексам и копирует задачи в новый список. Клиенты зависят от типа и порядка коллекции.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">PickingService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-iterator-bad" aria-label="Копировать код из файла PickingService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: PickingService.java"><code id="code-iterator-bad" class="language-java">@Service
+public class PickingService {
+    private final WarehouseOrderRepository orders;
+
+    public PickingService(WarehouseOrderRepository orders) {
+        this.orders = orders;
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;PickTask&gt; tasks(long orderId) {
+        WarehouseOrder order = orders.findById(orderId).orElseThrow();
+        List&lt;OrderLine&gt; lines = order.getLines();
+        List&lt;PickTask&gt; tasks = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; lines.size(); i++) {
+            OrderLine line = lines.get(i);
+            tasks.add(new PickTask(line.zone(), line.sku(), line.quantity()));
+        }
+        return tasks;
+    }
+
+    public record PickTask(String zone, String sku, int quantity) {
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Публичная коллекция — часть API</strong>
+          <p>Любой клиент может изменить список, а замена <code>List</code> на другую структуру или ленивую коллекцию ломает цикл с индексами.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Индексы не выражают намерение</strong>
+          <p>Цикл <code>for (int i = ...)</code> не говорит, что именно мы обходим; при переходе на <code>Map</code> по зонам или <code>Stream</code> придётся переписать всех клиентов.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Копирование ради результата</strong>
+          <p>Метод собирает весь список задач в памяти, хотя потребителю нужен последовательный обход; для большого заказа это лишние аллокации.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <p class="article-section__lede solution-intro">Один и тот же приём — в двух исполнениях: сначала на чистой Java, затем в Spring Boot.</p>
+            <div class="solution-variants" data-variants>
+              <div class="variant-tabs" role="tablist" aria-label="Варианты реализации">
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-plain" aria-selected="true" aria-controls="variant-panel-plain" tabindex="0" data-variant-tab="plain">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Без Spring</span>
+                </button>
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-spring" aria-selected="false" aria-controls="variant-panel-spring" tabindex="-1" data-variant-tab="spring">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot</span>
+                </button>
+              </div>
+              <div class="variant-panel" id="variant-panel-plain" role="tabpanel" aria-labelledby="variant-tab-plain" data-variant-panel="plain">
+                <h3 class="case-title">Итератор, который скрывает зоны склада</h3>
+    <div class="article-prose">
+      <p><code>PickList</code> группирует строки заказа по зонам в <code>TreeMap</code> и реализует <code>Iterable&lt;PickTask&gt;</code>. Вложенный <code>ZoneIterator</code> при каждом <code>hasNext</code> переключает текущую зону, поэтому обычный <code>for-each</code> получает задачи в порядке маршрута и не видит внутреннюю коллекцию.</p><p><code>PickingService</code> получает репозиторий через конструктор: он отдаёт список сборки или прогоняет задачи по статусу в <code>Consumer</code>. Без Spring Data итератор и репозиторий создаются вручную; итератор отвечает только за обход, а не за загрузку из БД. В Spring-версии интерфейс репозитория генерировался, здесь его заменяет небольшая in-memory реализация.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Java 21 · без Spring</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">WarehouseOrder.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-iterator-plain-0" aria-label="Копировать код из файла WarehouseOrder.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): WarehouseOrder.java"><code id="code-iterator-plain-0" class="language-java">import java.util.List;
+
+public record WarehouseOrder(long id, Status status, List&lt;OrderLine&gt; lines) {
+    public enum Status { NEW, PICKING, READY }
+
+    public record OrderLine(String zone, String sku, int quantity) {
+    }
+}
+
+interface WarehouseOrderRepository {
+    WarehouseOrder findById(long id);
+
+    List&lt;WarehouseOrder&gt; findByStatus(WarehouseOrder.Status status);
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">PickList.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-iterator-plain-1" aria-label="Копировать код из файла PickList.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): PickList.java"><code id="code-iterator-plain-1" class="language-java">import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.NavigableMap;
+import java.util.NoSuchElementException;
+import java.util.TreeMap;
+
+public final class PickList implements Iterable&lt;PickList.PickTask&gt; {
+    private final NavigableMap&lt;String, List&lt;PickTask&gt;&gt; byZone;
+
+    private PickList(NavigableMap&lt;String, List&lt;PickTask&gt;&gt; byZone) {
+        this.byZone = byZone;
+    }
+
+    public static PickList from(WarehouseOrder order) {
+        NavigableMap&lt;String, List&lt;PickTask&gt;&gt; zones = new TreeMap&lt;&gt;();
+        for (WarehouseOrder.OrderLine line : order.lines()) {
+            zones.computeIfAbsent(line.zone(), zone -&gt; new ArrayList&lt;&gt;())
+                    .add(new PickTask(line.zone(), line.sku(), line.quantity()));
+        }
+        return new PickList(zones);
+    }
+
+    @Override
+    public Iterator&lt;PickTask&gt; iterator() {
+        return new ZoneIterator(byZone.values().iterator());
+    }
+
+    private final class ZoneIterator implements Iterator&lt;PickTask&gt; {
+        private final Iterator&lt;List&lt;PickTask&gt;&gt; zoneIterator;
+        private Iterator&lt;PickTask&gt; current = Collections.emptyIterator();
+
+        private ZoneIterator(Iterator&lt;List&lt;PickTask&gt;&gt; zoneIterator) {
+            this.zoneIterator = zoneIterator;
+        }
+
+        @Override
+        public boolean hasNext() {
+            while (!current.hasNext() &amp;&amp; zoneIterator.hasNext()) {
+                current = zoneIterator.next().iterator();
+            }
+            return current.hasNext();
+        }
+
+        @Override
+        public PickTask next() {
+            if (!hasNext()) {
+                throw new NoSuchElementException();
+            }
+            return current.next();
+        }
+    }
+
+    public record PickTask(String zone, String sku, int quantity) {
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">PickingService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-iterator-plain-2" aria-label="Копировать код из файла PickingService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): PickingService.java"><code id="code-iterator-plain-2" class="language-java">import java.util.function.Consumer;
+
+public final class PickingService {
+    private final WarehouseOrderRepository orders;
+
+    public PickingService(WarehouseOrderRepository orders) {
+        this.orders = orders;
+    }
+
+    public PickList pickList(long orderId) {
+        return PickList.from(orders.findById(orderId));
+    }
+
+    public int enqueue(WarehouseOrder.Status status, Consumer&lt;PickList.PickTask&gt; sink) {
+        int tasks = 0;
+        for (WarehouseOrder order : orders.findByStatus(status)) {
+            for (PickList.PickTask task : PickList.from(order)) {
+                sink.accept(task);
+                tasks++;
+            }
+        }
+        return tasks;
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">PickingDemo.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-iterator-plain-3" aria-label="Копировать код из файла PickingDemo.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): PickingDemo.java"><code id="code-iterator-plain-3" class="language-java">import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class PickingDemo {
+    public static void main(String[] args) {
+        WarehouseOrder order = new WarehouseOrder(15, WarehouseOrder.Status.NEW, List.of(
+                new WarehouseOrder.OrderLine(&quot;C&quot;, &quot;SKU-3&quot;, 1),
+                new WarehouseOrder.OrderLine(&quot;A&quot;, &quot;SKU-1&quot;, 2),
+                new WarehouseOrder.OrderLine(&quot;B&quot;, &quot;SKU-2&quot;, 1),
+                new WarehouseOrder.OrderLine(&quot;A&quot;, &quot;SKU-4&quot;, 3)));
+
+        PickingService service =
+                new PickingService(new InMemoryWarehouseOrderRepository(List.of(order)));
+        System.out.println(&quot;Маршрут сборки заказа &quot; + order.id() + &quot;:&quot;);
+        for (PickList.PickTask task : service.pickList(order.id())) {
+            System.out.println(task.zone() + &quot; / &quot; + task.sku() + &quot; x &quot; + task.quantity());
+        }
+
+        List&lt;String&gt; enqueued = new ArrayList&lt;&gt;();
+        int tasks = service.enqueue(WarehouseOrder.Status.NEW,
+                task -&gt; enqueued.add(task.sku() + &quot;@&quot; + task.zone()));
+        System.out.println(&quot;Поставлено в очередь задач: &quot; + tasks + &quot; &quot; + enqueued);
+    }
+}
+
+final class InMemoryWarehouseOrderRepository implements WarehouseOrderRepository {
+    private final Map&lt;Long, WarehouseOrder&gt; orders = new LinkedHashMap&lt;&gt;();
+
+    InMemoryWarehouseOrderRepository(List&lt;WarehouseOrder&gt; orders) {
+        for (WarehouseOrder order : orders) {
+            this.orders.put(order.id(), order);
+        }
+    }
+
+    @Override
+    public WarehouseOrder findById(long id) {
+        WarehouseOrder order = orders.get(id);
+        if (order == null) {
+            throw new IllegalArgumentException(&quot;Заказ не найден: &quot; + id);
+        }
+        return order;
+    }
+
+    @Override
+    public List&lt;WarehouseOrder&gt; findByStatus(WarehouseOrder.Status status) {
+        return orders.values().stream()
+                .filter(order -&gt; order.status() == status)
+                .toList();
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Скрытая структура</strong>
+          <p>Клиент не знает про <code>Map</code> и списки зон; изменение внутреннего хранения не ломает циклы <code>for-each</code>.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Порядок маршрута</strong>
+          <p><code>TreeMap</code> обходит зоны по алфавиту, а строки внутри зоны сохраняют порядок добавления.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Минимальный контракт</strong>
+          <p>Достаточно <code>hasNext</code> и <code>next</code>; <code>remove</code> не переопределён и не позволяет менять список во время обхода.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Что теряем</strong>
+          <p>Итератор не заменяет транзакцию и ленивую загрузку: для БД и потоков нужен отдельный слой доступа.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+              <div class="variant-panel" id="variant-panel-spring" role="tabpanel" aria-labelledby="variant-tab-spring" data-variant-panel="spring" hidden>
+                <h3 class="case-title"><code>PickList</code> как <code>Iterable</code></h3>
+    <div class="article-prose">
+      <p><code>PickList</code> хранит задачи, сгруппированные по зонам, но наружу отдаёт только итератор задач. Внутренний итератор сам переключает зону и бросает <code>NoSuchElementException</code>, а клиент пользуется обычным <code>for-each</code>.</p><p>Сервис получает заказы из Spring Data репозитория и обходит их вложенными циклами. <code>CrudRepository</code> уже возвращает <code>Iterable</code>, а кастомный итератор добавляет к этому доменный порядок сборки.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.x · Spring Data</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">PickList.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-iterator-spring-0" aria-label="Копировать код из файла PickList.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): PickList.java"><code id="code-iterator-spring-0" class="language-java">public final class PickList implements Iterable&lt;PickList.PickTask&gt; {
+    private final NavigableMap&lt;String, List&lt;PickTask&gt;&gt; byZone;
+
+    private PickList(NavigableMap&lt;String, List&lt;PickTask&gt;&gt; byZone) {
+        this.byZone = byZone;
+    }
+
+    public static PickList from(WarehouseOrder order) {
+        NavigableMap&lt;String, List&lt;PickTask&gt;&gt; zones = new TreeMap&lt;&gt;();
+        for (OrderLine line : order.lines()) {
+            zones.computeIfAbsent(line.zone(), zone -&gt; new ArrayList&lt;&gt;())
+                    .add(new PickTask(line.zone(), line.sku(), line.quantity()));
+        }
+        return new PickList(zones);
+    }
+
+    @Override
+    public Iterator&lt;PickTask&gt; iterator() {
+        Iterator&lt;List&lt;PickTask&gt;&gt; zoneIterator = byZone.values().iterator();
+        return new Iterator&lt;&gt;() {
+            private Iterator&lt;PickTask&gt; current = List.&lt;PickTask&gt;of().iterator();
+
+            @Override
+            public boolean hasNext() {
+                while (!current.hasNext() &amp;&amp; zoneIterator.hasNext()) {
+                    current = zoneIterator.next().iterator();
+                }
+                return current.hasNext();
+            }
+
+            @Override
+            public PickTask next() {
+                if (!hasNext()) {
+                    throw new NoSuchElementException();
+                }
+                return current.next();
+            }
+        };
+    }
+
+    public record PickTask(String zone, String sku, int quantity) {
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">PickingService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-iterator-spring-1" aria-label="Копировать код из файла PickingService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): PickingService.java"><code id="code-iterator-spring-1" class="language-java">@Service
+public class PickingService {
+    private final WarehouseOrderRepository orders;
+
+    public PickingService(WarehouseOrderRepository orders) {
+        this.orders = orders;
+    }
+
+    @Transactional(readOnly = true)
+    public PickList pickList(long orderId) {
+        WarehouseOrder order = orders.findById(orderId).orElseThrow();
+        return PickList.from(order);
+    }
+
+    @Transactional(readOnly = true)
+    public void enqueue(OrderStatus status, Consumer&lt;PickList.PickTask&gt; sink) {
+        for (WarehouseOrder order : orders.findByStatus(status)) {
+            for (PickList.PickTask task : PickList.from(order)) {
+                sink.accept(task);
+            }
+        }
+    }
+}
+
+interface WarehouseOrderRepository extends CrudRepository&lt;WarehouseOrder, Long&gt; {
+    Iterable&lt;WarehouseOrder&gt; findByStatus(OrderStatus status);
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Скрытие структуры</strong>
+          <p>Клиент не видит <code>NavigableMap</code> по зонам; изменение способа группировки не меняет цикл <code>for-each</code>. Для Java 21 итератор можно реализовать и через <code>Iterator</code>, и через <code>Stream</code> с <code>Spliterator</code>, но контракт останется тем же.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Spring Data уже отдаёт итераторы</strong>
+          <p><code>CrudRepository</code> и query-методы могут возвращать <code>Iterable</code>, <code>Stream</code> или <code>Page</code>. Не копируйте результат в <code>List</code> без нужды; для <code>Stream</code> помните о закрытии и границах транзакции.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Итератор — не загрузчик</strong>
+          <p>Ленивый итератор по JPA-коллекции вне транзакции упадёт на lazy loading; нужный граф данных загружайте в пределах сервиса или fetch join. Итератор не решает проблему N+1.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Пользуйтесь `for-each`</strong>
+          <p>Реализация <code>Iterable</code> позволяет использовать enhanced for loop. При изменении коллекции во время обхода определите контракт явно: fail-fast итератор бросает исключение, а не отдаёт устаревшие данные.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Клиентам нужен последовательный обход, а структура хранения должна меняться независимо.</li><li>Нужно несколько способов обхода, например по зонам или приоритету, без раскрытия коллекции.</li><li>Требуется ленивое или потоковое чтение больших наборов данных.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>Коллекция уже возвращается неизменяемой и клиенту нужен весь список; итератор только скроет намерение.</li><li>Клиенту нужен произвольный доступ по индексу, размер или <code>get(i)</code> — коллекция с индексами подходит лучше.</li><li>Данные требуют сложной загрузки с eager fetch; тогда проблема в запросе, а не в обходе.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Клиенты не зависят от внутренней структуры заказа.</li><li>Обход можно менять централизованно, включая сортировку и фильтрацию.</li><li>Совмещается с <code>Iterable</code> и Spring Data, не требует ручного копирования.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Нужен отдельный класс и аккуратная реализация <code>hasNext</code> и <code>next</code>.</li><li>Скрытая ленивость может привести к N+1 и ошибкам вне транзакции.</li><li>Для простого списка итератор — лишняя абстракция.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-architectural" data-slug="repository" data-category="architectural" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/repository.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Архитектурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Repository (Репозиторий)</h3>
+      <p class="pattern-card__tagline">Репозиторий выглядит как коллекция доменных объектов, а JPA-сущности и запросы остаются в адаптере, который возвращает домен.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="composite" data-category="structural" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/composite.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Структурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Composite (Компоновщик)</h3>
+      <p class="pattern-card__tagline">Компоновщик позволяет клиенту обращаться с отдельным блюдом и целым разделом меню одинаково, а рекурсивные операции выполняются на каждом узле дерева.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="adapter" data-category="structural" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/adapter.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Структурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Adapter (Адаптер)</h3>
+      <p class="pattern-card__tagline">Адаптер переводит вызовы доменного порта в API legacy-клиента, чтобы бизнес-код не знал о его типах, кодах ответа и исключениях.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="facade" data-category="structural" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/facade.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Структурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Facade (Фасад)</h3>
+      <p class="pattern-card__tagline">Фасад собирает оформление заказа в один вызов, скрывая от контроллера порядок работы корзины, склада, оплаты и доставки.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/interpreter.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий разбор</span>
+      <strong>Interpreter (Интерпретатор)</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/mediator.html">
+      <span class="prev-next__label">Следующий разбор <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Mediator (Посредник)</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

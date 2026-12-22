@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Repository (Репозиторий) — Атлас паттернов</title>
+  <meta name="description" content="Репозиторий выглядит как коллекция доменных объектов, а JPA-сущности и запросы остаются в адаптере, который возвращает домен.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Repository (Репозиторий) — Атлас паттернов">
+  <meta property="og:description" content="Репозиторий выглядит как коллекция доменных объектов, а JPA-сущности и запросы остаются в адаптере, который возвращает домен.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Repository (Репозиторий) — Атлас паттернов">
+  <meta name="twitter:description" content="Репозиторий выглядит как коллекция доменных объектов, а JPA-сущности и запросы остаются в адаптере, который возвращает домен.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-architectural">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html" aria-current="page">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/architectural.html" aria-current="page">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/architectural.html">Архитектурные паттерны</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Repository (Репозиторий)</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/architectural.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21h16M6 21V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V21"/><path d="M9 8h1.5M13.5 8H15M9 12h1.5M13.5 12H15M9 16h1.5M13.5 16H15"/></svg>
+              <span>Архитектурные паттерны</span>
+            </a>
+            
+            <span class="level-pill level-pill--medium">Средний</span>
+            <span class="article-hero__variants"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>2 варианта кода</span></span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин чтения</span></span>
+          </div>
+          <h1>Repository (Репозиторий)</h1>
+          <p class="article-hero__lede">Репозиторий выглядит как коллекция доменных объектов, а JPA-сущности и запросы остаются в адаптере, который возвращает домен.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">Spring Data JPA</span><span class="tag-chip">DDD</span><span class="tag-chip">Архитектура</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="repository" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/architectural.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">7 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Когда сервис получает из Spring Data JPA изменяемые сущности и сам мутирует поля, доменные правила расползаются по приложению, а интерфейс репозитория превращается в CRUD. Репозиторий нужен, чтобы сценарий видел коллекцию объектов с поведением, а не таблицу.</p><p>В Spring Boot удобно оставить <code>JpaRepository</code> внутри адаптера: он читает и сохраняет строки, а наружу отдаёт <code>StockItem</code> — неизменяемую модель с инвариантом. Порт остаётся небольшим и не знает об аннотациях JPA.</p>
+          </div>
+
+          <figure class="pattern-diagram" id="diagram" aria-labelledby="diagram-title">
+    <div class="pattern-diagram__head">
+      <div>
+        <p class="pattern-diagram__eyebrow"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Схема</span></p>
+        <h2 class="pattern-diagram__title" id="diagram-title">Порт в домене, адаптер в инфраструктуре</h2>
+      </div>
+      <span class="pattern-diagram__category">Архитектурные</span>
+    </div>
+    <div class="pattern-diagram__canvas"><svg class="pattern-diagram__svg" viewBox="0 0 820 432" role="img" aria-labelledby="svg-title-repository svg-desc-repository" preserveAspectRatio="xMidYMid meet">
+    <title id="svg-title-repository">Порт в домене, адаптер в инфраструктуре</title>
+    <desc id="svg-desc-repository">Сервис зависит от интерфейса `StockRepository`, объявленного в домене. JPA-адаптер реализует порт снаружи и сам преобразует строки БД в `StockItem`; для тестов подставляется in-memory реализация.</desc>
+    <defs><marker id="arrow-repository-ink" class="diagram-marker diagram-marker--ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-repository-accent" class="diagram-marker diagram-marker--accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-repository-muted" class="diagram-marker diagram-marker--muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-repository-good" class="diagram-marker diagram-marker--good" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-repository-warn" class="diagram-marker diagram-marker--warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-repository-danger" class="diagram-marker diagram-marker--danger" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker></defs>
+    <g class="diagram-panels"><g class="diagram-panel diagram-panel--tint">
+    <rect class="diagram-panel__shape" x="24" y="34" width="464" height="290" rx="20"/>
+    <text class="diagram-panel__label" x="42" y="57">ДОМЕН</text>
+  </g><g class="diagram-panel diagram-panel--ghost diagram-panel--dashed">
+    <rect class="diagram-panel__shape" x="544" y="34" width="248" height="350" rx="20"/>
+    <text class="diagram-panel__label" x="562" y="57">ИНФРАСТРУКТУРА</text>
+  </g></g>
+    <g class="diagram-edges"><path class="diagram-edge diagram-edge--ink" d="M 208 181 L 284 181" marker-end="url(#arrow-repository-ink)"/><path class="diagram-edge diagram-edge--accent" d="M 379 142 L 379 106" marker-end="url(#arrow-repository-accent)"/><path class="diagram-edge diagram-edge--muted diagram-edge--dashed" d="M 572 120 L 474 181" marker-end="url(#arrow-repository-muted)"/><path class="diagram-edge diagram-edge--muted diagram-edge--dashed" d="M 572 308 L 474 181" marker-end="url(#arrow-repository-muted)"/><path class="diagram-edge diagram-edge--muted" d="M 668 156 L 668 188" marker-end="url(#arrow-repository-muted)"/></g>
+    <g class="diagram-nodes"><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="48" y="142" width="160" height="78" rx="14"/>
+    
+    <text class="diagram-node__title" x="128" y="177.1" text-anchor="middle" font-size="14.2">Сервис остатков</text><text class="diagram-node__subtitle" x="128" y="194.6" text-anchor="middle" font-size="10.9">сценарий списания</text>
+  </g><g class="diagram-node diagram-node--core">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="284" y="142" width="190" height="78" rx="14"/>
+    
+    <text class="diagram-node__title" x="379" y="177.1" text-anchor="middle" font-size="14.2">StockRepository</text><text class="diagram-node__subtitle" x="379" y="194.6" text-anchor="middle" font-size="10.9">коллекция домена</text>
+  </g><g class="diagram-node diagram-node--accent">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="284" y="52" width="190" height="54" rx="14"/>
+    
+    <text class="diagram-node__tag" x="379" y="72.6" text-anchor="middle">ДОМЕННАЯ ЗАПИСЬ</text><text class="diagram-node__title" x="379" y="90.3" text-anchor="middle" font-size="14.2">StockItem</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="572" y="84" width="192" height="72" rx="14"/>
+    
+    <text class="diagram-node__title" x="668" y="116.1" text-anchor="middle" font-size="14.2">JpaStockRepository</text><text class="diagram-node__subtitle" x="668" y="133.6" text-anchor="middle" font-size="10.9">Spring Data + маппинг</text>
+  </g><g class="diagram-node diagram-node--muted">
+    <g class="diagram-node__shape diagram-node__shape--cylinder"><path d="M 572 196.3 C 572 185.1 764 185.1 764 196.3 L 764 231.7 C 764 242.9 572 242.9 572 231.7 Z"/><ellipse cx="668" cy="196.3" rx="96" ry="8.3"/></g>
+    
+    <text class="diagram-node__tag" x="668" y="207.6" text-anchor="middle">ХРАНИЛИЩЕ</text><text class="diagram-node__title" x="668" y="225.3" text-anchor="middle" font-size="14.2">PostgreSQL</text>
+  </g><g class="diagram-node diagram-node--muted">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="572" y="274" width="192" height="68" rx="14"/>
+    
+    <text class="diagram-node__title" x="668" y="304.1" text-anchor="middle" font-size="14.2">InMemoryRepository</text><text class="diagram-node__subtitle" x="668" y="321.6" text-anchor="middle" font-size="10.9">для тестов</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--note" x="48" y="248" width="210" height="44" rx="10"/>
+    
+    <text class="diagram-node__title" x="153" y="274.1" text-anchor="middle" font-size="12.2">Домен не знает о JPA</text>
+  </g></g>
+    <g class="diagram-edge-labels"><text class="diagram-edge-label diagram-edge-label--mono" x="246" y="181" text-anchor="middle"><tspan x="246" dy="0">save / find</tspan></text><text class="diagram-edge-label" x="379" y="124" text-anchor="middle"><tspan x="379" dy="0">возвращает</tspan></text><text class="diagram-edge-label diagram-edge-label--mono" x="523" y="150.5" text-anchor="middle"><tspan x="523" dy="0">implements</tspan></text><text class="diagram-edge-label" x="668" y="172" text-anchor="middle"><tspan x="668" dy="0">SQL</tspan></text></g>
+    <g class="diagram-texts"></g>
+  </svg></div>
+    <figcaption class="pattern-diagram__caption">Сервис зависит от интерфейса <code>StockRepository</code>, объявленного в домене. JPA-адаптер реализует порт снаружи и сам преобразует строки БД в <code>StockItem</code>; для тестов подставляется in-memory реализация.</figcaption>
+  </figure>
+
+          
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>Сервис списания сам проверяет остаток, вычитает количество и вызывает <code>save</code>; при этом <code>StockItemEntity</code> доступен любому коду, у него есть сеттер количества, а запросы к складу различаются от сценария к сценарию.</p><p>Со временем интерфейс репозитория обрастает методами под каждый экран, сущность — ленивыми связями, а доменное правило уезжает в сервис или контроллер.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>Правило «нельзя списать больше, чем есть» проверяется в нескольких сервисах и по-разному.</li><li>Сущность с сеттерами используется в контроллерах и в отчётах.</li><li>Тест правила требует базы или подмены <code>JpaRepository</code>.</li><li>Смена ORM задевает бизнес-код.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Spring Data вместо репозитория</h3>
+            <p class="article-section__lede">Сервис работает с JPA-сущностью напрямую: читает остаток, меняет поле через сеттер и сохраняет строку. Портабельного представления склада нет, инвариант существует только в одном методе.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">StockService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-repository-bad" aria-label="Копировать код из файла StockService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: StockService.java"><code id="code-repository-bad" class="language-java">@Service
+public class StockService {
+
+    private final StockItemRepository repository;
+
+    public StockService(StockItemRepository repository) {
+        this.repository = repository;
+    }
+
+    @Transactional
+    public void writeOff(String partNumber, int amount) {
+        StockItemEntity entity = repository.findByPartNumber(partNumber)
+                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Нет артикула &quot; + partNumber));
+        if (entity.getQuantity() &lt; amount) {
+            throw new IllegalStateException(&quot;Недостаточно на складе&quot;);
+        }
+        entity.setQuantity(entity.getQuantity() - amount);
+        repository.save(entity);
+    }
+}
+
+interface StockItemRepository extends JpaRepository&lt;StockItemEntity, Long&gt; {
+    Optional&lt;StockItemEntity&gt; findByPartNumber(String partNumber);
+}
+
+@Entity
+@Table(name = &quot;stock_items&quot;)
+class StockItemEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String partNumber;
+    private int quantity;
+
+    protected StockItemEntity() {
+    }
+
+    public int getQuantity() {
+        return quantity;
+    }
+
+    public void setQuantity(int quantity) {
+        this.quantity = quantity;
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Сущность как домен</strong>
+          <p>JPA-аннотации и сеттеры делают модель зависимой от ORM; любой клиент может выставить отрицательное количество.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Правило в сервисе</strong>
+          <p>Проверка остатка не переиспользуется: второй сценарий повторит её или забудет.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Репозиторий без абстракции</strong>
+          <p><code>JpaRepository</code> раскрывает все CRUD-методы; интерфейс не выражает язык домена.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Тест связан с БД</strong>
+          <p>Проверить списание без схемы таблицы и JPA-контекста нельзя.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <p class="article-section__lede solution-intro">Один и тот же приём — в двух исполнениях: сначала на чистой Java, затем в Spring Boot.</p>
+            <div class="solution-variants" data-variants>
+              <div class="variant-tabs" role="tablist" aria-label="Варианты реализации">
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-plain" aria-selected="true" aria-controls="variant-panel-plain" tabindex="0" data-variant-tab="plain">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Без Spring</span>
+                </button>
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-spring" aria-selected="false" aria-controls="variant-panel-spring" tabindex="-1" data-variant-tab="spring">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot</span>
+                </button>
+              </div>
+              <div class="variant-panel" id="variant-panel-plain" role="tabpanel" aria-labelledby="variant-tab-plain" data-variant-panel="plain">
+                <h3 class="case-title">Репозиторий без ORM: порт на домене и in-memory адаптер</h3>
+    <div class="article-prose">
+      <p><code>StockItem</code> хранит инвариант остатка: списание возвращает новую запись и запрещает уйти в минус. <code>StockService</code> зависит от узкого порта <code>StockRepository</code>, объявленного в терминах домена, а <code>InMemoryStockRepository</code> реализует его без JPA и SQL. <code>WarehouseApp.main</code> вручную создаёт адаптер и сервис и наполняет склад начальной позицией.</p><p>В отличие от варианта со Spring Data, адаптер — обычный класс с <code>Map</code>, а доменная запись не имеет сеттеров и не знает об ORM. При переходе на настоящую базу меняется только адаптер, но запросы, транзакции и маппинг строк придётся писать и поддерживать самому.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Java 21 · без Spring</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">StockItem.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-repository-plain-0" aria-label="Копировать код из файла StockItem.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): StockItem.java"><code id="code-repository-plain-0" class="language-java">package warehouse.domain;
+
+public record StockItem(String partNumber, int quantity) {
+
+    public StockItem {
+        if (partNumber == null || partNumber.isBlank()) {
+            throw new IllegalArgumentException(&quot;Артикул обязателен&quot;);
+        }
+        if (quantity &lt; 0) {
+            throw new IllegalArgumentException(&quot;Количество не может быть отрицательным&quot;);
+        }
+    }
+
+    public StockItem writeOff(int amount) {
+        if (amount &lt;= 0) {
+            throw new IllegalArgumentException(&quot;Списываемое количество должно быть положительным&quot;);
+        }
+        if (amount &gt; quantity) {
+            throw new IllegalStateException(&quot;Недостаточно на складе: &quot; + partNumber);
+        }
+        return new StockItem(partNumber, quantity - amount);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">StockService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-repository-plain-1" aria-label="Копировать код из файла StockService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): StockService.java"><code id="code-repository-plain-1" class="language-java">package warehouse.application;
+
+import warehouse.domain.StockItem;
+
+import java.util.Optional;
+
+public final class StockService {
+
+    private final StockRepository repository;
+
+    public StockService(StockRepository repository) {
+        this.repository = repository;
+    }
+
+    public StockItem writeOff(String partNumber, int amount) {
+        StockItem item = repository.findByPartNumber(partNumber)
+                .orElseThrow(() -&gt; new IllegalArgumentException(&quot;Нет артикула &quot; + partNumber));
+        return repository.save(item.writeOff(amount));
+    }
+
+    public interface StockRepository {
+        Optional&lt;StockItem&gt; findByPartNumber(String partNumber);
+        StockItem save(StockItem item);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">InMemoryStockRepository.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-repository-plain-2" aria-label="Копировать код из файла InMemoryStockRepository.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): InMemoryStockRepository.java"><code id="code-repository-plain-2" class="language-java">package warehouse.infrastructure;
+
+import warehouse.application.StockService.StockRepository;
+import warehouse.domain.StockItem;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+public final class InMemoryStockRepository implements StockRepository {
+
+    private final Map&lt;String, StockItem&gt; items = new HashMap&lt;&gt;();
+
+    @Override
+    public Optional&lt;StockItem&gt; findByPartNumber(String partNumber) {
+        return Optional.ofNullable(items.get(partNumber));
+    }
+
+    @Override
+    public StockItem save(StockItem item) {
+        items.put(item.partNumber(), item);
+        return item;
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">WarehouseApp.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-repository-plain-3" aria-label="Копировать код из файла WarehouseApp.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): WarehouseApp.java"><code id="code-repository-plain-3" class="language-java">package warehouse;
+
+import warehouse.application.StockService;
+import warehouse.domain.StockItem;
+import warehouse.infrastructure.InMemoryStockRepository;
+
+public final class WarehouseApp {
+
+    public static void main(String[] args) {
+        InMemoryStockRepository repository = new InMemoryStockRepository();
+        repository.save(new StockItem(&quot;A-100&quot;, 12));
+
+        StockService service = new StockService(repository);
+        StockItem afterWriteOff = service.writeOff(&quot;A-100&quot;, 4);
+        System.out.println(&quot;Остаток &quot; + afterWriteOff.partNumber() + &quot;: &quot; + afterWriteOff.quantity());
+
+        try {
+            service.writeOff(&quot;A-100&quot;, 100);
+        } catch (IllegalStateException error) {
+            System.out.println(&quot;Отказ: &quot; + error.getMessage());
+        }
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Порт в терминах домена</strong>
+          <p><code>StockRepository</code> принимает и возвращает <code>StockItem</code>, а не строки таблицы или ORM-сущность; сценарий не зависит от хранилища.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Инвариант в домене</strong>
+          <p><code>StockItem.writeOff</code> проверяет остаток и возвращает новое значение, поэтому сервис не может случайно сделать количество отрицательным.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Смена адаптера</strong>
+          <p>JDBC- или in-memory-реализация подключается в composition root; <code>StockService</code> и доменная запись остаются прежними.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Что платим</strong>
+          <p>Нет генерации запросов и отслеживания изменений; маппинг, транзакции и оптимистичные блокировки нужно писать в адаптере.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+              <div class="variant-panel" id="variant-panel-spring" role="tabpanel" aria-labelledby="variant-tab-spring" data-variant-panel="spring" hidden>
+                <h3 class="case-title">Порт склада и JPA-адаптер</h3>
+    <div class="article-prose">
+      <p>Домен <code>StockItem</code> хранит инвариант и умеет списывать количество, возвращая новое значение. Порт <code>StockRepository</code> описан в терминах домена, а адаптер внутри использует Spring Data JPA и преобразует сущности.</p><p>Сервис получает из порта доменный объект, вызывает его поведение и сохраняет результат в транзакции; JPA-сущность не покидает адаптер.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.x · Spring Data JPA</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">StockItem.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-repository-spring-0" aria-label="Копировать код из файла StockItem.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): StockItem.java"><code id="code-repository-spring-0" class="language-java">public record StockItem(String partNumber, int quantity) {
+
+    public StockItem {
+        if (partNumber == null || partNumber.isBlank()) {
+            throw new IllegalArgumentException(&quot;Артикул обязателен&quot;);
+        }
+        if (quantity &lt; 0) {
+            throw new IllegalArgumentException(&quot;Количество не может быть отрицательным&quot;);
+        }
+    }
+
+    public StockItem writeOff(int amount) {
+        if (amount &lt;= 0) {
+            throw new IllegalArgumentException(&quot;Списываемое количество должно быть положительным&quot;);
+        }
+        if (amount &gt; quantity) {
+            throw new InsufficientStockException(partNumber, quantity, amount);
+        }
+        return new StockItem(partNumber, quantity - amount);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">StockService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-repository-spring-1" aria-label="Копировать код из файла StockService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): StockService.java"><code id="code-repository-spring-1" class="language-java">interface StockRepository {
+    Optional&lt;StockItem&gt; findByPartNumber(String partNumber);
+    StockItem save(StockItem item);
+}
+
+@Service
+public class StockService {
+
+    private final StockRepository repository;
+
+    public StockService(StockRepository repository) {
+        this.repository = repository;
+    }
+
+    @Transactional
+    public StockItem writeOff(String partNumber, int amount) {
+        StockItem item = repository.findByPartNumber(partNumber)
+                .orElseThrow(() -&gt; new PartNotFoundException(partNumber));
+        return repository.save(item.writeOff(amount));
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">JpaStockRepository.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-repository-spring-2" aria-label="Копировать код из файла JpaStockRepository.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): JpaStockRepository.java"><code id="code-repository-spring-2" class="language-java">@Repository
+class JpaStockRepository implements StockRepository {
+
+    private final SpringDataStockRepository data;
+
+    JpaStockRepository(SpringDataStockRepository data) {
+        this.data = data;
+    }
+
+    @Override
+    public Optional&lt;StockItem&gt; findByPartNumber(String partNumber) {
+        return data.findByPartNumber(partNumber).map(this::toDomain);
+    }
+
+    @Override
+    public StockItem save(StockItem item) {
+        StockEntity entity = data.findByPartNumber(item.partNumber())
+                .map(existing -&gt; {
+                    existing.changeQuantity(item.quantity());
+                    return existing;
+                })
+                .orElseGet(() -&gt; new StockEntity(item.partNumber(), item.quantity()));
+        return toDomain(data.save(entity));
+    }
+
+    private StockItem toDomain(StockEntity entity) {
+        return new StockItem(entity.partNumber(), entity.quantity());
+    }
+}
+
+interface SpringDataStockRepository extends JpaRepository&lt;StockEntity, Long&gt; {
+    Optional&lt;StockEntity&gt; findByPartNumber(String partNumber);
+}
+
+@Entity
+@Table(name = &quot;stock_items&quot;)
+class StockEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @Column(nullable = false, unique = true)
+    private String partNumber;
+    private int quantity;
+    @Version
+    private long version;
+
+    protected StockEntity() {
+    }
+
+    StockEntity(String partNumber, int quantity) {
+        this.partNumber = partNumber;
+        this.quantity = quantity;
+    }
+
+    String partNumber() {
+        return partNumber;
+    }
+
+    int quantity() {
+        return quantity;
+    }
+
+    void changeQuantity(int quantity) {
+        this.quantity = quantity;
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Инвариант в домене</strong>
+          <p>Проверка положительности и достатка остатка живёт в <code>StockItem</code>; сеттера количества нет.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Порт и адаптер</strong>
+          <p><code>StockRepository</code> не наследует <code>JpaRepository</code>; адаптер реализует его и переводит <code>StockEntity</code> в <code>StockItem</code> и обратно.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Spring Data внутри</strong>
+          <p><code>SpringDataStockRepository</code> остаётся внутри адаптера; снаружи виден только порт, а транзакцию держит сервис. У <code>StockEntity</code> есть <code>@Version</code>: при конкурентной записи проигравший писатель получит исключение оптимистической блокировки вместо молчаливой перезаписи остатка.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Ограничение</strong>
+          <p>Для сортировки, блокировок или проекций порт придётся расширять осознанно; не тащите JPA-аннотации в домен.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Доменная модель отличается от схемы БД: есть значения, агрегаты и инварианты.</li><li>Нужно тестировать правила без базы и сохранять свободу выбора хранилища.</li><li>Несколько сценариев читают склад по-разному, но говорят на одном языке домена.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>Простейший CRUD, где сущность и таблица совпадают, а правил нет: порт и маппер — лишний слой.</li><li>Команда уже построила сложные запросы на JPA-спецификациях и не готова их изолировать.</li><li>Доменная модель анемична: репозиторий не спасёт, если поведение всё равно живёт в сервисах.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Домен не зависит от ORM.</li><li>Сценарии тестируются через порт без базы.</li><li>Запросы и маппинг спрятаны в одном месте.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Дополнительный маппинг между доменом, сущностью и DTO.</li><li>Классические CRUD-запросы требуют ручной работы в адаптере.</li><li>Порт легко превратить в набор методов под каждый экран; следите за языком домена.</li><li>JPA-кэш и настройки загрузки остаются в адаптере, но их влияние на производительность всё ещё нужно понимать.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-architectural" data-slug="unit-of-work" data-category="architectural" data-level="Продвинутый">
+    <a class="pattern-card__link" href="../patterns/unit-of-work.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Архитектурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Unit of Work (Единица работы)</h3>
+      <p class="pattern-card__tagline">Несколько изменений сохраняются одной транзакцией: <code>@Transactional</code> открывает единицу работы, а JPA отслеживает изменения управляемых сущностей до коммита.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--advanced">Продвинутый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>10 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-principles" data-slug="di-ioc" data-category="principles" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/di-ioc.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Dependency Injection и IoC</h3>
+      <p class="pattern-card__tagline">Пусть зависимости приходят извне: IoC-контейнер Spring создаёт граф объектов, а конструктор явно показывает, что нужно сервису.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-architectural" data-slug="hexagonal-architecture" data-category="architectural" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/hexagonal-architecture.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Архитектурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Hexagonal Architecture (Гексагональная архитектура)</h3>
+      <p class="pattern-card__tagline">Порты и адаптеры отделяют домен от Spring и базы: ядро объявляет нужные ему интерфейсы, а инфраструктура реализует их на периферии.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/mvc.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий разбор</span>
+      <strong>MVC (Model-View-Controller)</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/unit-of-work.html">
+      <span class="prev-next__label">Следующий разбор <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Unit of Work (Единица работы)</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

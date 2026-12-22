@@ -1,0 +1,1201 @@
+[
+  {
+    "slug": "circuit-breaker",
+    "tagline": "Предохранитель перестаёт звать упавшую зависимость, пока она восстанавливается, и не даёт её сбою забрать с собой остальные функции сервиса.",
+    "summary": [
+      "Личный кабинет телеком-оператора открывается с запросом к сервису начислений: без баланса страница бесполезна. Когда биллинг начинает отвечать медленно или падать, каждый запрос всё равно уходит в него и занимает поток веб-сервера; через несколько минут недоступен уже весь кабинет, включая смену тарифа и обращения в поддержку, хотя они от биллинга не зависят.",
+      "Circuit Breaker встраивается в синхронный вызов как предохранитель: он считает ошибки и медленные ответы на скользящем окне, при превышении порога переводит экземпляр в состояние OPEN и локально отклоняет вызовы. Resilience4j даёт аннотацию `@CircuitBreaker`, конфигурацию в `application.yml` и fallback-метод; предохранитель не лечит зависимость, а лишь ограничивает ущерб, поэтому ему нужны таймауты и честный ответ при деградации."
+    ],
+    "tags": [
+      "Resilience4j",
+      "Надёжность",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Зависимости в распределённой системе деградируют не мгновенно: сначала растёт время ответа, затем появляются ошибки, а потом сервис начинает отвечать таймаутами. Если потребитель продолжает звать его на каждый пользовательский запрос, он сам становится медленным, его пул потоков и соединений исчерпывается, и сбой переходит на соседние сценарии. Особенно опасна синхронная цепочка: один медленный вызов наверху превращается в недоступность нескольких страниц.",
+        "Простой `try/catch` с пустым значением маскирует проблему: пользователь видит ложные данные, а нагрузка на зависимость не снижается. Нужен механизм, который перестанет тратить время на заведомо неуспешные вызовы, даст зависимости паузу и затем осторожно проверит, ожила ли она."
+      ],
+      "symptoms": [
+        "При деградации одного сервиса падают и не связанные с ним функции того же приложения.",
+        "Время ответа растёт синхронно с числом обращений к проблемной зависимости, хотя число пользователей не меняется.",
+        "В логах поток таймаутов продолжается даже после того, как зависимость уже несколько минут недоступна.",
+        "Дашборды показывают высокую загрузку потоков и соединений при низком CPU."
+      ]
+    },
+    "bad": {
+      "title": "Прямой вызов с ложным нулём",
+      "description": "Метод ловит любую ошибку и подставляет нулевой баланс, но не ограничивает частоту обращений и не задаёт таймаут. Пока биллинг недоступен, кабинет продолжает ждать сеть и сообщает абоненту ложную сумму.",
+      "filename": "BalanceService.java",
+      "language": "java",
+      "code": "package ru.telecom.cabinet.billing;\n\nimport java.math.BigDecimal;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.client.RestClient;\n\n@Service\npublic class BalanceService {\n    private final RestClient billingClient;\n\n    public BalanceService(RestClient.Builder builder) {\n        this.billingClient = builder.baseUrl(\"http://billing-service\").build();\n    }\n\n    public BalanceView loadBalance(long subscriberId) {\n        try {\n            return billingClient.get()\n                    .uri(\"/api/subscribers/{id}/balance\", subscriberId)\n                    .retrieve()\n                    .body(BalanceView.class);\n        } catch (RuntimeException failure) {\n            return new BalanceView(subscriberId, BigDecimal.ZERO, \"RUB\", true);\n        }\n    }\n}",
+      "problems": [
+        {
+          "title": "Зависимость остаётся под полной нагрузкой",
+          "text": "Даже когда биллинг уже лежит, каждый пользовательский запрос пытается достучаться до него. Это увеличивает нагрузку на падающий сервис и задерживает восстановление."
+        },
+        {
+          "title": "Таймаут не ограничен",
+          "text": "Явного таймаута у клиента нет, поэтому зависший вызов держит поток до системного ограничения; при массовых запросах исчерпывается пул потоков веб-сервера."
+        },
+        {
+          "title": "Ложные данные хуже ошибки",
+          "text": "`available = true` и нулевой баланс неотличимы от реального нуля: абонент может принять решение об оплате на основе подделки, а мониторинг не заметит деградацию."
+        },
+        {
+          "title": "Нет восстановления",
+          "text": "После починки биллинга весь трафик сразу возвращается на него, и это может снова перегрузить сервис; постепенной проверки нет."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Предохранитель с честным fallback",
+      "description": [
+        "Аннотация `@CircuitBreaker` оборачивает метод через AOP и ведёт скользящее окно вызовов в состоянии CLOSED. Когда доля ошибок превышает `failureRateThreshold` при достаточном числе вызовов, экземпляр переходит в OPEN: вызовы больше не идут в сеть, а сразу попадают в fallback с `CallNotPermittedException`. Через `waitDurationInOpenState` разрешается ограниченное число пробных вызовов в HALF_OPEN; их результат либо возвращает предохранитель в CLOSED, либо снова открывает его.",
+        "Конфигурация окна, порога и времени ожидания лежит в `application.yml`; таймауты HTTP-клиента заданы отдельно, потому что Resilience4j не ограничивает длительность вызова. Fallback возвращает `BalanceView` с `available = false`, а не нулевой баланс: интерфейс должен отличать недоступность данных от реального нуля. Для запуска нужна зависимость `resilience4j-spring-boot3`, и метод должен вызываться через Spring-прокси."
+      ],
+      "framework": "Spring Boot 3.x · Resilience4j",
+      "files": [
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "resilience4j:\n  circuitbreaker:\n    instances:\n      billing:\n        slidingWindowType: COUNT_BASED\n        slidingWindowSize: 20\n        minimumNumberOfCalls: 10\n        failureRateThreshold: 50\n        waitDurationInOpenState: 15s\n        permittedNumberOfCallsInHalfOpenState: 3\n        automaticTransitionFromOpenToHalfOpenEnabled: false"
+        },
+        {
+          "filename": "BillingClientConfiguration.java",
+          "language": "java",
+          "code": "package ru.telecom.cabinet.billing;\n\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.http.client.SimpleClientHttpRequestFactory;\nimport org.springframework.web.client.RestClient;\n\n@Configuration\npublic class BillingClientConfiguration {\n    @Bean\n    public RestClient billingRestClient(RestClient.Builder builder) {\n        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();\n        requestFactory.setConnectTimeout(500);\n        requestFactory.setReadTimeout(1_500);\n        return builder.baseUrl(\"http://billing-service\")\n                .requestFactory(requestFactory)\n                .build();\n    }\n}"
+        },
+        {
+          "filename": "BalanceService.java",
+          "language": "java",
+          "code": "package ru.telecom.cabinet.billing;\n\nimport io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;\nimport java.math.BigDecimal;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.client.RestClient;\n\n@Service\npublic class BalanceService {\n    private final RestClient billingClient;\n\n    public BalanceService(RestClient billingClient) {\n        this.billingClient = billingClient;\n    }\n\n    @CircuitBreaker(name = \"billing\", fallbackMethod = \"balanceUnavailable\")\n    public BalanceView loadBalance(long subscriberId) {\n        return billingClient.get()\n                .uri(\"/api/subscribers/{id}/balance\", subscriberId)\n                .retrieve()\n                .body(BalanceView.class);\n    }\n\n    private BalanceView balanceUnavailable(long subscriberId, Throwable failure) {\n        return new BalanceView(subscriberId, BigDecimal.ZERO, \"RUB\", false);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Как считается состояние",
+          "text": "В CLOSED считаются вызовы в окне; минимальное число вызовов защищает от открытия на единичной случайной ошибке. В OPEN вызовы отклоняются до истечения `waitDurationInOpenState`; затем несколько вызовов в HALF_OPEN решают, закрываться или снова открываться. При `automaticTransitionFromOpenToHalfOpenEnabled: false` переход происходит по следующему входящему вызову, а не по таймеру."
+        },
+        {
+          "title": "Таймаут до предохранителя",
+          "text": "Предохранитель не умеет прерывать зависший вызов, поэтому HTTP-клиенту нужны connect/read-таймауты. Если их нет, все квоты останутся заняты ожиданием, а окно не увидит завершённых ошибок. Для синхронного RestClient проще ограничить время на уровне фабрики запросов, чем добавлять асинхронный TimeLimiter."
+        },
+        {
+          "title": "Fallback не должен врать",
+          "text": "Один и тот же fallback получает и `CallNotPermittedException` при открытом предохранителе, и обычное исключение клиента при открытом состоянии сети. Возвращайте признак недоступности, а не фиктивные бизнес-данные; решение о показе и перезапросе принимает интерфейс или вышестоящий сценарий."
+        },
+        {
+          "title": "Локальное состояние и повторы",
+          "text": "Окно и состояние живут в конкретном экземпляре приложения: при нескольких репликах каждая открывается независимо. Не добавляйте бесконечный retry поверх предохранителя: повторы легко умножают число обращений, в том числе в HALF_OPEN, и мешают ему закрыться; если retry нужен, ограничьте попытки и не повторяйте отказы открытого предохранителя."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Сервис синхронно зависит от внешнего или удалённого вызова, и его деградация угрожает другим сценариям.",
+      "Нужно быстро отклонять запросы к недоступной зависимости и сохранить время восстановления.",
+      "Есть осмысленный деградированный ответ или понятный пользователю отказ.",
+      "Нагрузка достаточна, чтобы скользящее окно успело набрать статистику."
+    ],
+    "whenNotToUse": [
+      "Вызов локальный и быстрый, а его сбой не влияет на соседние функции; дополнительное состояние только усложнит код.",
+      "Нет таймаутов, лимитов и управления повторами: предохранитель не заменит их и лишь перенесёт момент отказа.",
+      "Бизнес не допускает даже кратковременной деградации, а запасного пути нет; тогда нужна архитектурная замена зависимости, а не порог.",
+      "Трафик к зависимости редкий и порог не набирается, но вы всё равно рискуете открыть предохранитель на шумовой ошибке."
+    ],
+    "pros": [
+      "Быстрый отказ вместо ожидания, пока зависимость отвечает таймаутами.",
+      "Ограничивает распространение сбоя и сохраняет потоки для независимых функций.",
+      "Даёт зависимости время восстановиться и проверяет её ограниченным числом пробных вызовов.",
+      "Состояния и метрики делают деградацию наблюдаемой."
+    ],
+    "cons": [
+      "Не устраняет причину сбоя; fallback может быть неполным или устаревшим.",
+      "Ошибки в настройке окна и порога дают ложные открытия или слишком долгую защиту.",
+      "Состояние по умолчанию локально для экземпляра, поэтому кластер ведёт себя неоднородно.",
+      "Без таймаутов и ограничения повторов польза просто не срабатывает."
+    ],
+    "related": [
+      "retry-backoff",
+      "bulkhead",
+      "api-gateway",
+      "distributed-tracing"
+    ]
+  },
+  {
+    "slug": "retry-backoff",
+    "tagline": "Мгновенные повторы добивают перегруженную зависимость; экспоненциальная задержка со случайным разбросом и лимитом попыток даёт ей паузу, не превращая клиента в источник шторма.",
+    "summary": [
+      "Картографический сервис, к которому служба доставки обращается за маршрутом, иногда отвечает через раз или с опозданием. Клиент, который сразу повторяет запрос без ограничения, в момент сбоя умножает нагрузку; пользовательские запросы при этом висят всё дольше.",
+      "Retry with Backoff повторяет только временные ошибки идемпотентной операции, увеличивая интервал и добавляя случайный разброс, чтобы клиенты не повторяли одновременно. Spring Retry выражает это через `@Retryable` и `@Backoff`; число попыток и общий бюджет времени должны быть конечными, а неидемпотентные действия требуют отдельного ключа операции."
+    ],
+    "tags": [
+      "Spring Retry",
+      "Надёжность",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "При кратковременном сбое сети или всплеске нагрузки запрос может не пройти, хотя через секунду пройдёт. Прямой повтор без задержки выглядит простым, но все клиенты повторяют одновременно, и вместо восстановления зависимость получает новый пик трафика. Особенно плохо это работает при массовом сбое: повтор одного запроса не бесплатен, а сотни тысяч повторов — тем более.",
+        "Без ограничения числа попыток и общего дедлайна запрос может ждать почти бесконечно, занимая поток. Повтор неидемпотентной операции без ключа может создать дубль платежа или заказа. Поэтому повтор — это не замена надёжности, а компромисс, который требует явных границ."
+      ],
+      "symptoms": [
+        "После короткого сбоя зависимость получает резкий пик запросов, хотя до сбоя нагрузка была ровной.",
+        "В логах видны пачки одинаковых ошибок с минимальным интервалом; число запросов растёт при неизменном числе пользователей.",
+        "Пользовательские запросы ждут десятки секунд, потому что скрытый цикл повторяет вызов.",
+        "После сбоя оплаты или создания заказа появляются дубли, хотя клиент отправил действие один раз."
+      ]
+    },
+    "bad": {
+      "title": "Цикл немедленных повторов",
+      "description": "Метод повторяет запрос десять раз подряд без задержки, не различая тип ошибки и не проверяя идемпотентность операции. При массовом сбое клиенты синхронно создают лавину повторов, а общий результат остаётся неясным.",
+      "filename": "RouteService.java",
+      "language": "java",
+      "code": "package ru.delivery.routing;\n\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.client.RestClient;\n\n@Service\npublic class RouteService {\n    private static final Logger log = LoggerFactory.getLogger(RouteService.class);\n    private static final int ATTEMPTS = 10;\n\n    private final RestClient routingClient;\n\n    public RouteService(RestClient.Builder builder) {\n        this.routingClient = builder.baseUrl(\"http://routing-service\").build();\n    }\n\n    public Route estimate(String from, String to) {\n        RuntimeException lastFailure = null;\n        for (int attempt = 1; attempt <= ATTEMPTS; attempt++) {\n            try {\n                return routingClient.get()\n                        .uri(\"/v1/routes?from={from}&to={to}\", from, to)\n                        .retrieve()\n                        .body(Route.class);\n            } catch (RuntimeException failure) {\n                lastFailure = failure;\n                log.warn(\"Повтор маршрута {}-{} №{}\", from, to, attempt);\n            }\n        }\n        throw new IllegalStateException(\"Маршрут недоступен\", lastFailure);\n    }\n}",
+      "problems": [
+        {
+          "title": "Повтор без задержки усиливает перегрузку",
+          "text": "Все экземпляры службы доставки повторяют в одном темпе; зависимость не получает паузы и может не выйти из деградации."
+        },
+        {
+          "title": "Нет различения ошибок",
+          "text": "Метод ловит все `RuntimeException`, поэтому повторяет и ошибки валидации с авторизацией, которые не станут успешнее от новой попытки."
+        },
+        {
+          "title": "Нет бюджета времени",
+          "text": "Десять последовательных вызовов без таймаутов могут занять неопределённо долго; поток остаётся занятым, а клиент не получает быстрой ошибки."
+        },
+        {
+          "title": "Готовый шаблон для опасного POST",
+          "text": "Рядом с этим методом легко скопировать схему на создание заказа или платёж: при потере ответа повтор создаст второй заказ."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Ограниченный повтор с экспоненциальной задержкой",
+      "description": [
+        "`@Retryable` перехватывает вызов через AOP и повторяет его только для перечисленных исключений; `maxAttempts` ограничивает число попыток, а `@Backoff` задаёт начальную задержку, множитель и jitter. `@Recover` вызывается после исчерпания попыток, получает последнее исключение и превращает его в `RouteUnavailableException` для API.",
+        "Повторяется только идемпотентный GET; для опасных операций нужен ключ идемпотентности или иной протокол подтверждения. Задержка и разброс увеличивают общую длительность запроса, поэтому таймауты HTTP-клиента и общий дедлайн должны быть конечными. Spring Retry — одна из двух распространённых библиотек; её `@Retryable` не следует смешивать с `@Retry` Resilience4j без понимания порядка аспектов."
+      ],
+      "framework": "Spring Boot 3.x · Spring Retry",
+      "files": [
+        {
+          "filename": "RetryConfiguration.java",
+          "language": "java",
+          "code": "package ru.delivery.routing;\n\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.retry.annotation.EnableRetry;\n\n@Configuration\n@EnableRetry\npublic class RetryConfiguration {\n}"
+        },
+        {
+          "filename": "RouteService.java",
+          "language": "java",
+          "code": "package ru.delivery.routing;\n\nimport org.springframework.http.client.SimpleClientHttpRequestFactory;\nimport org.springframework.retry.annotation.Backoff;\nimport org.springframework.retry.annotation.Recover;\nimport org.springframework.retry.annotation.Retryable;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.client.HttpServerErrorException;\nimport org.springframework.web.client.ResourceAccessException;\nimport org.springframework.web.client.RestClient;\nimport org.springframework.web.client.RestClientException;\n\n@Service\npublic class RouteService {\n    private final RestClient routingClient;\n\n    public RouteService(RestClient.Builder builder) {\n        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();\n        requestFactory.setConnectTimeout(500);\n        requestFactory.setReadTimeout(2_000);\n        this.routingClient = builder.baseUrl(\"http://routing-service\")\n                .requestFactory(requestFactory)\n                .build();\n    }\n\n    @Retryable(retryFor = {ResourceAccessException.class, HttpServerErrorException.class},\n            maxAttempts = 4,\n            backoff = @Backoff(delay = 500, multiplier = 2.0, random = true))\n    public Route estimate(String from, String to) {\n        return routingClient.get()\n                .uri(\"/v1/routes?from={from}&to={to}\", from, to)\n                .retrieve()\n                .body(Route.class);\n    }\n\n    @Recover\n    Route estimateUnavailable(RestClientException failure, String from, String to) {\n        throw new RouteUnavailableException(from, to, failure);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Что и сколько повторять",
+          "text": "Повторяйте только временные сбои: сетевые исключения и 5xx для идемпотентного запроса. Ошибки валидации, авторизации и большинство 4xx не станут успешнее; `maxAttempts` считает и первую попытку, а общий дедлайн должен учитывать все задержки и таймауты."
+        },
+        {
+          "title": "Экспоненциальный рост и jitter",
+          "text": "`delay = 500`, `multiplier = 2.0` дают растущие паузы; `random = true` разбрасывает задержки, чтобы клиенты не били в зависимость синхронно. Jitter уменьшает вероятность согласованного пика, но не отменяет саму перегрузку, поэтому нужны лимиты и запрет повторять отказы открытого предохранителя."
+        },
+        {
+          "title": "Прокси и контракт @Recover",
+          "text": "Retry работает через Spring AOP: вызов должен приходить из другого бина, иначе аннотация не сработает. `@EnableRetry` включает инфраструктуру; в `@Recover` первым параметром идёт исключение, затем параметры исходного метода в том же порядке, а возвращаемый тип совпадает с исходным."
+        },
+        {
+          "title": "Повтор поверх Circuit Breaker",
+          "text": "Если предохранитель уже открыт, повтор получает быстрый отказ; тратить попытки на `CallNotPermittedException` вредно и бессмысленно. При сочетании аннотаций порядок аспектов определяет, будет ли повтор внутри предохранителя или снаружи; без явного решения такой стек умножает нагрузку и мешает HALF_OPEN закрыться."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Операция идемпотентна или защищена ключом, а сбой временный: сеть, таймаут, 5xx.",
+      "Есть ограниченный бюджет попыток и времени, а повтор не нарушает бизнес-результат.",
+      "Задержка и разброс приемлемы для клиента, иначе лучше сразу вернуть понятную ошибку."
+    ],
+    "whenNotToUse": [
+      "Неидемпотентное действие без ключа: повтор списания или создания заказа создаст дубль.",
+      "Ошибка детерминирована: валидация, неверный запрос, отсутствие прав; повтор только потратит время.",
+      "Общий сбой или перегрузка зависимости: повтор усилит нагрузку, а не восстановит её.",
+      "Нет общего дедлайна и таймаутов: скрытые повторы превращают запрос в бесконечное ожидание."
+    ],
+    "pros": [
+      "Кратковременные сбои переживаются без ошибки для пользователя.",
+      "Экспоненциальная задержка и jitter снижают синхронность повторов.",
+      "Явный лимит попыток и отдельная обработка исчерпания делают поведение предсказуемым."
+    ],
+    "cons": [
+      "Увеличивает общую задержку; долгий сбой всё равно заканчивается ошибкой.",
+      "Опасен для неидемпотентных операций без ключа подтверждения.",
+      "Jitter не спасает при массовом сбое; нужны лимиты, предохранитель и дедлайн.",
+      "Может незаметно стать бесконечным циклом, если не следить за числом попыток и таймаутами."
+    ],
+    "related": [
+      "circuit-breaker",
+      "idempotency",
+      "rate-limiter",
+      "bulkhead"
+    ]
+  },
+  {
+    "slug": "bulkhead",
+    "tagline": "Изоляция отсеков не ускоряет медленный сервис, но не даёт ему занять все потоки и утащить вниз функции, которые к нему не относятся.",
+    "summary": [
+      "Портал медицинской карты на одной странице собирает записи к врачам и результаты лабораторий из двух сервисов. Когда лаборатория начинает отвечать по несколько секунд, общий пул потоков заполняется ожиданием, и перестаёт открываться даже расписание приёмов, хотя оно работает нормально.",
+      "Bulkhead разграничивает ресурсы по зависимостям: семафор ограничивает число одновременных вызовов, а отдельный пул потоков изолирует медленные вызовы от остальных. Resilience4j реализует оба варианта через `@Bulkhead`; изоляция не устраняет причину сбоя, а очередь и fallback имеют собственную цену."
+    ],
+    "tags": [
+      "Resilience4j",
+      "Надёжность",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Когда несколько внешних вызовов используются в одном запросе, общий пул потоков превращает любую медленную зависимость в общий отказ. Запросы, которым нужен быстрый сервис, стоят в очереди за медленным; контейнер перестаёт принимать новые подключения. Типичная реакция — увеличить пул, но это лишь отсрочка: потоков станет больше, а зависимость медленнее не перестанет быть медленной.",
+        "Нужно ограничить, сколько ресурсов одна зависимость может занять, и отделить её ограничения от остальных. Это не защита от всех сбоев: медленный вызов всё равно медленный, но он не должен забирать с собой весь сервис. Для этого нужны изоляция, таймауты и понятный контракт частичного результата."
+      ],
+      "symptoms": [
+        "Одна медленная интеграция валит все эндпоинты приложения, хотя нагрузка на остальные сервисы не растёт.",
+        "Число активных потоков растёт, но CPU не загружен: приложение ждёт сеть.",
+        "После таймаута запросы к другому сервису тоже начинают получать ошибки или ждать в очереди.",
+        "Увеличение размера общего executor на время убирает симптом, затем сбой возвращается."
+      ]
+    },
+    "bad": {
+      "title": "Один пул на все зависимости",
+      "description": "Сервис отправляет оба внешних вызова в `ForkJoinPool.commonPool()` и ждёт их через `join()`. Медленная лаборатория занимает потоки общего пула, а оба будущих вызова не ограничены ни по числу, ни по времени; результат — общая очередь без признака деградации.",
+      "filename": "PatientChartService.java",
+      "language": "java",
+      "code": "package ru.med.chart;\n\nimport java.util.List;\nimport java.util.concurrent.CompletableFuture;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class PatientChartService {\n    private final AppointmentClient appointments;\n    private final LabReportClient labs;\n\n    public PatientChartService(AppointmentClient appointments, LabReportClient labs) {\n        this.appointments = appointments;\n        this.labs = labs;\n    }\n\n    public PatientChart load(long patientId) {\n        CompletableFuture<List<Appointment>> appointmentsFuture =\n                CompletableFuture.supplyAsync(() -> appointments.load(patientId));\n        CompletableFuture<List<LabReport>> labsFuture =\n                CompletableFuture.supplyAsync(() -> labs.load(patientId));\n        return new PatientChart(patientId, appointmentsFuture.join(), labsFuture.join());\n    }\n}",
+      "problems": [
+        {
+          "title": "Блокирующий ввод-вывод в общем пуле",
+          "text": "`commonPool()` рассчитан на короткие CPU-задачи; медленные сетевые вызовы занимают его потоки и ставят в очередь чужие задачи."
+        },
+        {
+          "title": "Нет раздельных ограничений",
+          "text": "Записи и лаборатории делят один ресурс, поэтому всплеск медленных лабораторных запросов лишает ресурса быстрые записи."
+        },
+        {
+          "title": "Ожидание без границ",
+          "text": "У вызовов нет таймаутов, а `join()` ждёт результат неограниченно; поток контейнера остаётся занятым, пока отвечает самая медленная зависимость."
+        },
+        {
+          "title": "Нет частичной деградации",
+          "text": "Ошибка или долгое ожидание ломает всю страницу: вернуть доступные записи без лабораторных результатов она не умеет."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Семафор и отдельный пул на каждую зависимость",
+      "description": [
+        "Вызовы к записям и лабораториям ограничены разными bulkhead'ами. Для записей выбран семафор: он не создаёт потоков, пускает не больше заданного числа одновременных вызовов и при заполнении быстро отклоняет с `BulkheadFullException`. Для лабораторных отчётов создан thread-pool bulkhead: вызовы выполняются в отдельном пуле с собственной очередью и возвращают `CompletableFuture`, поэтому не занимают общий ресурс.",
+        "Fallback возвращает секцию с признаком `available = false`, а не пустой список, чтобы врач не принял сбой за отсутствие данных. Семафор и пул ограничивают число параллельных вызовов, но не длительность каждого; HTTP-клиенту всё равно нужны connect/read-таймауты, а контроллеру — асинхронный ответ, если он не хочет держать поток контейнера на время ожидания."
+      ],
+      "framework": "Spring Boot 3.x · Resilience4j",
+      "files": [
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "clients:\n  appointments:\n    url: http://appointments-service:8080\n  labs:\n    url: http://labs-service:8080\nresilience4j:\n  bulkhead:\n    instances:\n      appointments:\n        maxConcurrentCalls: 20\n        maxWaitDuration: 50ms\n  thread-pool-bulkhead:\n    instances:\n      labReports:\n        maxThreadPoolSize: 4\n        coreThreadPoolSize: 2\n        queueCapacity: 8\n        keepAliveDuration: 30s"
+        },
+        {
+          "filename": "PatientChartService.java",
+          "language": "java",
+          "code": "package ru.med.chart;\n\nimport io.github.resilience4j.bulkhead.annotation.Bulkhead;\nimport java.util.List;\nimport java.util.concurrent.CompletableFuture;\nimport org.springframework.beans.factory.annotation.Value;\nimport org.springframework.core.ParameterizedTypeReference;\nimport org.springframework.http.client.SimpleClientHttpRequestFactory;\nimport org.springframework.stereotype.Service;\nimport org.springframework.web.client.RestClient;\n\n@Service\npublic class PatientChartService {\n    private final RestClient appointments;\n    private final RestClient labs;\n\n    public PatientChartService(@Value(\"${clients.appointments.url}\") String appointmentsUrl,\n                               @Value(\"${clients.labs.url}\") String labsUrl) {\n        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();\n        requestFactory.setConnectTimeout(500);\n        requestFactory.setReadTimeout(2_000);\n        this.appointments = RestClient.builder()\n                .baseUrl(appointmentsUrl)\n                .requestFactory(requestFactory)\n                .build();\n        this.labs = RestClient.builder()\n                .baseUrl(labsUrl)\n                .requestFactory(requestFactory)\n                .build();\n    }\n\n    @Bulkhead(name = \"appointments\", fallbackMethod = \"appointmentsUnavailable\")\n    public Section<Appointment> appointments(long patientId) {\n        List<Appointment> items = appointments.get()\n                .uri(\"/patients/{id}/appointments\", patientId)\n                .retrieve()\n                .body(new ParameterizedTypeReference<List<Appointment>>() {});\n        return new Section<>(items, true);\n    }\n\n    @Bulkhead(name = \"labReports\", type = Bulkhead.Type.THREADPOOL, fallbackMethod = \"labsUnavailable\")\n    public CompletableFuture<Section<LabReport>> labReports(long patientId) {\n        List<LabReport> items = labs.get()\n                .uri(\"/patients/{id}/reports\", patientId)\n                .retrieve()\n                .body(new ParameterizedTypeReference<List<LabReport>>() {});\n        return CompletableFuture.completedFuture(new Section<>(items, true));\n    }\n\n    private Section<Appointment> appointmentsUnavailable(long patientId, Throwable failure) {\n        return Section.unavailable();\n    }\n\n    private CompletableFuture<Section<LabReport>> labsUnavailable(long patientId, Throwable failure) {\n        return CompletableFuture.completedFuture(Section.unavailable());\n    }\n\n    public record Section<T>(List<T> items, boolean available) {\n        public static <T> Section<T> unavailable() {\n            return new Section<>(List.of(), false);\n        }\n    }\n}"
+        },
+        {
+          "filename": "PatientChartController.java",
+          "language": "java",
+          "code": "package ru.med.chart;\n\nimport java.util.concurrent.CompletableFuture;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.PathVariable;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController\npublic class PatientChartController {\n    private final PatientChartService chart;\n\n    public PatientChartController(PatientChartService chart) {\n        this.chart = chart;\n    }\n\n    @GetMapping(\"/patients/{id}/chart\")\n    public CompletableFuture<PatientChart> chart(@PathVariable long id) {\n        PatientChartService.Section<Appointment> appointments = chart.appointments(id);\n        return chart.labReports(id)\n                .thenApply(labs -> new PatientChart(id, appointments, labs));\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Семафор или пул потоков",
+          "text": "Семафор дешевле, работает в потоке вызывающего и хорошо подходит для быстрых или уже асинхронных вызовов; при ожидании он занимает поток контейнера. Thread-pool bulkhead выделяет отдельный executor и требует, чтобы метод возвращал `CompletionStage` или `CompletableFuture`; его очередь и размер пула надо ограничивать, иначе изоляция превращается в другую очередь."
+        },
+        {
+          "title": "Отдельные ресурсы и конфигурация",
+          "text": "Каждая зависимость получает собственный bulkhead и свои параметры; общий executor или один набор лимитов снова связывает сценарии. Для thread pool важны `maxThreadPoolSize`, `coreThreadPoolSize` и `queueCapacity`; при переполнении приходит `BulkheadFullException`, который fallback превращает в частичный результат. Аннотация должна стоять на публичном методе бина, вызываемом через прокси."
+        },
+        {
+          "title": "Частичный результат как контракт",
+          "text": "Пустой список и «сервис недоступен» — разные состояния; `Section.available` сохраняет это различие. Контроллер возвращает `CompletableFuture`, чтобы не блокировать поток контейнера на время ожидания, но обработка ошибок и таймауты HTTP-клиента всё равно нужны: иначе изоляция не защитит от зависшего соединения. Fallback принимает `Throwable`, поэтому секция `available = false` возвращается и при ошибке или таймауте зависимости, а не только при переполнении bulkhead."
+        },
+        {
+          "title": "Границы применимости",
+          "text": "Bulkhead не ускоряет зависимость, не заменяет rate limiting для общего лимита и не защищает от всех сбоев: если все запросы к медленному сервису обязательны, пользователь всё равно ждёт. Он ограничивает распространение проблемы; на уровне кластера нужны отдельные квоты и нагрузочные проверки. При сочетании с Circuit Breaker и Retry порядок аспектов меняет смысл, поэтому его нужно задавать осознанно."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Сервис вызывает несколько внешних зависимостей с разной скоростью и надёжностью, и они делят потоки или соединения.",
+      "Нужно ограничить, сколько ресурсов каждая интеграция может занять, и вернуть частичный результат.",
+      "Есть таймауты и понятный контракт деградации для UI и вышестоящих сценариев."
+    ],
+    "whenNotToUse": [
+      "Зависимость одна и локальна; отдельный пул и семафор только добавят потоков и сложности.",
+      "Бизнес требует полного результата, а частичный ответ бессмыслен или опасен для пользователя.",
+      "Проблема не в конкуренции за ресурсы, а в самой зависимости: изоляция не ускорит её и не устранит причину.",
+      "Нужна защита от распределённого перегруза: локальные отсеки не заменяют общий rate limiting и предохранитель."
+    ],
+    "pros": [
+      "Медленная зависимость перестаёт забирать потоки у независимых функций.",
+      "Отдельные лимиты и пулы делают потребление ресурсов предсказуемым.",
+      "Позволяет вернуть частичный результат и сохранить полезную функциональность."
+    ],
+    "cons": [
+      "Не устраняет причину сбоя и не уменьшает время ответа медленной зависимости.",
+      "Увеличивает число потоков, очередей и параметров, которые нужно настраивать и мониторить.",
+      "Частичные данные усложняют контракт и логику интерфейса.",
+      "При неверном выборе типа изоляции поток контейнера всё равно блокируется в ожидании."
+    ],
+    "related": [
+      "circuit-breaker",
+      "rate-limiter",
+      "retry-backoff",
+      "object-pool"
+    ]
+  },
+  {
+    "slug": "rate-limiter",
+    "tagline": "Лимит на партнёрский API должен быть общим для всех экземпляров; локальный счётчик в памяти ограничивает только один процесс и превращает N реплик в N-кратную квоту.",
+    "summary": [
+      "Образовательная платформа открывает партнёрам API курсов; один интегратор случайно запускает цикл и начинает слать десятки запросов в секунду. Локальный счётчик в одном экземпляре сервиса не помогает: запросы распределяются по репликам, и в сумме партнёр получает лимит, умноженный на их число.",
+      "Rate Limiter ограничивает поток на уровне общего хранилища: Spring Cloud Gateway с `RequestRateLimiter` и Redis считает токены атомарно для всех экземпляров. `KeyResolver` задаёт, кого ограничивать, а при превышении клиент получает 429; стандартный RedisRateLimiter уже отдаёт заголовки лимита, а `Retry-After` нужно добавить осознанно."
+    ],
+    "tags": [
+      "Spring Cloud Gateway",
+      "Redis",
+      "Надёжность"
+    ],
+    "problem": {
+      "text": [
+        "Лимиты нужны, чтобы один клиент не занял все ресурсы и не вывел API из строя. Простое ограничение числа запросов в экземпляре приложения неверно для кластера: при трёх репликах фактический лимит умножается на три, а перезапуск сбрасывает счётчики. В пике трафик всё равно проходит.",
+        "Кроме того, неправильно выбранный ключ ограничения (IP за прокси или заголовок, который клиент может подделать) даёт либо ложные блокировки, либо обход. Нужен общий механизм и понятный контракт ответа: статус 429, заголовки и рекомендация по повтору."
+      ],
+      "symptoms": [
+        "Один партнёр вызывает ошибки у остальных, хотя в каждом экземпляре его счётчик «в пределах лимита».",
+        "Количество принятых запросов к API кратно числу реплик.",
+        "После рестарта счётчики лимита обнулились, и перегрузка повторилась.",
+        "Клиент не понимает, когда можно повторить: 429 приходит без заголовков."
+      ]
+    },
+    "bad": {
+      "title": "Локальный счётчик без окна",
+      "description": "Фильтр хранит счётчики в `ConcurrentHashMap` одного процесса и никогда их не сбрасывает. Он опирается на заголовок клиента, не проверяя его, а при нескольких экземплярах фактический лимит умножается на их число.",
+      "filename": "PartnerRateLimitFilter.java",
+      "language": "java",
+      "code": "package ru.edu.courses.api;\n\nimport jakarta.servlet.FilterChain;\nimport jakarta.servlet.ServletException;\nimport jakarta.servlet.http.HttpServletRequest;\nimport jakarta.servlet.http.HttpServletResponse;\nimport java.io.IOException;\nimport java.util.Map;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.concurrent.atomic.AtomicInteger;\nimport org.springframework.stereotype.Component;\nimport org.springframework.web.filter.OncePerRequestFilter;\n\n@Component\npublic class PartnerRateLimitFilter extends OncePerRequestFilter {\n    private static final int LIMIT = 100;\n    private final Map<String, AtomicInteger> counters = new ConcurrentHashMap<>();\n\n    @Override\n    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,\n                                    FilterChain filterChain) throws ServletException, IOException {\n        String apiKey = request.getHeader(\"X-API-Key\");\n        String key = (apiKey == null || apiKey.isBlank()) ? \"anonymous\" : apiKey;\n        int requests = counters.computeIfAbsent(key, ignored -> new AtomicInteger()).incrementAndGet();\n        if (requests > LIMIT) {\n            response.setStatus(429);\n            response.getWriter().write(\"Too many requests\");\n            return;\n        }\n        filterChain.doFilter(request, response);\n    }\n}",
+      "problems": [
+        {
+          "title": "Квота умножается на число реплик",
+          "text": "Данные живут в памяти процесса; каждый экземпляр считает 100 запросов отдельно, а рестарт обнуляет счётчики."
+        },
+        {
+          "title": "Нет окна и уборки",
+          "text": "Счётчик не сбрасывается по времени, поэтому лимит означает 100 запросов навсегда, а новые ключи остаются в карте и постепенно занимают память."
+        },
+        {
+          "title": "Ключ доверяет клиенту",
+          "text": "Заголовок не проверен: клиент может придумать новый ключ на каждый запрос и получить новые корзины, а без заголовка все попадают в одну общую."
+        },
+        {
+          "title": "Ответ без контракта",
+          "text": "429 не содержит `Retry-After` и других заголовков лимита, поэтому клиент повторяет сразу и усиливает перегрузку."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Общий token bucket в Spring Cloud Gateway",
+      "description": [
+        "Лимит перенесён в Spring Cloud Gateway: фильтр `RequestRateLimiter` использует `RedisRateLimiter`, который хранит токены в Redis и обновляет их Lua-скриптом атомарно. Все экземпляры gateway обращаются к одному хранилищу, поэтому квота действительно общая. `KeyResolver` извлекает API-ключ; без ключа стандартная настройка отклоняет запрос, поэтому доверять заголовку можно только после аутентификации.",
+        "При превышении возвращается 429 и заголовки `X-RateLimit-*`. Встроенный `RedisRateLimiter` не добавляет `Retry-After`, поэтому в примере создаётся его наследник, который дописывает этот заголовок в ответ при отказе. `RedisRateLimiter` при ошибке Redis работает fail-open и пропускает запрос; это осознанный выбор ради доступности, но он означает, что лимит не является средством безопасности."
+      ],
+      "framework": "Spring Boot 3.x · Spring Cloud Gateway · Redis",
+      "files": [
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "spring:\n  data:\n    redis:\n      host: ${REDIS_HOST:localhost}\n      port: 6379\n  cloud:\n    gateway:\n      routes:\n        - id: partner-courses\n          uri: lb://course-service\n          predicates:\n            - Path=/api/v1/courses/**\n          filters:\n            - name: RequestRateLimiter\n              args:\n                key-resolver: \"#{@apiKeyResolver}\"\n                redis-rate-limiter.replenishRate: 10\n                redis-rate-limiter.burstCapacity: 20\n                redis-rate-limiter.requestedTokens: 1"
+        },
+        {
+          "filename": "RateLimitConfiguration.java",
+          "language": "java",
+          "code": "package ru.edu.gateway;\n\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\nimport org.springframework.beans.factory.annotation.Qualifier;\nimport org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;\nimport org.springframework.cloud.gateway.filter.ratelimit.RateLimiter;\nimport org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;\nimport org.springframework.cloud.gateway.support.ConfigurationService;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.data.redis.core.ReactiveStringRedisTemplate;\nimport org.springframework.data.redis.core.script.RedisScript;\nimport reactor.core.publisher.Mono;\n\n@Configuration\npublic class RateLimitConfiguration {\n    @Bean\n    public KeyResolver apiKeyResolver() {\n        return exchange -> Mono.justOrEmpty(\n                        exchange.getRequest().getHeaders().getFirst(\"X-API-Key\"))\n                .filter(key -> !key.isBlank());\n    }\n\n    @Bean\n    public RedisRateLimiter retryAwareRedisRateLimiter(\n            ReactiveStringRedisTemplate redisTemplate,\n            @Qualifier(RedisRateLimiter.REDIS_SCRIPT_NAME) RedisScript<List<Long>> script,\n            ConfigurationService configurationService) {\n        return new RedisRateLimiter(redisTemplate, script, configurationService) {\n            @Override\n            public Mono<RateLimiter.Response> isAllowed(String routeId, String id) {\n                return super.isAllowed(routeId, id).map(response -> {\n                    if (response.isAllowed()) {\n                        return response;\n                    }\n                    Map<String, String> headers = new HashMap<>(response.getHeaders());\n                    headers.put(\"Retry-After\", \"1\");\n                    return new RateLimiter.Response(false, headers);\n                });\n            }\n        };\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Общее хранилище — обязательное условие",
+          "text": "Глобальный лимит считается там, где состояние доступно всем экземплярам: RedisRateLimiter хранит токены в Redis, а Lua-скрипт выполняет проверку и списание атомарно. Локальный Resilience4j RateLimiter полезен для защиты ресурсов одного процесса, но для квоты партнёра нужен общий store (Redis, Bucket4j с распределённым бэкендом или инфраструктурный лимитер)."
+        },
+        {
+          "title": "Кого ограничиваем",
+          "text": "`KeyResolver` возвращает API-ключ, пользователя, IP или пару «маршрут и арендатор»; выбранный ключ должен быть проверен аутентификацией, иначе клиент просто сменит его. По умолчанию при пустом ключе запрос отклоняется (403), что лучше неосознанного обхода. IP за обратным прокси ненадёжен без учёта `X-Forwarded-For` и доверенных прокси."
+        },
+        {
+          "title": "429, заголовки и Retry-After",
+          "text": "`RequestRateLimiter` отвечает 429 и добавляет `X-RateLimit-Remaining`, `X-RateLimit-Replenish-Rate`, `X-RateLimit-Burst-Capacity`. `Retry-After` он не выставляет, поэтому его нужно добавлять самим — через наследник `RedisRateLimiter`, как в примере, или отдельным ответным фильтром. Значение должно быть согласовано с частотой пополнения: при `replenishRate: 10` токен возвращается за десятые доли секунды; жёсткое `1` — консервативный ориентир."
+        },
+        {
+          "title": "Где ставить и чего ждать",
+          "text": "Лимит на входе (gateway) защищает все внутренние сервисы и дешевле, чем повторная проверка в каждом; лимит в приложении учитывает более тонкий контекст. `replenishRate` задаёт скорость, `burstCapacity` — допустимый всплеск; их нужно подбирать по нагрузочным тестам и метрикам. Rate limiting не заменяет аутентификацию и защиту от DDoS, а fail-open Redis означает, что при его недоступности поток пойдёт дальше."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Несколько экземпляров API обслуживают общих клиентов, и нужен единый лимит на партнёра или арендатора.",
+      "Нужна защита от шумных соседей и bursts, а не только от единичных злоупотреблений.",
+      "Есть общее хранилище (Redis или аналог) и доверенный ключ для учёта: API-ключ, пользователь, арендатор."
+    ],
+    "whenNotToUse": [
+      "Работает один экземпляр, и локального лимита достаточно; distribution не нужна.",
+      "Ключ ограничения не аутентифицирован: лимит можно обойти сменой заголовка.",
+      "Нужна защита от DDoS или мошенничества: rate limiting не заменяет WAF, авторизацию и инфраструктурные механизмы."
+    ],
+    "pros": [
+      "Один лимит для всех реплик и предсказуемая квота для партнёра.",
+      "Gateway централизованно защищает внутренние сервисы и упрощает контракт.",
+      "Клиент получает 429 и может соблюдать Retry-After вместо слепых повторов."
+    ],
+    "cons": [
+      "Появляется зависимость от Redis и его доступности; fail-open не даёт жёсткой гарантии.",
+      "Нужно правильно выбрать ключ и уровень: ошибки дают ложные блокировки или обход.",
+      "Настройка порогов и всплесков требует наблюдения и нагрузочных тестов.",
+      "Лимит не решает проблему честности клиента и не заменяет аутентификацию."
+    ],
+    "related": [
+      "api-gateway",
+      "circuit-breaker",
+      "retry-backoff",
+      "bulkhead"
+    ]
+  },
+  {
+    "slug": "idempotency",
+    "tagline": "Клиент может повторить запрос, а брокер — доставить сообщение дважды; ключ операции и уникальный индекс превращают повтор в тот же результат, а не в второй результат.",
+    "summary": [
+      "Игровой сервер начисляет награду за матч через HTTP и Kafka; при таймауте ответа клиент повторяет запрос, а при перезапуске консьюмера сообщение приходит ещё раз. Если начисление не отличается от первого, баланс растёт дважды, и исправлять это приходится вручную.",
+      "Idempotency делает обработку повторяемой: операция идентифицируется ключом, сервер сохраняет факт обработки и результат в той же локальной транзакции, что и изменение состояния, а уникальный индекс защищает от гонки. Тот же приём применяется к повторной доставке сообщений, но для внешних побочных эффектов, например списания денег, нужен ключ и на стороне провайдера."
+    ],
+    "tags": [
+      "Idempotency",
+      "Spring Boot",
+      "Kafka"
+    ],
+    "problem": {
+      "text": [
+        "Сетевые повторы и семантика at-least-once — норма распределённых систем. Клиент не знает, дошёл ли запрос, а брокер гарантирует доставку, но не однократность; при этом бизнес-операция часто совсем не идемпотентна. Начисление награды, списание, отправка письма или создание заказа при повторе дают побочный эффект.",
+        "Недостаточно проверить «уже есть такой matchId?» и затем записать: между проверкой и записью может пройти другой запрос. Нужен атомарный захват ключа и хранение ответа, чтобы повтор не только не создавал эффект, но и возвращал тот же результат."
+      ],
+      "symptoms": [
+        "Баланс или счётчик увеличивается при повторном HTTP-запросе с тем же телом.",
+        "После ребалансировки консьюмеров часть наград начислена дважды, хотя событие было одно.",
+        "Клиент при таймауте не понимает, прошла ли операция, и повторяет её вручную или автоматически.",
+        "Ошибки устраняются вручную; нет записи о том, какие запросы были повторами."
+      ]
+    },
+    "bad": {
+      "title": "Каждое сообщение и каждый ретрай начисляют снова",
+      "description": "Метод без ключа операции просто увеличивает баланс и пишет историю. Его вызывают REST-эндпоинт при повторе и Kafka-слушатель при повторной доставке; ни уникального ключа, ни транзакции, связывающей проверку и эффект, нет.",
+      "filename": "RewardService.java",
+      "language": "java",
+      "code": "package ru.game.rewards;\n\nimport java.time.Instant;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class RewardService {\n    private final WalletRepository wallets;\n    private final RewardHistoryRepository history;\n\n    public RewardService(WalletRepository wallets, RewardHistoryRepository history) {\n        this.wallets = wallets;\n        this.history = history;\n    }\n\n    public void grantReward(long playerId, String matchId, int coins) {\n        wallets.addCoins(playerId, coins);\n        history.save(new RewardHistory(playerId, matchId, coins, Instant.now()));\n    }\n}",
+      "problems": [
+        {
+          "title": "Повтор HTTP-запроса начисляет ещё раз",
+          "text": "Клиент, не получивший ответ, повторяет запрос; сервер выполняет то же начисление второй раз, потому что не отличает повтор от новой операции."
+        },
+        {
+          "title": "Kafka доставляет at-least-once",
+          "text": "После сбоя консьюмера или ребаланса событие приходит повторно; начисление по нему снова увеличивает баланс."
+        },
+        {
+          "title": "Гонка без уникального ограничения",
+          "text": "Если добавить проверку через `exists`, два одновременных запроса успеют пройти её до записи; без уникального индекса оба начисления сохранятся."
+        },
+        {
+          "title": "Нет атомарности и сохранённого результата",
+          "text": "Баланс и история меняются без общей транзакции, а исход операции не запоминается; при сбое между шагами данные расходятся, и повтор не может вернуть тот же ответ."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Idempotency-Key и таблица обработанных операций",
+      "description": [
+        "Ключ операции сохраняется в таблице `reward_requests` с первичным ключом по `idempotency_key`. В той же локальной транзакции, что и начисление, вставляется строка запроса; при конфликте сервер читает сохранённый ответ и не начисляет ещё раз. Уникальный индекс — последняя линия защиты от гонки: конкурентный дубликат ждёт завершения первой транзакции, а затем получает уже готовый результат.",
+        "Для Kafka ключом служит `eventId`, а не смещение в партиции: смещение меняется после ребаланса, а идентификатор события должен оставаться тем же. HTTP и Kafka используют разные префиксы ключей, но один сервис, поэтому проверка не размножается. Ключи должны жить не меньше окна повторов, старые записи нужно архивировать; внешние платежи требуют idempotency key у провайдера и сверки, потому что локальная транзакция не откатит уже списанные деньги. Для Kafka-слушателя в `application.yml` включён `JsonDeserializer` с типом `MatchFinished`: без него Boot отдал бы строку вместо события."
+      ],
+      "framework": "Spring Boot 3.x · Spring Kafka · PostgreSQL",
+      "files": [
+        {
+          "filename": "RewardController.java",
+          "language": "java",
+          "code": "package ru.game.rewards;\n\nimport org.springframework.web.bind.annotation.PathVariable;\nimport org.springframework.web.bind.annotation.PostMapping;\nimport org.springframework.web.bind.annotation.RequestBody;\nimport org.springframework.web.bind.annotation.RequestHeader;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController\npublic class RewardController {\n    private final RewardService rewards;\n\n    public RewardController(RewardService rewards) {\n        this.rewards = rewards;\n    }\n\n    @PostMapping(\"/api/matches/{matchId}/rewards\")\n    public RewardResponse grant(\n            @PathVariable String matchId,\n            @RequestHeader(\"Idempotency-Key\") String key,\n            @RequestBody RewardRequest request) {\n        RewardResult result = rewards.grant(\"http:\" + key, request.playerId(), matchId, request.coins());\n        return new RewardResponse(result.matchId(), result.coins(), result.balance());\n    }\n}\n\nrecord RewardRequest(long playerId, int coins) {}\n\nrecord RewardResponse(String matchId, int coins, long balance) {}"
+        },
+        {
+          "filename": "RewardService.java",
+          "language": "java",
+          "code": "package ru.game.rewards;\n\nimport org.springframework.http.HttpStatus;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\nimport org.springframework.web.server.ResponseStatusException;\n\n@Service\npublic class RewardService {\n    private final JdbcTemplate jdbc;\n    private final WalletRepository wallets;\n\n    public RewardService(JdbcTemplate jdbc, WalletRepository wallets) {\n        this.jdbc = jdbc;\n        this.wallets = wallets;\n    }\n\n    @Transactional\n    public RewardResult grant(String key, long playerId, String matchId, int coins) {\n        int inserted = jdbc.update(\"\"\"\n                INSERT INTO reward_requests (idempotency_key, player_id, match_id, coins)\n                VALUES (?, ?, ?, ?)\n                ON CONFLICT (idempotency_key) DO NOTHING\n                \"\"\", key, playerId, matchId, coins);\n        if (inserted == 0) {\n            StoredRequest stored = jdbc.queryForObject(\"\"\"\n                    SELECT player_id, match_id, coins, balance_after\n                    FROM reward_requests WHERE idempotency_key = ?\n                    \"\"\", (rs, rowNum) -> new StoredRequest(\n                            rs.getLong(\"player_id\"), rs.getString(\"match_id\"),\n                            rs.getInt(\"coins\"), rs.getLong(\"balance_after\")), key);\n            if (stored.playerId() != playerId || !stored.matchId().equals(matchId)\n                    || stored.coins() != coins) {\n                throw new ResponseStatusException(HttpStatus.CONFLICT,\n                        \"Idempotency-Key уже использован с другими параметрами\");\n            }\n            return new RewardResult(matchId, coins, stored.balanceAfter(), false);\n        }\n        long balance = wallets.addCoins(playerId, coins);\n        jdbc.update(\"UPDATE reward_requests SET balance_after = ? WHERE idempotency_key = ?\", balance, key);\n        return new RewardResult(matchId, coins, balance, true);\n    }\n\n    private record StoredRequest(long playerId, String matchId, int coins, long balanceAfter) {}\n}\n\nrecord RewardResult(String matchId, int coins, long balance, boolean created) {}"
+        },
+        {
+          "filename": "RewardMessageListener.java",
+          "language": "java",
+          "code": "package ru.game.rewards;\n\nimport org.springframework.kafka.annotation.KafkaListener;\nimport org.springframework.stereotype.Component;\n\n@Component\npublic class RewardMessageListener {\n    private final RewardService rewards;\n\n    public RewardMessageListener(RewardService rewards) {\n        this.rewards = rewards;\n    }\n\n    @KafkaListener(topics = \"match.finished\", groupId = \"reward-service\")\n    public void onMatchFinished(MatchFinished event) {\n        rewards.grant(\"match:\" + event.eventId(), event.playerId(), event.matchId(), event.coins());\n    }\n}"
+        },
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "spring:\n  kafka:\n    consumer:\n      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer\n      properties:\n        spring.json.trusted.packages: \"ru.game.rewards\"\n        spring.json.value.default.type: \"ru.game.rewards.MatchFinished\"\n"
+        }
+      ],
+      "points": [
+        {
+          "title": "Уникальный индекс вместо проверки",
+          "text": "`SELECT` перед `INSERT` не защищает от гонки; ограничение уникальности в БД — единственный надёжный арбитр. Вставка ключа и побочный эффект должны быть в одной транзакции, иначе сбой между ними либо потеряет эффект, либо оставит начисление без отметки о повторе."
+        },
+        {
+          "title": "Ключи HTTP и сообщений",
+          "text": "Клиент обязан переиспользовать один и тот же `Idempotency-Key` при повторе; новый ключ — новая операция. Для Kafka стабильный `eventId` в payload важнее смещения; http- и kafka-ключи лучше разводить префиксами. При одинаковом ключе и другом составе запроса отвечайте 409, а не молча возвращайте старый результат."
+        },
+        {
+          "title": "Сохранённый ответ и конкуренция",
+          "text": "Повтор должен вернуть тот же результат, а не только «без изменений»; поэтому в таблице хранится итог операции, как `balance_after`. При конфликте вставка ждёт завершения первой транзакции, что может увеличить задержку; на уникальном индексе не должно быть длинных транзакций с сетевыми вызовами внутри."
+        },
+        {
+          "title": "Границы и внешние эффекты",
+          "text": "Идемпотентность локальной БД не делает идемпотентным внешний звонок: провайдеру нужно передавать собственный ключ и уметь сверять результат. Это не «ровно один раз»: брокер может доставить повторно, а обработчик — упасть после эффекта; эффект достигается ровно один раз за счёт дедупликации, а ключи нужно чистить по истечении окна повторов."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Есть повторяемые HTTP-команды с побочным эффектом: начисление, списание, создание сущности.",
+      "Консьюмеры работают в режиме at-least-once и могут получить сообщение повторно.",
+      "Клиент не может узнать результат операции при таймауте, и повтор должен быть безопасным."
+    ],
+    "whenNotToUse": [
+      "Операция уже идемпотентна по своей природе: GET, установка значения, замена по версии.",
+      "Побочный эффект тривиален и повтор не причиняет вреда бизнесу; лишняя таблица и блокировки не оправданы.",
+      "Клиент не может передать стабильный ключ, а внешний провайдер не поддерживает ключи и сверку.",
+      "Нужна настоящая атомарность с внешним сервисом: идемпотентность не заменяет сагу или протокол транзакций."
+    ],
+    "pros": [
+      "Повторы становятся безопасными и для клиента, и для консьюмера.",
+      "Возвращается тот же результат операции, а не только отсутствие изменений.",
+      "Дедупликация централизована в одном сервисе и хранит аудит повторов."
+    ],
+    "cons": [
+      "Добавляется таблица, уникальный индекс и политика очистки ключей.",
+      "Конкурентные дубликаты могут ждать на уникальном индексе и влиять на задержку.",
+      "Не решает проблему внешних эффектов без ключа на стороне провайдера.",
+      "Хранение ответов увеличивает объём данных и требует продуманного TTL."
+    ],
+    "related": [
+      "transactional-outbox",
+      "retry-backoff",
+      "saga",
+      "unit-of-work"
+    ]
+  },
+  {
+    "slug": "database-per-service",
+    "tagline": "У каждого сервиса своя схема и свои данные: чужие таблицы нельзя читать напрямую, иначе независимый деплой превращается в общую базу с распределёнными JOIN'ами.",
+    "summary": [
+      "Сервис заказов, сервис склада и каталог долго жили в одной базе. Проверка остатка читала и меняла таблицы склада напрямую; когда склад меняет схему или переносит базу, заказы ломаются, а общий `JOIN` кажется дешёвым только до первой миграции.",
+      "Database per Service закрепляет данные за сервисом-владельцем и запрещает прямые обращения к чужому хранилищу. Взамен появляются API или события, локальные проекции и отказ от распределённых JOIN; это не обязательно отдельный сервер — важнее владение схемой и отсутствие прямых связей, а цена — отсутствие распределённой транзакции."
+    ],
+    "tags": [
+      "Database per Service",
+      "Микросервисы",
+      "Spring Cloud"
+    ],
+    "problem": {
+      "text": [
+        "Общая база удобна, пока сервисы развивает одна команда. Но схема становится неявным контрактом: любой сервис может прочитать чужие таблицы, и изменение столбца ломает соседей. Транзакция через несколько таблиц выглядит атомарной, но привязывает релизы и блокировки к одному процессу.",
+        "Когда сервисы начинают масштабироваться и деплоиться отдельно, общая база мешает: нельзя дать отдельные права, бэкап, миграцию и масштаб. Альтернатива — явные интерфейсы и события, но она требует дисциплины и работы с eventual consistency."
+      ],
+      "symptoms": [
+        "Падение или миграция одного сервиса блокирует чужие сценарии.",
+        "В одном SQL-запросе встречаются таблицы из нескольких предметных областей.",
+        "Права общей учётной записи БД позволяют сервису писать в таблицы, которыми он не владеет.",
+        "Нет возможности перевести один сервис на другую БД или СУБД без правки остальных."
+      ]
+    },
+    "bad": {
+      "title": "JOIN и UPDATE в чужую схему",
+      "description": "Сервис заказов сам читает и блокирует строку склада в общей базе, а затем создаёт заказ в той же локальной транзакции. Кажется, что это надёжно, но сервис заказов зависит от внутренней схемы и инвариантов склада; изменение склада ломает оформление заказов.",
+      "filename": "OrderPlacementService.java",
+      "language": "java",
+      "code": "package ru.warehouse.orders;\n\nimport java.util.UUID;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class OrderPlacementService {\n    private final JdbcTemplate jdbc;\n    private final OrderRepository orders;\n\n    public OrderPlacementService(JdbcTemplate jdbc, OrderRepository orders) {\n        this.jdbc = jdbc;\n        this.orders = orders;\n    }\n\n    @Transactional\n    public void place(OrderRequest request) {\n        Integer available = jdbc.queryForObject(\n                \"SELECT available FROM warehouse.stock WHERE sku = ? FOR UPDATE\",\n                Integer.class, request.sku());\n        if (available == null || available < request.quantity()) {\n            throw new OutOfStockException(request.sku());\n        }\n        jdbc.update(\"UPDATE warehouse.stock SET available = available - ? WHERE sku = ?\",\n                request.quantity(), request.sku());\n        orders.save(new Order(UUID.randomUUID(), request.customerId(), request.sku(), request.quantity()));\n    }\n}",
+      "problems": [
+        {
+          "title": "Чужая схема становится контрактом",
+          "text": "Переименование столбца или изменение типа в складе ломает сервис заказов, хотя его команда даже не знает о правке."
+        },
+        {
+          "title": "Ложная атомарность",
+          "text": "Одна локальная транзакция действительно блокирует склад и заказ, но привязывает оба домена к одному релизу и одной базе; вынести склад нельзя без переписывания."
+        },
+        {
+          "title": "Инварианты обходятся",
+          "text": "Заказ меняет остаток напрямую, минуя правила склада и его события; никто не узнаёт о резерве, а правила учёта начинают жить в двух местах."
+        },
+        {
+          "title": "Нет независимости эксплуатации",
+          "text": "Общие права и блокировки не позволяют отдельно масштабировать, бэкапить и мигрировать домены; конкуренция за строки связывает их нагрузку."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Владелец данных — отдельный сервис",
+      "description": [
+        "Сервис заказов больше не знает таблиц склада: он вызывает `POST /internal/stock/reservations` через OpenFeign и сохраняет у себя идентификатор брони. Сервис склада владеет своей схемой, проверяет остаток, уменьшает его и сохраняет запись о резерве в собственной локальной транзакции; его таблицы недоступны другим сервисам. В одном сервере БД можно оставить отдельные схемы и пользователей — это компромисс для старта, но прямые запросы через границу сервиса запрещены.",
+        "Атомарной транзакции на два сервиса больше нет: между резервом и сохранением заказа возможен сбой, поэтому нужна сага или outbox и повторяемые команды. Зато схема и релизы независимы. Если для чтения нужен JOIN, его заменяют композицией API, событийной проекцией или локальной копией данных; это осознанная плата за автономию, а не бесплатная функция.",
+        "В примере `InventoryClient` объявлен через `@FeignClient`, а `OrderServiceConfiguration` включает `@EnableFeignClients`. Клиенту всё равно нужны таймауты и обработка ошибок: включение сканирования Feign само по себе их не добавляет."
+      ],
+      "framework": "Spring Boot 3.x · Spring Cloud OpenFeign",
+      "files": [
+        {
+          "filename": "OrderPlacementService.java",
+          "language": "java",
+          "code": "package ru.warehouse.orders;\n\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class OrderPlacementService {\n    private final OrderRepository orders;\n    private final InventoryClient inventory;\n\n    public OrderPlacementService(OrderRepository orders, InventoryClient inventory) {\n        this.orders = orders;\n        this.inventory = inventory;\n    }\n\n    public Order place(OrderRequest request) {\n        Reservation reservation = inventory.reserve(\n                new ReserveStock(request.sku(), request.quantity()));\n        return orders.save(Order.reserved(request, reservation.id()));\n    }\n}"
+        },
+        {
+          "filename": "InventoryClient.java",
+          "language": "java",
+          "code": "package ru.warehouse.orders;\n\nimport org.springframework.cloud.openfeign.FeignClient;\nimport org.springframework.web.bind.annotation.PostMapping;\nimport org.springframework.web.bind.annotation.RequestBody;\n\n@FeignClient(name = \"inventory-service\", path = \"/internal/stock\")\npublic interface InventoryClient {\n    @PostMapping(\"/reservations\")\n    Reservation reserve(@RequestBody ReserveStock command);\n}"
+        },
+        {
+          "filename": "InventoryService.java",
+          "language": "java",
+          "code": "package ru.warehouse.inventory;\n\nimport java.util.UUID;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class InventoryService {\n    private final StockRepository stock;\n    private final ReservationRepository reservations;\n\n    public InventoryService(StockRepository stock, ReservationRepository reservations) {\n        this.stock = stock;\n        this.reservations = reservations;\n    }\n\n    @Transactional\n    public Reservation reserve(ReserveStock command) {\n        StockItem item = stock.findBySkuForUpdate(command.sku())\n                .orElseThrow(() -> new UnknownSkuException(command.sku()));\n        item.reserve(command.quantity());\n        stock.save(item);\n        return reservations.save(new Reservation(UUID.randomUUID(), command.sku(), command.quantity()));\n    }\n}\n\ninterface ReservationRepository {\n    Reservation save(Reservation reservation);\n}\n"
+        },
+        {
+          "filename": "OrderServiceConfiguration.java",
+          "language": "java",
+          "code": "package ru.warehouse.orders;\n\nimport org.springframework.cloud.openfeign.EnableFeignClients;\nimport org.springframework.context.annotation.Configuration;\n\n@Configuration\n@EnableFeignClients\npublic class OrderServiceConfiguration {\n}\n"
+        }
+      ],
+      "points": [
+        {
+          "title": "Владение важнее физического сервера",
+          "text": "Паттерн не требует, чтобы у каждого сервиса был отдельный сервер: на старте допустимы отдельные схемы, пользователи и миграции на одной СУБД. Критично, чтобы писать в таблицы мог только сервис-владелец, а остальные обращались через API или события, а не через `SELECT` в чужую схему."
+        },
+        {
+          "title": "Вместо распределённого JOIN",
+          "text": "Один SQL по нескольким сервисам больше не собрать; для экрана агрегации используют API Composition, локальную проекцию из событий или CQRS-чтение. Данные могут повторяться, поэтому проекция должна быть идемпотентной и пересобираемой; запрос может вернуть не самые свежие данные."
+        },
+        {
+          "title": "Согласованность между сервисами",
+          "text": "Локальная транзакция склада и заказа не объединится: если заказ не сохранился после резерва, бронь нужно компенсировать. Для команд применяют Saga, для надёжной публикации событий — Transactional Outbox, а операции делают идемпотентными; 2PC обычно не подходит и не поддерживается хранилищами."
+        },
+        {
+          "title": "Цена и границы",
+          "text": "Отдельные базы усложняют эксплуатацию, бэкапы, миграции и отладку, требуют явных контрактов и мониторинга расхождений. Если все данные всё равно нужны в одном строгом отчёте или команда одна, разделение может не окупиться; иногда достаточно границ модулей и отдельных схем."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Несколько команд или сервисов должны независимо менять схему, деплоиться и масштабироваться.",
+      "Нужно разграничить права на данные и уменьшить связность через общий релиз.",
+      "Есть план, как обслуживать eventual consistency: API, события, саги или проекции."
+    ],
+    "whenNotToUse": [
+      "Система — небольшой монолит с одной командой; отдельные базы добавят эксплуатационную цену без выигрыша.",
+      "Бизнес требует строгих и быстрых JOIN по всем данным, а строить проекции не планируют.",
+      "Нет готовности к eventual consistency и распределённым сбоям: разделение лишь сделает проблему видимой."
+    ],
+    "pros": [
+      "Сервисы эволюционируют независимо и не ломают чужие схемы.",
+      "Разделение прав и нагрузки снижает связность и позволяет отдельное масштабирование.",
+      "Становится возможным выбирать хранилище под потребности конкретного домена."
+    ],
+    "cons": [
+      "Нет распределённых JOIN и общей транзакции; нужны API, события и компенсации.",
+      "Данные дублируются в проекциях, а расхождения приходится искать и пересобирать.",
+      "Растёт эксплуатационная сложность: несколько баз, миграций, бэкапов и контуров мониторинга."
+    ],
+    "related": [
+      "saga",
+      "transactional-outbox",
+      "api-composition",
+      "cqrs"
+    ]
+  },
+  {
+    "slug": "saga",
+    "tagline": "Распределённая транзакция без двухфазного коммита: сага выполняет локальные шаги, запоминает их и при сбое запускает компенсации в обратном порядке.",
+    "summary": [
+      "Турагентство бронирует тур в трёх сервисах: рейс, отель и оплата. Если оплата не прошла после двух успешных резервов, отменить их автоматически некому, а удерживать распределённую транзакцию через 2PC медленно и хрупко. Пользователь получает оплату без тура или резервы, которые никогда не превратятся в бронь.",
+      "Saga заменяет распределённый коммит последовательностью локальных транзакций с компенсирующими действиями: отмена резерва рейса, отеля, возврат платежа. Оркестратор хранит состояние, задаёт порядок и принимает решения; хореография передаёт их событиям. Оба варианта не дают изоляции и требуют идемпотентных шагов и повторов компенсаций."
+    ],
+    "tags": [
+      "Saga",
+      "Spring Boot",
+      "Микросервисы"
+    ],
+    "problem": {
+      "text": [
+        "Когда операция охватывает несколько сервисов с собственными базами, локальная транзакция не может стать общей. Двухфазный коммит даёт атомарность, но блокирует ресурсы на время и требует поддержки протокола всеми участниками; в микросервисах он обычно неприменим и плохо масштабируется.",
+        "Без компенсаций сбой в середине сценария оставляет систему в промежуточном состоянии: рейс забронирован, отель забронирован, оплата не прошла. Эти «висящие» резервы блокируют места и путают пользователей; ручная чистка не масштабируется."
+      ],
+      "symptoms": [
+        "После неудачной оплаты остаются активные резервы в соседних сервисах.",
+        "Бизнес-операция завершается частично, и нет ответственного за откат.",
+        "Для отмены сценария нужно писать отдельный ручной скрипт для каждого шага.",
+        "Команды идут в сервисы в произвольном порядке; повторный запуск сценария создаёт дубли."
+      ]
+    },
+    "bad": {
+      "title": "Транзакция на удалённые вызовы",
+      "description": "Сервис выполняет резервы и оплату подряд, но `@Transactional` откатывает только локальную базу, не удалённые вызовы. При ошибке оплаты рейс и отель остаются забронированными, а состояние саги нигде не сохраняется.",
+      "filename": "TourBookingService.java",
+      "language": "java",
+      "code": "package ru.travel.booking;\n\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class TourBookingService {\n    private final FlightClient flights;\n    private final HotelClient hotels;\n    private final PaymentClient payments;\n\n    public TourBookingService(FlightClient flights, HotelClient hotels, PaymentClient payments) {\n        this.flights = flights;\n        this.hotels = hotels;\n        this.payments = payments;\n    }\n\n    @Transactional\n    public BookingResult book(BookTourCommand command) {\n        String flightReservation = flights.reserve(command.flightId(), command.travelerId());\n        String hotelReservation = hotels.reserve(command.hotelId(), command.travelerId());\n        Payment payment = payments.charge(command.paymentToken(), command.price());\n        return new BookingResult(command.bookingId(), flightReservation, hotelReservation, payment.id());\n    }\n}",
+      "problems": [
+        {
+          "title": "Локальная транзакция не откатывает удалённые вызовы",
+          "text": "Если оплата упала, исключение откатит локальную БД сервиса бронирования, но резервы рейса и отеля останутся в своих сервисах. Атомарности, которую обещает `@Transactional`, здесь нет."
+        },
+        {
+          "title": "Нет компенсаций",
+          "text": "Шаги необратимы с точки зрения вызывающего кода: отменить рейс, отель и вернуть платёж некому. Пользователь и поддержка разбираются с «висящими» бронями вручную."
+        },
+        {
+          "title": "Нет состояния саги",
+          "text": "Не сохраняется, какие шаги уже выполнены и какие идентификаторы резервов получены. После сбоя процесса невозможно понять, что именно нужно откатить."
+        },
+        {
+          "title": "Повтор создаёт дубли",
+          "text": "Удалённые клиенты не получают стабильного ключа операции, поэтому повтор команды после таймаута может создать вторые резервы и второй платёж."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Оркестратор с сохранённым состоянием и компенсациями",
+      "description": [
+        "Оркестратор `TourBookingSaga` проводит сценарий через шаги и сохраняет их результаты в `SagaStore`. Каждый удалённый вызов получает идентификатор саги: сервисы используют его как ключ идемпотентности, поэтому повтор шага не создаёт второй резерв или вторую оплату. При исключении оркестратор загружает сохранённые результаты и запускает компенсации в обратном порядке: возврат платежа, отмена отеля, отмена рейса.",
+        "Это синхронный учебный оркестратор, а не полноценный движок: для реального применения состояние надо фиксировать до и после каждого шага, а незавершённые саги восстанавливать фоновым процессом (Camunda, Temporal или собственный durable-планировщик). Компенсации тоже могут сбоить и должны быть повторяемыми; промежуточные состояния видны другим, поэтому бизнес должен уметь с ними работать."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "TourBookingSaga.java",
+          "language": "java",
+          "code": "package ru.travel.booking;\n\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class TourBookingSaga {\n    private final FlightClient flights;\n    private final HotelClient hotels;\n    private final PaymentClient payments;\n    private final SagaStore sagas;\n\n    public TourBookingSaga(FlightClient flights, HotelClient hotels,\n                           PaymentClient payments, SagaStore sagas) {\n        this.flights = flights;\n        this.hotels = hotels;\n        this.payments = payments;\n        this.sagas = sagas;\n    }\n\n    public void book(BookTourCommand command) {\n        String sagaId = command.bookingId();\n        sagas.start(sagaId, command);\n        try {\n            String flightId = flights.reserve(sagaId, command.flightId(), command.travelerId());\n            sagas.flightReserved(sagaId, flightId);\n            String hotelId = hotels.reserve(sagaId, command.hotelId(), command.travelerId());\n            sagas.hotelReserved(sagaId, hotelId);\n            String paymentId = payments.charge(sagaId, command.paymentToken(), command.price());\n            sagas.paid(sagaId, paymentId);\n            sagas.confirmed(sagaId);\n        } catch (RuntimeException failure) {\n            compensate(sagaId);\n            throw new BookingFailedException(sagaId, failure);\n        }\n    }\n\n    private void compensate(String sagaId) {\n        SagaState state = sagas.load(sagaId);\n        sagas.compensating(sagaId);\n        if (state.paymentId() != null) {\n            payments.refund(sagaId, state.paymentId());\n        }\n        if (state.hotelReservationId() != null) {\n            hotels.cancel(sagaId, state.hotelReservationId());\n        }\n        if (state.flightReservationId() != null) {\n            flights.cancel(sagaId, state.flightReservationId());\n        }\n        sagas.failed(sagaId);\n    }\n}"
+        },
+        {
+          "filename": "SagaStore.java",
+          "language": "java",
+          "code": "package ru.travel.booking;\n\npublic interface SagaStore {\n    void start(String sagaId, BookTourCommand command);\n\n    void flightReserved(String sagaId, String reservationId);\n\n    void hotelReserved(String sagaId, String reservationId);\n\n    void paid(String sagaId, String paymentId);\n\n    void confirmed(String sagaId);\n\n    void compensating(String sagaId);\n\n    void failed(String sagaId);\n\n    SagaState load(String sagaId);\n}\n\nrecord SagaState(String sagaId, String flightReservationId,\n                 String hotelReservationId, String paymentId,\n                 SagaStatus status) {\n    enum SagaStatus { STARTED, FLIGHT_RESERVED, HOTEL_RESERVED, PAID, COMPENSATING, CONFIRMED, FAILED }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Оркестрация и хореография",
+          "text": "Оркестратор явно знает порядок шагов, хранит состояние и проще диагностируется; он также становится важным компонентом, чей сбой останавливает сценарий. Хореография разносит реакцию по сервисам через события: участников меньше связывает центральный координатор, но поток труднее увидеть целиком, а циклические зависимости и отладка становятся сложнее."
+        },
+        {
+          "title": "Компенсация — это не откат",
+          "text": "Отмена резерва или возврат платежа — новое действие с бизнес-смыслом; оно может не сработать, быть частичным или требовать времени. Компенсации выполняются в обратном порядке, должны быть идемпотентны и повторяемы, а их прогресс нужно фиксировать: иначе сбой во время компенсации потеряет, что уже отменено. Необратимые шаги вроде отправки письма лучше ставить после подтверждения."
+        },
+        {
+          "title": "Идемпотентность и надёжное состояние",
+          "text": "Каждый шаг получает бизнес-ключ саги и должен возвращать тот же результат при повторе; компенсации — тоже. Состояние саги хранится в durable-хранилище, а не в памяти: после рестарта незавершённые саги возобновляются фоновым процессом. В примере `SagaStore` — порт к такому хранилищу; без его реализации и восстановления это только каркас оркестрации."
+        },
+        {
+          "title": "Границы и отсутствие изоляции",
+          "text": "Сага даёт eventual consistency, но не ACID: другие транзакции видят промежуточные брони, и бизнес-логика должна это учитывать. Она не заменяет локальную транзакцию для нескольких таблиц одного сервиса и не отменяет необходимость таймаутов и лимитов. Для сложных долгих процессов лучше взять проверенный движок, чем писать восстановление с нуля."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Операция охватывает несколько сервисов или баз, и атомарность через 2PC недоступна.",
+      "Шаги можно компенсировать или спроектировать так, чтобы промежуточное состояние было допустимым.",
+      "Допустима eventual consistency, а сбой нужно доводить до согласованного состояния, а не оставлять на ручной разбор."
+    ],
+    "whenNotToUse": [
+      "Операция укладывается в одну локальную транзакцию одной базы; сага только усложнит её.",
+      "Шаги необратимы и не имеют осмысленной компенсации (например, отправленное письмо или внешний перевод без возврата).",
+      "Нужна строгая изоляция прямо сейчас, а промежуточное состояние недопустимо для бизнеса.",
+      "Нет инфраструктуры для durable-состояния, повторов и мониторинга незавершённых саг."
+    ],
+    "pros": [
+      "Позволяет согласовать работу сервисов без распределённой транзакции и 2PC.",
+      "Явно описывает последовательность шагов, компенсаций и состояние сценария.",
+      "Оркестратор упрощает наблюдение, тестирование и восстановление незавершённых процессов."
+    ],
+    "cons": [
+      "Нет изоляции: промежуточные состояния видны и требуют внимания бизнеса и данных.",
+      "Компенсации сложны, могут сбоить и сами требуют идемпотентности и повторов.",
+      "Появляется инфраструктура состояния и восстановления; оркестратор становится критическим узлом.",
+      "Латентность сценария и число сбоев растут по сравнению с локальной транзакцией."
+    ],
+    "related": [
+      "transactional-outbox",
+      "database-per-service",
+      "idempotency"
+    ]
+  },
+  {
+    "slug": "transactional-outbox",
+    "tagline": "Событие и изменение бизнес-данных должны фиксироваться вместе: outbox пишет намерение в ту же транзакцию, а отдельный публикатор доставляет его в брокер с at-least-once.",
+    "summary": [
+      "При выпуске полиса сервис страхования сохраняет полис в PostgreSQL и отправляет событие в Kafka. Если сделать это двумя независимыми действиями, возможны обе неприятности: событие ушло, а транзакция откатилась, или полис сохранён, а брокер недоступен и событие потеряно.",
+      "Transactional Outbox убирает dual-write: событие записывается в обычную таблицу в той же локальной транзакции, что и полис. Фоновый публикатор забирает неотправленные строки, отправляет их в брокер и помечает отправленными; доставка получается at-least-once, поэтому консьюмер должен дедуплицировать события по идентификатору."
+    ],
+    "tags": [
+      "Transactional Outbox",
+      "Kafka",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Публикация события после коммита или до него всегда оставляет окно расхождения. Commit после send падает — событие уже ушло; send падает после commit — получатели не узнают об изменении. Ретраи увеличивают число дублей, а внешний брокер становится частью пути записи и может тормозить или ломать транзакцию.",
+        "Нужен способ принять решение о событии атомарно с данными, но не делать сетевой вызов внутри транзакции. Хранить событие в том же хранилище — естественный выход; остаётся надёжно доставить его и не потерять при сбоях."
+      ],
+      "symptoms": [
+        "В Kafka есть события о полисах, которых нет в БД, или наоборот.",
+        "При недоступности брокера падает выпуск полиса; после его включения часть событий отсутствует.",
+        "Часть событий отправлена дважды из-за повторной попытки после таймаута.",
+        "Поддержка не может объяснить, почему получатель не узнал о полисе."
+      ]
+    },
+    "bad": {
+      "title": "Kafka внутри транзакции",
+      "description": "Метод сохраняет полис и сразу отправляет событие в Kafka внутри `@Transactional`. Брокер становится частью транзакции базы, хотя не может откатиться вместе с ней; при сбое на любом шаге данные и события расходятся.",
+      "filename": "PolicyService.java",
+      "language": "java",
+      "code": "package ru.insurance.policy;\n\nimport java.util.UUID;\nimport org.springframework.kafka.core.KafkaTemplate;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class PolicyService {\n    private final PolicyRepository policies;\n    private final KafkaTemplate<String, PolicyIssued> kafka;\n\n    public PolicyService(PolicyRepository policies, KafkaTemplate<String, PolicyIssued> kafka) {\n        this.policies = policies;\n        this.kafka = kafka;\n    }\n\n    @Transactional\n    public Policy issue(IssuePolicyCommand command) {\n        Policy policy = policies.save(Policy.issue(command));\n        kafka.send(\"policy-issued\", policy.getId().toString(),\n                new PolicyIssued(UUID.randomUUID(), policy.getId(), policy.getCustomerId()));\n        return policy;\n    }\n}",
+      "problems": [
+        {
+          "title": "Нет атомарности двух записей",
+          "text": "Событие в Kafka и коммит в PostgreSQL независимы: при падении между ними либо появится событие без полиса, либо полис без события."
+        },
+        {
+          "title": "Брокер становится частью записи",
+          "text": "Недоступность Kafka роняет выпуск полиса, хотя база работает; транзакция держит блокировки, пока идёт сетевой вызов, и зависит от чужой задержки."
+        },
+        {
+          "title": "Нет повторов и гарантии доставки",
+          "text": "Если отправка не удалась, событие не сохранится; если клиент повторит команду, возможны дубли. После коммита нет надёжного списка неотправленного."
+        },
+        {
+          "title": "Событие не связано с состоянием",
+          "text": "Идентификатор события генерируется в памяти и нигде не фиксируется; после отката оно может остаться у получателя, а восстановить картину по журналу изменений нельзя."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Outbox и фоновый публикатор",
+      "description": [
+        "`PolicyService` в одной локальной транзакции сохраняет полис и строку outbox с типом события и JSON-payload. Сеть не вызывается внутри транзакции: коммит фиксирует и состояние, и намерение отправить событие. Отдельный `OutboxPublisher` по расписанию выбирает пачку строк через `FOR UPDATE SKIP LOCKED`, отправляет их в Kafka и помечает отправленными; несколько экземпляров публикатора не мешают друг другу.",
+        "Публикация и коммит не становятся атомарными: если процесс упадёт после send, но до фиксации статуса, строка останется PENDING и уйдёт повторно. Это at-least-once по контракту, поэтому `PolicyIssuedListener` сохраняет `eventId` в таблице обработанных событий в одной транзакции с бизнес-действием; повтор молча пропускается. Для точной причины расхождений нужны метрики и периодическая сверка, а для журнала изменений можно рассмотреть CDC как альтернативу outbox. На стороне billing в `billing-application.yml` включён `JsonDeserializer` с типом `PolicyIssued`: публикатор отправляет JSON строкой, поэтому без настройки десериализатора типизированный слушатель не заработает."
+      ],
+      "framework": "Spring Boot 3.x · Spring Kafka · PostgreSQL",
+      "files": [
+        {
+          "filename": "PolicyService.java",
+          "language": "java",
+          "code": "package ru.insurance.policy;\n\nimport com.fasterxml.jackson.core.JsonProcessingException;\nimport com.fasterxml.jackson.databind.ObjectMapper;\nimport java.util.UUID;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class PolicyService {\n    private final PolicyRepository policies;\n    private final JdbcTemplate jdbc;\n    private final ObjectMapper json;\n\n    public PolicyService(PolicyRepository policies, JdbcTemplate jdbc, ObjectMapper json) {\n        this.policies = policies;\n        this.jdbc = jdbc;\n        this.json = json;\n    }\n\n    @Transactional\n    public Policy issue(IssuePolicyCommand command) {\n        Policy policy = policies.save(Policy.issue(command));\n        PolicyIssued event = new PolicyIssued(UUID.randomUUID(), policy.getId(), policy.getCustomerId());\n        try {\n            jdbc.update(\"\"\"\n                    INSERT INTO outbox (aggregate_type, aggregate_id, event_type, payload)\n                    VALUES ('policy', ?, 'policy-issued', ?::jsonb)\n                    \"\"\", policy.getId().toString(), json.writeValueAsString(event));\n        } catch (JsonProcessingException failure) {\n            throw new IllegalStateException(\"Не удалось сериализовать событие\", failure);\n        }\n        return policy;\n    }\n}"
+        },
+        {
+          "filename": "OutboxPublisher.java",
+          "language": "java",
+          "code": "package ru.insurance.policy.outbox;\n\nimport java.util.List;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.kafka.core.KafkaTemplate;\nimport org.springframework.scheduling.annotation.Scheduled;\nimport org.springframework.stereotype.Component;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Component\npublic class OutboxPublisher {\n    private final JdbcTemplate jdbc;\n    private final KafkaTemplate<String, String> kafka;\n\n    public OutboxPublisher(JdbcTemplate jdbc, KafkaTemplate<String, String> kafka) {\n        this.jdbc = jdbc;\n        this.kafka = kafka;\n    }\n\n    @Scheduled(fixedDelay = 500)\n    @Transactional\n    public void publishBatch() {\n        List<OutboxRow> batch = jdbc.query(\"\"\"\n                SELECT id, aggregate_id, event_type, payload\n                FROM outbox\n                WHERE status = 'PENDING'\n                ORDER BY created_at\n                LIMIT 50\n                FOR UPDATE SKIP LOCKED\n                \"\"\", (rs, rowNum) -> new OutboxRow(\n                        rs.getLong(\"id\"), rs.getString(\"aggregate_id\"),\n                        rs.getString(\"event_type\"), rs.getString(\"payload\")));\n        for (OutboxRow row : batch) {\n            kafka.send(row.eventType(), row.aggregateId(), row.payload()).join();\n            jdbc.update(\"UPDATE outbox SET status = 'SENT', sent_at = now() WHERE id = ?\", row.id());\n        }\n    }\n\n    private record OutboxRow(long id, String aggregateId, String eventType, String payload) {}\n}"
+        },
+        {
+          "filename": "PolicyIssuedListener.java",
+          "language": "java",
+          "code": "package ru.insurance.billing;\n\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.kafka.annotation.KafkaListener;\nimport org.springframework.stereotype.Component;\nimport org.springframework.transaction.annotation.Transactional;\nimport ru.insurance.policy.PolicyIssued;\n\n@Component\npublic class PolicyIssuedListener {\n    private final JdbcTemplate jdbc;\n    private final BillingService billing;\n\n    public PolicyIssuedListener(JdbcTemplate jdbc, BillingService billing) {\n        this.jdbc = jdbc;\n        this.billing = billing;\n    }\n\n    @KafkaListener(topics = \"policy-issued\", groupId = \"billing\")\n    @Transactional\n    public void onPolicyIssued(PolicyIssued event) {\n        int inserted = jdbc.update(\"\"\"\n                INSERT INTO processed_events (event_id)\n                VALUES (?)\n                ON CONFLICT (event_id) DO NOTHING\n                \"\"\", event.eventId());\n        if (inserted == 0) {\n            return;\n        }\n        billing.openInvoice(event.policyId(), event.customerId());\n    }\n}"
+        },
+        {
+          "filename": "billing-application.yml",
+          "language": "yaml",
+          "code": "spring:\n  kafka:\n    consumer:\n      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer\n      properties:\n        spring.json.trusted.packages: \"ru.insurance.policy\"\n        spring.json.value.default.type: \"ru.insurance.policy.PolicyIssued\"\n"
+        }
+      ],
+      "points": [
+        {
+          "title": "Одна локальная транзакция",
+          "text": "Полис и строка outbox должны меняться в одной транзакции одной базы: тогда коммит либо фиксирует оба факта, либо не фиксирует ничего. Событие сохраняется с полным payload и идентификатором; статус PENDING означает намерение, а не факт отправки. Это освобождает бизнес-операцию от доступности брокера."
+        },
+        {
+          "title": "Фоновый публикатор и SKIP LOCKED",
+          "text": "Публикатор работает отдельным процессом, выбирает PENDING-строки пачкой и блокирует их через `FOR UPDATE SKIP LOCKED`, чтобы несколько экземпляров не отправляли одно и то же. Нужен индекс по статусу и времени и периодическая чистка SENT-записей. Отправка внутри транзакции удерживает блокировки на время сети; при высокой нагрузке захват и отправку разделяют через статус PROCESSING, lease или используют CDC. Чтобы `@Scheduled` действительно запускался, включите `@EnableScheduling` в конфигурации приложения или вызывайте публикацию из внешнего планировщика."
+        },
+        {
+          "title": "At-least-once и идемпотентный консьюмер",
+          "text": "Между успешной отправкой и коммитом статуса процесс может упасть, поэтому событие уйдёт повторно. Консьюмер вставляет `event_id` в уникальную таблицу в одной транзакции с бизнес-эффектом; конфликт означает, что событие уже обработано. Коммит offset должен происходить только после успешной обработки, иначе потеря сообщения будет выглядеть как отсутствие события."
+        },
+        {
+          "title": "Эксплуатация и границы",
+          "text": "Outbox не гарантирует мгновенную доставку, не задаёт порядок между разными агрегатами и не заменяет планирование ретраев; при сбоях нужны метрики размера очереди, возраста самой старой записи и алерты. CDC по журналу БД может дать ту же согласованность без таблицы, но добавляет зависимость от CDC-инфраструктуры. Схема должна переживать эволюцию событий: добавлять версию и не ломать старых консьюмеров."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Изменение в БД и публикация события должны быть согласованы, а брокер может быть недоступен.",
+      "Нужна хотя бы at-least-once доставка без распределённой транзакции с Kafka.",
+      "Допустима небольшая задержка появления события и есть консьюмеры с дедупликацией."
+    ],
+    "whenNotToUse": [
+      "Событие не является обязательным следствием записи, и потеря уведомления не критична.",
+      "Уже есть надёжный CDC или журнал изменений, который решает задачу без двойной записи.",
+      "Консьюмеры не умеют обрабатывать повторы, а команда не готова их исправить: outbox лишь сделает проблему видимой.",
+      "Нужна строгая синхронная доставка в рамках вызова; outbox по своей природе асинхронный."
+    ],
+    "pros": [
+      "Согласованность записи в БД и намерения опубликовать событие.",
+      "Брокер перестаёт быть частью транзакции и не блокирует выпуск полисов.",
+      "Готовый список неотправленного для повторов, мониторинга и разбора инцидентов.",
+      "Работает с несколькими экземплярами публикатора благодаря SKIP LOCKED."
+    ],
+    "cons": [
+      "Доставка at-least-once, поэтому консьюмеры обязаны быть идемпотентными.",
+      "Нужны таблица, индексы, планировщик, чистка и мониторинг отставания.",
+      "Отправка внутри транзакции может удерживать блокировки и ограничивать пропускную способность.",
+      "Схема событий эволюционирует; требуется версионирование и обратная совместимость."
+    ],
+    "related": [
+      "idempotency",
+      "saga",
+      "database-per-service",
+      "event-sourcing"
+    ]
+  },
+  {
+    "slug": "cqrs",
+    "tagline": "Команды и запросы требуют разных моделей: запись защищает инварианты, чтение отдаёт заранее собранную проекцию, но платить за это приходится eventual consistency и инфраструктурой.",
+    "summary": [
+      "В службе поддержки операторы меняют статусы, назначают исполнителей и отвечают клиентам, а консоль должна быстро показывать очереди с фильтрами. Если и запись, и чтение идут через один агрегат с ленивыми сообщениями, чтение становится тяжёлым: подгружает всё дерево, сортирует в памяти и мешает записи.",
+      "CQRS разделяет модели: write side принимает команды и хранит инварианты, read side обслуживает запросы из проекции, которую обновляют события. В синхронном варианте задержка мала, в асинхронном данные догоняют чуть позже; это не бесплатно — добавляются транспорт, идемпотентность и консистентность."
+    ],
+    "tags": [
+      "CQRS",
+      "Spring Boot",
+      "Архитектура"
+    ],
+    "problem": {
+      "text": [
+        "Модель для записи нормализована и защищает инварианты: тикет, сообщения, исполнитель, история. Модель для чтения отвечает на другой вопрос: какие тикеты сейчас в очереди, у кого и какие просрочены. Один класс на оба сценария вынуждает компромиссы: тяжёлые JOIN, ленивые коллекции, лишние поля и кэш.",
+        "Нагрузка на чтение обычно в разы выше нагрузки на запись. Без отдельной модели чтение конкурирует с командами за соединения и блокировки, а изменение способа отображения требует миграций таблиц, на которых держится запись."
+      ],
+      "symptoms": [
+        "Консоль оператора грузит все тикеты и фильтрует их в памяти.",
+        "Список тикетов тормозит из-за N+1 при загрузке сообщений и исполнителей.",
+        "Новая сортировка или фильтр требуют изменения write-модели и сложных индексов.",
+        "Нагрузка на чтение мешает записи: команды ждут блокировки или соединения."
+      ]
+    },
+    "bad": {
+      "title": "Один агрегат для записи и чтения",
+      "description": "Сервис и назначает исполнителя, и строит очередь, загружая все тикеты и ленивые сообщения из write-модели. Чтение превращается в N+1 и фильтрацию в памяти, а нагрузка на него делит ту же БД и те же сущности с командами.",
+      "filename": "TicketService.java",
+      "language": "java",
+      "code": "package ru.support.tickets;\n\nimport java.util.Comparator;\nimport java.util.List;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class TicketService {\n    private final TicketRepository tickets;\n    private final AgentRepository agents;\n\n    public TicketService(TicketRepository tickets, AgentRepository agents) {\n        this.tickets = tickets;\n        this.agents = agents;\n    }\n\n    @Transactional\n    public void assign(long ticketId, long agentId) {\n        Ticket ticket = tickets.findById(ticketId).orElseThrow();\n        ticket.assignTo(agents.getReferenceById(agentId));\n    }\n\n    @Transactional(readOnly = true)\n    public List<TicketSummary> console(TicketFilter filter) {\n        return tickets.findAll().stream()\n                .filter(ticket -> filter.status() == null || ticket.getStatus() == filter.status())\n                .filter(ticket -> filter.assigneeId() == null\n                        || filter.assigneeId().equals(ticket.getAssigneeId()))\n                .sorted(Comparator.comparing(Ticket::getUpdatedAt).reversed())\n                .limit(50)\n                .map(ticket -> new TicketSummary(\n                        ticket.getId(), ticket.getSubject(), ticket.getStatus(), ticket.getPriority(),\n                        ticket.getAssignee().getName(), ticket.getMessages().size(),\n                        ticket.getMessages().getLast().getCreatedAt()))\n                .toList();\n    }\n}",
+      "problems": [
+        {
+          "title": "Чтение тянет весь агрегат",
+          "text": "Запрос загружает все тикеты, а обращение к сообщениям и исполнителю вызывает дополнительные SQL-запросы; латентность растёт с числом тикетов."
+        },
+        {
+          "title": "Фильтрация не в БД",
+          "text": "Фильтры и сортировка выполняются в памяти после загрузки всего набора; лимит применяется последним, поэтому база и JVM делают лишнюю работу."
+        },
+        {
+          "title": "Требования записи и чтения сталкиваются",
+          "text": "Нормализованный агрегат удобен для инвариантов, но не для плоской консоли; изменения представления заставляют менять модель записи."
+        },
+        {
+          "title": "Один ресурс на обе нагрузки",
+          "text": "Тяжёлые чтения занимают соединения и конкурируют с командами; масштабировать чтение отдельно нельзя."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Write-агрегат и проекция консоли",
+      "description": [
+        "`TicketService` принимает только команды и публикует событие об изменении тикета. Чтение обслуживает `TicketConsoleProjection`: плоская таблица `ticket_console_view` с полями для фильтров и сортировки, без ленивых коллекций. Событие обновляет строку upsert'ом; запрос консоли — один select с индексом.",
+        "Слушатель выполняется после коммита, то есть проекция на мгновение отстаёт; для консоли это приемлемо, а для ответа о только что созданном тикете — нет. В распределённом варианте доставку событий нужно делать надёжной (outbox и брокер), а проекцию — идемпотентной и пересобираемой. Без этого CQRS добавляет сложность без выигрыша. Слушатель после коммита открывает собственную транзакцию через `REQUIRES_NEW`: иначе запись в read-модель осталась бы в уже завершённой транзакции и не закоммитилась."
+      ],
+      "framework": "Spring Boot 3.x · Spring Data JPA",
+      "files": [
+        {
+          "filename": "TicketService.java",
+          "language": "java",
+          "code": "package ru.support.tickets;\n\nimport java.time.Instant;\nimport org.springframework.context.ApplicationEventPublisher;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class TicketService {\n    private final TicketRepository tickets;\n    private final ApplicationEventPublisher events;\n\n    public TicketService(TicketRepository tickets, ApplicationEventPublisher events) {\n        this.tickets = tickets;\n        this.events = events;\n    }\n\n    @Transactional\n    public long create(CreateTicketCommand command) {\n        Ticket ticket = tickets.save(Ticket.create(command.subject(), command.priority()));\n        publish(ticket);\n        return ticket.getId();\n    }\n\n    @Transactional\n    public void assign(long ticketId, long agentId, String agentName) {\n        Ticket ticket = tickets.findById(ticketId).orElseThrow();\n        ticket.assignTo(agentId, agentName);\n        publish(ticket);\n    }\n\n    private void publish(Ticket ticket) {\n        events.publishEvent(new TicketChanged(ticket.getId(), ticket.getSubject(), ticket.getStatus(),\n                ticket.getPriority(), ticket.getAssigneeName(), ticket.getUpdatedAt()));\n    }\n\n    public record TicketChanged(long id, String subject, TicketStatus status, TicketPriority priority,\n                                String assigneeName, Instant updatedAt) {}\n}"
+        },
+        {
+          "filename": "TicketConsoleProjection.java",
+          "language": "java",
+          "code": "package ru.support.tickets;\n\nimport java.time.Instant;\nimport java.util.List;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Component;\nimport org.springframework.transaction.annotation.Propagation;\nimport org.springframework.transaction.annotation.Transactional;\nimport org.springframework.transaction.event.TransactionPhase;\nimport org.springframework.transaction.event.TransactionalEventListener;\n\n@Component\npublic class TicketConsoleProjection {\n    private final JdbcTemplate jdbc;\n\n    public TicketConsoleProjection(JdbcTemplate jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)\n    @Transactional(propagation = Propagation.REQUIRES_NEW)\n    public void on(TicketService.TicketChanged event) {\n        jdbc.update(\"\"\"\n                INSERT INTO ticket_console_view\n                    (ticket_id, subject, status, priority, assignee_name, updated_at)\n                VALUES (?, ?, ?, ?, ?, ?)\n                ON CONFLICT (ticket_id) DO UPDATE SET\n                    subject = EXCLUDED.subject, status = EXCLUDED.status,\n                    priority = EXCLUDED.priority, assignee_name = EXCLUDED.assignee_name,\n                    updated_at = EXCLUDED.updated_at\n                \"\"\", event.id(), event.subject(), event.status().name(),\n                event.priority().name(), event.assigneeName(), event.updatedAt());\n    }\n\n    @Transactional(readOnly = true)\n    public List<TicketView> openQueue(String assigneeName) {\n        return jdbc.query(\"\"\"\n                SELECT ticket_id, subject, priority, updated_at\n                FROM ticket_console_view\n                WHERE status = 'OPEN' AND assignee_name = ?\n                ORDER BY updated_at DESC\n                LIMIT 50\n                \"\"\", (rs, rowNum) -> new TicketView(\n                        rs.getLong(\"ticket_id\"), rs.getString(\"subject\"),\n                        TicketPriority.valueOf(rs.getString(\"priority\")),\n                        rs.getTimestamp(\"updated_at\").toInstant()), assigneeName);\n    }\n}\n\nrecord TicketView(long id, String subject, TicketPriority priority, Instant updatedAt) {}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Две модели и два контракта",
+          "text": "Write-модель — агрегат с инвариантами и транзакционными командами; read-модель — набор полей под конкретный экран с индексами и денормализацией. Их не нужно синхронизировать вручную в одном методе: изменение состояния публикует событие, а проекция обновляется по нему идемпотентным upsert'ом."
+        },
+        {
+          "title": "Eventual consistency",
+          "text": "После коммита и обработки события чтение может отставать; консоль это выдержит, а сценарий «создал и сразу читаю тот же экран» — нет. Пользователю можно вернуть данные из write-модели или дождаться версии проекции; CQRS не даёт автоматической read-your-writes консистентности."
+        },
+        {
+          "title": "Доставка событий",
+          "text": "`@TransactionalEventListener(AFTER_COMMIT)` работает в одном процессе и теряет событие при падении после коммита. Для надёжной межсервисной доставки нужен Transactional Outbox и брокер, а обработчик проекции должен быть идемпотентным; проекцию нужно уметь пересобрать из write-модели или журнала событий."
+        },
+        {
+          "title": "Цена и когда не надо",
+          "text": "CQRS добавляет вторую модель, транспорт, мониторинг отставания и вопросы консистентности; обычный CRUD с сильной read-your-writes от этого выигрыша не получает. Оправдание — реальная асимметрия чтения и записи, сложные выборки и готовность принять задержку; иначе достаточно индексов и представлений."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Нагрузка на чтение и запись сильно различается, и модели требуют разных индексов и представлений.",
+      "Нужны сложные фильтры, агрегаты или отдельные команды с инвариантами, которые неудобно смешивать с запросами.",
+      "Допустима eventual consistency, есть способ пересобрать проекцию и обработать дубли событий."
+    ],
+    "whenNotToUse": [
+      "Простой CRUD с небольшим объёмом данных и единственным представлением.",
+      "Требуется строгая read-your-writes или транзакционная согласованность экрана без обходных путей.",
+      "Нет инфраструктуры для надёжной доставки событий, идемпотентности и мониторинга проекций."
+    ],
+    "pros": [
+      "Чтение и запись оптимизируются независимо под разные нагрузки.",
+      "Сложные экранные выборки не усложняют доменную модель и команды.",
+      "Проекцию можно пересобрать и масштабировать отдельно."
+    ],
+    "cons": [
+      "Растёт число компонентов и моделей, которые нужно поддерживать.",
+      "Чтение становится eventual consistent; нужны стратегии для UX и повторных запросов.",
+      "Требуется надёжная доставка событий и идемпотентная обработка на проекции.",
+      "Ошибки проекции незаметны сразу и могут требовать пересборки."
+    ],
+    "related": [
+      "event-sourcing",
+      "transactional-outbox",
+      "database-per-service",
+      "api-composition"
+    ]
+  },
+  {
+    "slug": "event-sourcing",
+    "tagline": "Состояние портфеля — это не только текущие позиции, но и вся история сделок; храните события, и любую версию можно восстановить, а новые проекции построить заново.",
+    "summary": [
+      "Инвестиционный сервис хранит текущие позиции и деньги клиента, а для разбора спорных ситуаций нужна история каждого пополнения и покупки. Если менять строку с балансом и отдельно писать аудит, аудит легко расходится с реальностью, а восстановить состояние на прошлую дату или объяснить, почему изменился баланс, нельзя.",
+      "Event Sourcing делает события источником истины: каждая команда порождает неизменяемое событие, агрегат восстанавливается их применением, а текущее состояние — лишь один из взглядов. Версия потока защищает от потерянных обновлений, снапшоты ускоряют загрузку, проекции строят модели чтения; это отличается и от обмена событиями, и от outbox."
+    ],
+    "tags": [
+      "Event Sourcing",
+      "Spring Boot",
+      "PostgreSQL"
+    ],
+    "problem": {
+      "text": [
+        "Текущее состояние отвечает на вопрос «сколько сейчас», но не «как мы к этому пришли». При разборе расхождений и аудите приходится полагаться на отдельные логи, которые не являются полной и неизменной историей. Изменение бизнес-правил или новая аналитика требуют миграции строк, а не пересчёта по фактам.",
+        "Хранить только снимки состояния — значит терять причинность. Хранить события, но не защищать поток от конкурентных записей — значит терять обновления. Отсюда требуются модель агрегата, версия, оптимистическая блокировка, снапшоты и проекции."
+      ],
+      "symptoms": [
+        "Для объяснения текущего баланса нужен отдельный аудит, который может быть неполным.",
+        "Две команды одновременно меняют портфель, и одно изменение молча теряется.",
+        "Чтобы добавить отчёт по истории, приходится добавлять таблицу и пересчитывать её из текущего состояния.",
+        "Лог событий в Kafka есть, но состояние всё равно хранится в таблицах и не восстанавливается из событий."
+      ]
+    },
+    "bad": {
+      "title": "Строка состояния с аудитом сбоку",
+      "description": "Сервис меняет баланс и позиции в изменяемой сущности, а аудит пишет отдельно. Состояние остаётся источником истины; история неполна и не может быть воспроизведена, а конкурентные изменения зависят только от блокировки строки.",
+      "filename": "PortfolioService.java",
+      "language": "java",
+      "code": "package ru.invest.portfolio;\n\nimport java.math.BigDecimal;\nimport java.time.Instant;\nimport java.util.UUID;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class PortfolioService {\n    private final PortfolioRepository portfolios;\n    private final AuditRepository audit;\n\n    public PortfolioService(PortfolioRepository portfolios, AuditRepository audit) {\n        this.portfolios = portfolios;\n        this.audit = audit;\n    }\n\n    @Transactional\n    public void buy(UUID portfolioId, String ticker, int quantity, BigDecimal price) {\n        Portfolio portfolio = portfolios.findById(portfolioId).orElseThrow();\n        portfolio.buy(ticker, quantity, price);\n        portfolios.save(portfolio);\n        audit.save(new AuditEntry(portfolioId, \"BUY \" + ticker + \" x\" + quantity, Instant.now()));\n    }\n}",
+      "problems": [
+        {
+          "title": "Аудит не является источником истины",
+          "text": "Отдельная запись истории может быть неполной, изменяемой или отставшей от состояния; по ней нельзя надёжно восстановить прошлое или проверить инварианты."
+        },
+        {
+          "title": "Нельзя восстановить прошлое",
+          "text": "В базе только текущие позиции; состояние на дату, причину изменения и порядок операций получить нельзя без внешних логов."
+        },
+        {
+          "title": "Конкурентные изменения не фиксируются как факты",
+          "text": "Два обработчика могут перезаписать строку; явной версии потока и записи событий с ожидаемой версией нет, поэтому конфликт не становится историй, а является потерей обновления."
+        },
+        {
+          "title": "Новые проекции строить неоткуда",
+          "text": "Для нового отчёта или чтения приходится сканировать текущее состояние или мигрировать таблицы; исторические данные для этого отсутствуют."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Поток событий как источник истины",
+      "description": [
+        "`Portfolio` — агрегат, который меняет состояние только через события: команда создаёт событие, применяет его к себе и складывает в список несохранённых. Восстановление — это `replay` событий потока; проверка достаточности денег выполняется на восстановленном состоянии. `PortfolioEventStore` добавляет события с ожидаемой версией, а первичный ключ `(portfolio_id, version)` не даёт двум конкурентным писателям занять одну версию.",
+        "Снапшоты — это кэш: сохранённое состояние на версии N плюс события после N дают тот же агрегат, но быстрее; их можно удалять и пересобирать. Проекции, например сводка портфеля для чтения, строятся из событий и могут быть пересобраны заново. Событие здесь — факт изменения состояния, а не просто сообщение в брокере; outbox решает доставку, а не хранение истины."
+      ],
+      "framework": "Spring Boot 3.x · PostgreSQL",
+      "files": [
+        {
+          "filename": "Portfolio.java",
+          "language": "java",
+          "code": "package ru.invest.portfolio;\n\nimport java.math.BigDecimal;\nimport java.time.Instant;\nimport java.util.ArrayList;\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.UUID;\n\npublic final class Portfolio {\n    public sealed interface Event permits Opened, SharesBought {\n        UUID portfolioId();\n        long version();\n    }\n\n    public record Opened(UUID portfolioId, long version, Instant occurredAt, BigDecimal initialCash) implements Event {}\n    public record SharesBought(UUID portfolioId, long version, Instant occurredAt, String ticker,\n                               int quantity, BigDecimal price) implements Event {}\n\n    private final UUID id;\n    private BigDecimal cash = BigDecimal.ZERO;\n    private final Map<String, Integer> positions = new HashMap<>();\n    private long version;\n    private final List<Event> uncommitted = new ArrayList<>();\n\n    private Portfolio(UUID id) {\n        this.id = id;\n    }\n\n    public static Portfolio open(UUID id, BigDecimal initialCash) {\n        Portfolio portfolio = new Portfolio(id);\n        portfolio.raise(new Opened(id, 1, Instant.now(), initialCash));\n        return portfolio;\n    }\n\n    public static Portfolio replay(List<Event> history) {\n        if (history.isEmpty()) {\n            throw new IllegalArgumentException(\"Поток событий пуст\");\n        }\n        Portfolio portfolio = new Portfolio(history.getFirst().portfolioId());\n        history.forEach(portfolio::apply);\n        return portfolio;\n    }\n\n    public void buy(String ticker, int quantity, BigDecimal price) {\n        BigDecimal total = price.multiply(BigDecimal.valueOf(quantity));\n        if (quantity <= 0 || total.compareTo(cash) > 0) {\n            throw new IllegalStateException(\"Недостаточно средств или неверное количество\");\n        }\n        raise(new SharesBought(id, version + 1, Instant.now(), ticker, quantity, price));\n    }\n\n    private void raise(Event event) {\n        apply(event);\n        uncommitted.add(event);\n    }\n\n    private void apply(Event event) {\n        version = event.version();\n        switch (event) {\n            case Opened opened -> cash = opened.initialCash();\n            case SharesBought bought -> {\n                cash = cash.subtract(bought.price().multiply(BigDecimal.valueOf(bought.quantity())));\n                positions.merge(bought.ticker(), bought.quantity(), Integer::sum);\n            }\n        }\n    }\n\n    public List<Event> uncommittedEvents() {\n        List<Event> events = List.copyOf(uncommitted);\n        uncommitted.clear();\n        return events;\n    }\n\n    public UUID id() {\n        return id;\n    }\n\n    public long version() {\n        return version;\n    }\n}"
+        },
+        {
+          "filename": "PortfolioEventStore.java",
+          "language": "java",
+          "code": "package ru.invest.portfolio;\n\nimport com.fasterxml.jackson.core.JsonProcessingException;\nimport com.fasterxml.jackson.databind.ObjectMapper;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.UUID;\nimport org.springframework.dao.DuplicateKeyException;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Repository;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Repository\npublic class PortfolioEventStore {\n    private static final Map<String, Class<? extends Portfolio.Event>> TYPES = Map.of(\n            \"Opened\", Portfolio.Opened.class,\n            \"SharesBought\", Portfolio.SharesBought.class);\n\n    private final JdbcTemplate jdbc;\n    private final ObjectMapper json;\n\n    public PortfolioEventStore(JdbcTemplate jdbc, ObjectMapper json) {\n        this.jdbc = jdbc;\n        this.json = json;\n    }\n\n    public List<Portfolio.Event> load(UUID portfolioId) {\n        return jdbc.query(\"\"\"\n                SELECT event_type, payload FROM portfolio_events\n                WHERE portfolio_id = ? ORDER BY version\n                \"\"\", (rs, rowNum) -> read(rs.getString(\"event_type\"), rs.getString(\"payload\")),\n                portfolioId);\n    }\n\n    @Transactional\n    public void append(UUID portfolioId, long expectedVersion, List<Portfolio.Event> events) {\n        Long actual = jdbc.queryForObject(\n                \"SELECT COALESCE(MAX(version), 0) FROM portfolio_events WHERE portfolio_id = ?\",\n                Long.class, portfolioId);\n        if (actual == null || actual != expectedVersion) {\n            throw new OptimisticConcurrencyException(portfolioId);\n        }\n        long next = expectedVersion;\n        try {\n            for (Portfolio.Event event : events) {\n                if (event.version() != ++next) {\n                    throw new IllegalArgumentException(\"Ожидалась версия \" + next);\n                }\n                jdbc.update(\"\"\"\n                        INSERT INTO portfolio_events (portfolio_id, version, event_type, payload)\n                        VALUES (?, ?, ?, ?::jsonb)\n                        \"\"\", portfolioId, event.version(), event.getClass().getSimpleName(), write(event));\n            }\n        } catch (DuplicateKeyException failure) {\n            throw new OptimisticConcurrencyException(portfolioId);\n        }\n    }\n\n    private String write(Portfolio.Event event) {\n        try {\n            return json.writeValueAsString(event);\n        } catch (JsonProcessingException failure) {\n            throw new IllegalStateException(\"Не удалось сериализовать событие\", failure);\n        }\n    }\n\n    private Portfolio.Event read(String type, String payload) {\n        Class<? extends Portfolio.Event> eventType = TYPES.get(type);\n        if (eventType == null) {\n            throw new IllegalArgumentException(\"Неизвестный тип события: \" + type);\n        }\n        try {\n            return json.readValue(payload, eventType);\n        } catch (JsonProcessingException failure) {\n            throw new IllegalStateException(\"Не удалось прочитать событие\", failure);\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Агрегат, команды и поток",
+          "text": "Команда проверяет инварианты на состоянии, полученном из событий, и добавляет новый факт; события неизменяемы и упорядочены версией. Хранилище — журнал, а не таблица текущего состояния; `replay` дает тот же агрегат при повторной загрузке. Состояние можно кэшировать, но истиной остаётся поток."
+        },
+        {
+          "title": "Ожидаемая версия и конкурентность",
+          "text": "`expectedVersion` — версия, которую писатель видел при загрузке; вставка новой версии с другим значением должна потерпеть неудачу. Уникальный ключ `(portfolio_id, version)` ловит гонку, а конфликт возвращается команде как повод перечитать поток и повторить решение. Это оптимистическая блокировка на уровне события, а не распределённый замок."
+        },
+        {
+          "title": "Снапшоты",
+          "text": "Загрузка тысяч событий дорожает, поэтому периодически сохраняют снимок состояния на версии N и затем применяют только события N+1 и дальше. Снапшот — ускоряющий кэш: его можно удалить и пересобрать из потока; при изменении формата событий его мигрируют или сбрасывают. Источником истины он не становится."
+        },
+        {
+          "title": "Проекции и отличия от других приёмов",
+          "text": "Проекции — отдельные модели чтения, построенные из событий; их можно пересобирать и версионировать. Event Sourcing — про хранение состояния как фактов, event-driven — про способ общения, а Transactional Outbox — про надёжную доставку сообщений; их можно сочетать, но подменять одно другим нельзя. Нужна и эволюция схемы событий: старые события должны читаться новым кодом."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Нужна полная история изменений, аудит, восстановление состояния на момент времени.",
+      "Из событий можно построить несколько моделей чтения и пересобирать их.",
+      "Конкурентность удобно контролировать на уровне агрегата и версии потока."
+    ],
+    "whenNotToUse": [
+      "Простой CRUD, где нужен только текущий срез и нет требований к истории.",
+      "Команда не готова к эволюции событий, снапшотам, проекциям и eventual consistency.",
+      "Нужны произвольные ad-hoc-запросы по текущему состоянию, а стоимость проекций не оправдана.",
+      "Юридически требуется удалять отдельные персональные данные: неизменяемый журнал этому мешает без шифрования и специальных процедур."
+    ],
+    "pros": [
+      "Сохраняет полную причинно-следственную историю и даёт аудит по построению.",
+      "Позволяет восстанавливать прошлые состояния и пересобирать проекции.",
+      "Оптимистическая блокировка на версии потока упрощает контроль конфликтов."
+    ],
+    "cons": [
+      "Модель сложнее: версии, снапшоты, проекции, эволюция событий.",
+      "Проекции и чтение становятся eventual consistent; нужны идемпотентность и пересборка.",
+      "Журнал может быстро расти; нужны стратегии сжатия, снапшотов и хранения.",
+      "Ошибки в схеме событий дорого исправлять: старые факты уже записаны."
+    ],
+    "related": [
+      "cqrs",
+      "transactional-outbox",
+      "idempotency",
+      "saga"
+    ]
+  }
+]

@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Шаблоны созвонов: 1-on-1, daily, planning, ретро и другие — Атлас паттернов</title>
+  <meta name="description" content="Готовые шаблоны 1-on-1, daily, weekly sync, planning, grooming, demo, ретро, postmortem и других созвонов тимлида: копируйте, адаптируйте под команду и фиксируйте…">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Шаблоны созвонов: 1-on-1, daily, planning, ретро и другие — Атлас паттернов">
+  <meta property="og:description" content="Готовые шаблоны 1-on-1, daily, weekly sync, planning, grooming, demo, ретро, postmortem и других созвонов тимлида: копируйте, адаптируйте под команду и фиксируйте…">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Шаблоны созвонов: 1-on-1, daily, planning, ретро и другие — Атлас паттернов">
+  <meta name="twitter:description" content="Готовые шаблоны 1-on-1, daily, weekly sync, planning, grooming, demo, ретро, postmortem и других созвонов тимлида: копируйте, адаптируйте под команду и фиксируйте…">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-guide theme-teamlead">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html" aria-current="page">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/teamlead.html" aria-current="page">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article guide-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/teamlead.html">Тимлиду</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Шаблоны созвонов: 1-on-1, daily, planning, ретро и другие</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/teamlead.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Тимлиду</span>
+            </a>
+            <span class="article-hero__group">Шаблоны и инструменты</span>
+            <span class="level-pill level-pill--basic">Базовый</span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>12 мин чтения</span></span>
+          </div>
+          <h1>Шаблоны созвонов: 1-on-1, daily, planning, ретро и другие</h1>
+          <p class="article-hero__lede">Готовые шаблоны 1-on-1, daily, weekly sync, planning, grooming, demo, ретро, postmortem и других созвонов тимлида: копируйте, адаптируйте под команду и фиксируйте результат.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">тимлид</span><span class="tag-chip">шаблоны</span><span class="tag-chip">встречи</span><span class="tag-chip">процессы</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="teamlead-meeting-templates" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#how-to-use" data-toc-link="how-to-use">Как пользоваться шаблонами</a></li><li><a href="#one-on-one" data-toc-link="one-on-one">1-on-1</a></li><li><a href="#daily-weekly" data-toc-link="daily-weekly">Daily и недельный синк</a></li><li><a href="#planning-grooming" data-toc-link="planning-grooming">Планирование и груминг</a></li><li><a href="#demo-retro" data-toc-link="demo-retro">Demo/Review и ретро</a></li><li><a href="#incidents-architecture" data-toc-link="incidents-architecture">Разбор инцидента, передача дежурства и архитектурное ревью</a></li><li><a href="#stakeholders" data-toc-link="stakeholders">Синк со стейкхолдерами и эскалация</a></li><li><a href="#hiring-calibration" data-toc-link="hiring-calibration">Hiring debrief и калибровка</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/teamlead.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">12 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#how-to-use" data-toc-link="how-to-use">Как пользоваться шаблонами</a></li><li><a href="#one-on-one" data-toc-link="one-on-one">1-on-1</a></li><li><a href="#daily-weekly" data-toc-link="daily-weekly">Daily и недельный синк</a></li><li><a href="#planning-grooming" data-toc-link="planning-grooming">Планирование и груминг</a></li><li><a href="#demo-retro" data-toc-link="demo-retro">Demo/Review и ретро</a></li><li><a href="#incidents-architecture" data-toc-link="incidents-architecture">Разбор инцидента, передача дежурства и архитектурное ревью</a></li><li><a href="#stakeholders" data-toc-link="stakeholders">Синк со стейкхолдерами и эскалация</a></li><li><a href="#hiring-calibration" data-toc-link="hiring-calibration">Hiring debrief и калибровка</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Страница — справочник шаблонов, а не статья о том, зачем нужны встречи. В каждом разделе лежит готовый текст, который можно скопировать в заметки или вики и заполнить под свою команду: повестка, поля для фактов и место для решений.</p><p>Шаблоны задают рамку и результат встречи, но не заменяют договорённости команды. Ритм, длительности и состав участников совпадают с остальными материалами раздела; если ваша команда работает иначе, меняйте шаблон осознанно и фиксируйте, что именно поменяли.</p>
+          </div>
+
+          <section class="article-section article-section--guide" id="how-to-use" aria-labelledby="how-to-use-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="how-to-use-title">Как пользоваться шаблонами</h2>
+  </div>
+        <p class="article-section__lede">Шаблон экономит время на подготовку и не даёт забыть про результат. Он не обязан быть красивым: важно, чтобы после встречи остались решения, владельцы и сроки.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Копируйте шаблон целиком, затем удаляйте лишние поля и заполняйте угловые скобки. Если поле не относится к вашей встрече, уберите его, а не оставляйте пустым: пустая строка в заметках через неделю превращается в вопрос «а что мы тут обсуждали?».</p><p>Шаблоны рассчитаны на ритм раздела. 1-on-1 занимает 30–45 минут раз в 1–2 недели, planning — 60–90 минут, ретро — 45–60 минут, daily — 15 минут. Для новой команды начните с минимального набора: 1-on-1, daily, planning и ретро.</p><p>Заполненные заметки командных встреч храните там, где команда их найдёт: в общей папке, вики или в тикете. Для 1-on-1 держите заметки в личном пространстве тимлида; в общий доступ попадает только согласованное с человеком резюме или договорённости.</p>
+      </div><div class="guide-table-block">
+        <h3 class="guide-block__title">Все встречи на одной странице</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Все встречи на одной странице" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Встреча</th><th scope="col">Частота и длительность</th><th scope="col">Участники</th><th scope="col">Результат</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1-on-1</td><td>Раз в 1–2 недели, 30–45 минут; новичок или сложный период — еженедельно</td><td>Тимлид и разработчик</td><td>Договорённости о работе, развитии и условиях, проверенные на следующей встрече</td></tr><tr><td>Daily</td><td>Ежедневно в рабочие дни, 15 минут</td><td>Команда</td><td>Обновлённый план дня и блокеры с владельцами</td></tr><tr><td>Недельный синк</td><td>Раз в неделю, 30–45 минут</td><td>Команда и тимлид</td><td>Фокус недели, риски, зависимости и принятые решения</td></tr><tr><td>Planning</td><td>Раз в 1–2 недели, 60–90 минут</td><td>Команда, тимлид, продукт, QA при необходимости</td><td>Цель среза, ёмкость, отобранные задачи и явные не-цели</td></tr><tr><td>Grooming</td><td>Раз в неделю, 30–60 минут</td><td>Тимлид, разработчики, продукт</td><td>Задачи с вопросами, оценкой, критериями приёмки и зависимостями</td></tr><tr><td>Demo/Review</td><td>Раз в 1–2 недели или перед релизом, 30–45 минут</td><td>Команда, продукт, стейкхолдеры, поддержка по необходимости</td><td>Обратная связь, приёмка и список изменений для следующих шагов</td></tr><tr><td>Retro</td><td>Раз в 1–2 недели (месячный цикл — раз в месяц), 45–60 минут</td><td>Команда и тимлид</td><td>1–2 эксперимента с владельцем и сроком</td></tr><tr><td>Postmortem</td><td>После инцидента, в течение 2–5 рабочих дней, 30–60 минут</td><td>Модератор, участники инцидента, владельцы сервисов, SRE при необходимости</td><td>Таймлайн, влияние, contributing factors и действия с владельцами</td></tr><tr><td>Передача дежурства</td><td>При каждой смене дежурства, 15 минут</td><td>Передающий и принимающий дежурный, secondary при необходимости</td><td>Активные инциденты, риски, шумные алерты и контекст смены</td></tr><tr><td>Архитектурное ревью</td><td>Перед существенным изменением, 45–60 минут</td><td>Автор, тимлид или tech lead, смежные сервисы, SRE, безопасность при необходимости</td><td>Решение, риски, владельцы и запись в ADR</td></tr><tr><td>Синк со стейкхолдерами</td><td>Раз в неделю или по договорённости, 15–30 минут</td><td>Тимлид, продукт, соседние команды, поддержка, руководитель</td><td>Статус, риски, зависимости, запросы и решения с владельцами</td></tr><tr><td>Эскалация</td><td>По ситуации, 15–30 минут</td><td>Тимлид, тот, кто может решить, владелец зависимости</td><td>Факты, варианты, рекомендация, решение, владелец и срок</td></tr><tr><td>Hiring debrief</td><td>После собеседования, 30–45 минут</td><td>Интервьюеры, тимлид, HR при необходимости</td><td>Независимые оценки, evidence, сомнения и решение по кандидату</td></tr><tr><td>Калибровка</td><td>Перед review-циклом или по графику, 60–90 минут</td><td>Руководители и тимлиды, HR по локальной политике</td><td>Выровненные оценки по критериям и итоговое решение по процедуре</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><aside class="guide-callout guide-callout--warning" role="note">
+        <strong class="guide-callout__title">Шаблон — опора, а не сценарий</strong>
+        <p>Шаблон помогает не забыть о результате, но встреча не должна становиться спектаклем по нему. Если у встречи нет понятного результата и владельца, её можно сократить, перенести или отменить — договоритесь об этом заранее и не превращайте отмену в тихое исчезновение из календаря.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="one-on-one" aria-labelledby="one-on-one-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="one-on-one-title">1-on-1</h2>
+  </div>
+        <p class="article-section__lede">Рабочий ритм — 30–45 минут раз в 1–2 недели; для новичка или человека в сложный период — еженедельно. Встречу не отменяют, а переносят.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Ведёт встречу разработчик: он приносит темы, задаёт направление и говорит больше. Тимлид готовит свои вопросы и обязательства заранее, но не превращает разговор в отчёт по задачам.</p><p>Роль тимлида — слушать, уточнять и фиксировать договорённости. Если человек молчит, помогайте вопросами о конкретных эпизодах, а не заполняйте паузу советами.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон 1-on-1</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">one-on-one-notes.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-one-on-one-1" aria-label="Копировать код из файла one-on-one-notes.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: one-on-one-notes.txt"><code id="code-teamlead-meeting-templates-one-on-one-1" class="language-text">1-on-1
+Дата: &lt;дата&gt; · Ведёт: &lt;разработчик&gt; · Слушает: &lt;тимлид&gt;
+Подготовка (до встречи):
+- Мои обязательства с прошлой встречи: &lt;что обещал и что сделал&gt;
+- Вопросы, которые хочу поднять: &lt;1–2 темы&gt;
+- Факты для обратной связи: &lt;эпизод — поведение — влияние&gt;
+Повестка:
+1. Check-in (5 минут): &lt;как дела и что изменилось с прошлой встречи&gt;
+2. Прогресс (10 минут): &lt;что сделано, что далось тяжело, где застрял&gt;
+3. Блокеры (10 минут): &lt;что мешает и какая помощь нужна от тимлида&gt;
+4. Обратная связь (5 минут): &lt;эпизод — наблюдение — влияние — договорённость&gt;
+5. Рост (10 минут): &lt;навык, задача или шаг к цели&gt;
+6. Договорённости (5 минут): &lt;что, кто и к какому сроку&gt;
+7. Next step: &lt;дата следующей встречи и что проверим&gt;
+Заметки:
+- Что важно сохранить: &lt;договорённости, темы, даты&gt;
+- Что проверить на следующей встрече: &lt;обязательства сторон&gt;</code></pre>
+  </div>
+      </div>
+      </section><section class="article-section article-section--guide" id="daily-weekly" aria-labelledby="daily-weekly-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="daily-weekly-title">Daily и недельный синк</h2>
+  </div>
+        <p class="article-section__lede">Daily — короткая синхронизация о блокерах, а не отчёт о статусе. Недельный синк шире: он собирает фокус, риски и зависимости на всю неделю.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Daily начинается с цели спринта или недели и заканчивается блокерами, которые кто-то берёт в работу. Статусы задач читаются из трекера до встречи; если обсуждение затянулось, вынесите его в отдельный разговор.</p><p>Недельный синк не повторяет daily. В нём смотрят вперёд: что должно измениться за неделю, что может помешать, где команда зависит от других и что придётся решить. Если на встрече нет новых решений и рисков, её можно сократить.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон daily</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">daily-standup.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-daily-weekly-1" aria-label="Копировать код из файла daily-standup.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: daily-standup.txt"><code id="code-teamlead-meeting-templates-daily-weekly-1" class="language-text">Daily
+Дата: &lt;дата&gt; · Длительность: 15 минут
+Участники: &lt;команда&gt;
+Цель спринта или недели: &lt;какой результат нужен&gt;
+Повестка:
+1. Что сдвинулось: &lt;что сделано или продвинулось вчера&gt;
+2. Блокеры: &lt;что мешает и что уже пробовали&gt;
+3. Что нужно от других: &lt;от кого, что и к какой дате&gt;
+4. Вынесенные темы: &lt;что обсуждаем отдельно и с кем&gt;
+Итог: &lt;новые блокеры и владельцы&gt;</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон недельного синка</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">weekly-sync.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-daily-weekly-2" aria-label="Копировать код из файла weekly-sync.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: weekly-sync.txt"><code id="code-teamlead-meeting-templates-daily-weekly-2" class="language-text">Недельный синк
+Дата: &lt;дата&gt; · Длительность: 30–45 минут
+Участники: &lt;команда и тимлид&gt;
+Фокус недели: &lt;1–3 результата, которые важны&gt;
+Риски: &lt;риск — влияние — владелец и что делаем&gt;
+Зависимости: &lt;от кого что нужно — к какой дате — статус&gt;
+Ёмкость: &lt;доступные дни минус отпуска, дежурства и встречи&gt;
+Решения: &lt;решение — владелец — срок&gt;
+Что не берём на этой неделе: &lt;задача и причина&gt;</code></pre>
+  </div>
+      </div>
+      </section><section class="article-section article-section--guide" id="planning-grooming" aria-labelledby="planning-grooming-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="planning-grooming-title">Планирование и груминг</h2>
+  </div>
+        <p class="article-section__lede">Planning принимает решение о срезе, grooming готовит задачи к этому решению. Смешивать их в одну встречу можно, но тогда легко потерять ту или другую цель.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Planning — встреча на 60–90 минут раз в 1–2 недели: она фиксирует цель среза, считает ёмкость, проверяет DoR и зависимости, называет риски и явно перечисляет, что команда не берёт.</p><p>Grooming идёт раз в неделю 30–60 минут и не принимает решение о срезе: здесь разбирают задачи, задают вопросы к требованиям и контрактам API, оценивают объём, формулируют критерии приёмки и зависимости.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон planning</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">planning.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-planning-grooming-1" aria-label="Копировать код из файла planning.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: planning.txt"><code id="code-teamlead-meeting-templates-planning-grooming-1" class="language-text">Planning
+Дата: &lt;дата&gt; · Длительность: 60–90 минут
+Участники: &lt;команда, тимлид, продукт, QA при необходимости&gt;
+Цель среза: &lt;результат для пользователя или системы к концу периода&gt;
+Ёмкость: &lt;доступные дни за вычетом отпусков, дежурств и встреч&gt;
+DoR: &lt;где зафиксированы критерии готовности задачи&gt;
+Зависимости: &lt;от кого что нужно — к какой дате — владелец&gt;
+Риски: &lt;риск — вероятность и влияние — что делаем&gt;
+Повестка:
+1. Цель среза и что не берём (10 минут): &lt;результат и границы&gt;
+2. Ёмкость (10 минут): &lt;дни и защищённая доля на техдолг&gt;
+3. DoR и готовность задач (15 минут): &lt;что соответствует критериям&gt;
+4. Зависимости и риски (15 минут): &lt;блокеры и владельцы&gt;
+5. Выбор задач (20 минут): &lt;задачи, владельцы, порядок&gt;
+6. Итог (10 минут): &lt;срез, не-цели и что проверим на следующих встречах&gt;</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон grooming</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">grooming.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-planning-grooming-2" aria-label="Копировать код из файла grooming.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: grooming.txt"><code id="code-teamlead-meeting-templates-planning-grooming-2" class="language-text">Grooming
+Дата: &lt;дата&gt; · Длительность: 30–60 минут
+Участники: &lt;тимлид, разработчики, продукт&gt;
+Задачи для разбора: &lt;список или фильтр в трекере&gt;
+По каждой задаче:
+1. Вопросы: &lt;что неясно в задаче и контракте API&gt;
+2. Разбор: &lt;какие сервисы, данные и потребители затронуты&gt;
+3. Оценка: &lt;объём в днях и допущения&gt;
+4. Критерии приёмки: &lt;что должно работать и как проверяем&gt;
+5. Зависимости: &lt;от кого и что нужно до старта&gt;
+6. Риски: &lt;что может пойти не так и что делаем&gt;
+Итог по задаче: &lt;готова к planning / вернуть на уточнение&gt;</code></pre>
+  </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Правила</h3>
+        <ul class="guide-list"><li>В planning приходят с задачами, уже прошедшими grooming; не оценивайте заново то, что разобрано, если не изменились требования.</li><li>Ёмкость считайте в доступных днях, а не в людях: вычитайте отпуска, дежурства, встречи и защищённую долю на техдолг.</li><li>Задача без DoR не берётся в срез: верните её на уточнение, а не обещайте срок.</li><li>В конце planning проговорите, что не берёте и почему. Это защищает приоритеты лучше, чем умолчание.</li></ul>
+      </div>
+      </section><section class="article-section article-section--guide" id="demo-retro" aria-labelledby="demo-retro-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="demo-retro-title">Demo/Review и ретро</h2>
+  </div>
+        <p class="article-section__lede">Demo показывает результат для людей вне команды, ретро меняет способ работы внутри неё. У каждой встречи свой зритель и свой результат.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Demo/Review длится 30–45 минут и проводится раз в 1–2 недели или перед релизом. Показывайте пользовательский сценарий, а не слайды: что было, что сделали, что человек видит в системе, какие ограничения остались.</p><p>Retro идёт 45–60 минут раз в 1–2 недели; для месячного цикла — раз в месяц. Начинайте с фактов, а не с мнений, и заканчивайте одним-двумя экспериментами с владельцем и сроком.</p><p>Популярные форматы: Start/Stop/Continue — что начать, прекратить и продолжить; 4Ls — Liked (что понравилось), Learned (чему научились), Lacked (чего не хватало), Longed for (чего хотелось бы). Формат выбирают под задачу, а не меняют ради разнообразия.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон demo</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">demo-review.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-demo-retro-1" aria-label="Копировать код из файла demo-review.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: demo-review.txt"><code id="code-teamlead-meeting-templates-demo-retro-1" class="language-text">Demo / Review
+Дата: &lt;дата&gt; · Длительность: 30–45 минут
+Участники: &lt;команда, продукт, стейкхолдеры, поддержка&gt;
+Что показываем: &lt;изменение для пользователя, а не список задач&gt;
+Для кого: &lt;кому полезен результат и какой вопрос у него&gt;
+Сценарий:
+1. Контекст: &lt;какая проблема была и почему она важна&gt;
+2. Демонстрация: &lt;шаги сценария и что видит пользователь&gt;
+3. Ограничения: &lt;что пока не готово и что будем делать&gt;
+Подготовка: &lt;данные, стенд, флаги и доступы для показа&gt;
+Обратная связь:
+- Вопрос: &lt;вопрос аудитории&gt; — ответ: &lt;ответ команды&gt;
+- Что стоит изменить: &lt;наблюдение аудитории&gt;
+- Что берём в работу: &lt;изменение — владелец — срок&gt;
+Итог: &lt;принято или что нужно доработать&gt;</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон ретро</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">retro.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-demo-retro-2" aria-label="Копировать код из файла retro.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: retro.txt"><code id="code-teamlead-meeting-templates-demo-retro-2" class="language-text">Ретро
+Дата: &lt;дата&gt; · Длительность: 45–60 минут
+Участники: &lt;команда и модератор&gt;
+Формат: &lt;Start/Stop/Continue или 4Ls&gt;
+Факты: &lt;что произошло за период, метрики, релизы, инциденты&gt;
+Что работало: &lt;подходы, решения и действия, которые помогли&gt;
+Что мешало: &lt;узкие места, ожидания и сбои процесса&gt;
+Идеи: &lt;что можно попробовать&gt;
+Эксперименты:
+1. &lt;что меняем&gt; — владелец: &lt;имя&gt; — срок: &lt;дата&gt; — как проверим: &lt;критерий&gt;
+2. &lt;что меняем&gt; — владелец: &lt;имя&gt; — срок: &lt;дата&gt; — как проверим: &lt;критерий&gt;
+Итог: &lt;что фиксируем и где&gt;
+Проверить на следующей встрече: &lt;статус экспериментов и выводы&gt;</code></pre>
+  </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Правила ретро</h3>
+        <ul class="guide-list"><li>Не ищите виноватых: говорите о процессе, решениях и условиях, а не о людях.</li><li>Один-два эксперимента за раз — больше команда не удержит.</li><li>В начале следующей ретро проверьте судьбу предыдущих экспериментов.</li></ul>
+      </div>
+      </section><section class="article-section article-section--guide" id="incidents-architecture" aria-labelledby="incidents-architecture-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="incidents-architecture-title">Разбор инцидента, передача дежурства и архитектурное ревью</h2>
+  </div>
+        <p class="article-section__lede">Эти встречи проводятся по событию, а не по календарю. Общий принцип один: сначала факты и риски, потом решение и владелец.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Postmortem — не суд и не поиск виноватого. Он опирается на таймлайн из алертов, логов и истории деплоев, отделяет факты от гипотез и заканчивается действиями с владельцем, сроком и способом проверки. Роли в инциденте, матрица severity и правила дежурств описаны в материале об инцидентах.</p><p>Передача дежурства — короткая встреча при смене: активные инциденты, известные деградации, свежие релизы и миграции, шумные алерты и доступы. Если передающий не может объяснить контекст, смена не принята.</p><p>Архитектурное ревью нужно перед существенным изменением контрактов, схемы данных, очередей или границ сервисов. На входе — проблема, ограничения и два-три варианта, на выходе — решение, ADR, риски и дата проверки. Локальное обратимое решение проходит в PR, а не через отдельную встречу.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон postmortem</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">postmortem.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-incidents-architecture-1" aria-label="Копировать код из файла postmortem.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: postmortem.txt"><code id="code-teamlead-meeting-templates-incidents-architecture-1" class="language-text">Postmortem
+Инцидент: &lt;название и идентификатор&gt; · Дата: &lt;дата&gt; · Длительность: 30–60 минут
+Модератор: &lt;имя&gt; · Участники: &lt;участники инцидента, владельцы сервисов&gt;
+Правило: без поиска виноватых, только факты и наблюдения
+Таймлайн (один часовой пояс):
+- &lt;время&gt; — &lt;что произошло, какое решение приняли, где смотреть подтверждение&gt;
+Влияние:
+- &lt;кто и сколько пострадал&gt;
+- &lt;какие сценарии, данные и контракты затронуты&gt;
+- &lt;была ли потеря данных или нарушение доступа&gt;
+Contributing factors:
+- &lt;условие, решение или отсутствие защиты, которое привело к сбою&gt;
+- &lt;почему проверка, алерт или runbook не сработали раньше&gt;
+Что сработало:
+- &lt;алерт, откат, feature flag, действие команды или runbook&gt;
+- &lt;чего не хватило в наблюдаемости и документации&gt;
+Действия (action items):
+1. &lt;действие&gt; — владелец: &lt;имя&gt; — срок: &lt;дата&gt; — как проверим: &lt;критерий&gt;
+2. &lt;действие&gt; — владелец: &lt;имя&gt; — срок: &lt;дата&gt; — как проверим: &lt;критерий&gt;
+Следующий обзор: &lt;дата и кто проверяет статус действий&gt;</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон передачи дежурства</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">on-call-handover.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-incidents-architecture-2" aria-label="Копировать код из файла on-call-handover.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: on-call-handover.txt"><code id="code-teamlead-meeting-templates-incidents-architecture-2" class="language-text">Передача дежурства
+Дата и время: &lt;дата, время&gt; · Передаёт: &lt;имя&gt; · Принимает: &lt;имя&gt;
+Длительность: 15 минут
+Активные инциденты:
+- &lt;SEV и статус&gt; — &lt;текущее состояние&gt; — &lt;следующий шаг и владелец&gt;
+Риски и известные деградации:
+- &lt;риск&gt; — &lt;как проявляется&gt; — &lt;что делать при ухудшении&gt;
+Алерты и мониторинг:
+- &lt;шумящие или подавленные алерты и почему&gt;
+- &lt;дашборд, метрика или порог, за которым следить в первую очередь&gt;
+Контекст смены:
+- &lt;релизы, миграции, бэкфиллы и изменённые feature flags&gt;
+- &lt;истекающие сертификаты, открытые доступы, ближайшие окна работ&gt;
+- &lt;кто secondary и как с ним связаться&gt;
+Подтверждение: &lt;принимающий проверил доступы и понял контекст&gt;</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон архитектурного ревью</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">architecture-review.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-incidents-architecture-3" aria-label="Копировать код из файла architecture-review.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: architecture-review.txt"><code id="code-teamlead-meeting-templates-incidents-architecture-3" class="language-text">Архитектурное ревью
+Изменение: &lt;название&gt; · Дата: &lt;дата&gt; · Длительность: 45–60 минут
+Участники: &lt;автор, тимлид или tech lead, смежные сервисы, SRE, безопасность&gt;
+Контекст:
+- Проблема и цель: &lt;что решаем и для кого&gt;
+- Ограничения: &lt;сроки, нагрузка, совместимость, доступы&gt;
+- Что меняется: &lt;сервисы, контракты API, схема данных и очереди&gt;
+Варианты:
+1. &lt;вариант&gt; — плюсы: &lt;плюсы&gt; — минусы: &lt;минусы&gt; — стоимость и срок: &lt;стоимость и срок&gt;
+2. &lt;вариант&gt; — плюсы: &lt;плюсы&gt; — минусы: &lt;минусы&gt; — стоимость и срок: &lt;стоимость и срок&gt;
+Trade-offs:
+- &lt;что выигрываем&gt; / &lt;что теряем&gt; / &lt;какая неопределённость остаётся&gt;
+Влияние:
+- &lt;API, схема БД, миграция и план отката&gt;
+- &lt;нагрузка, наблюдаемость, дежурство и runbook&gt;
+Решение:
+- &lt;принято / на доработку / отложено&gt; — владелец: &lt;имя&gt;
+- &lt;что меняем в дизайне перед реализацией&gt;
+ADR: &lt;номер и место записи&gt; · Следующая проверка: &lt;дата и критерий&gt;</code></pre>
+  </div>
+      </div>
+      </section><section class="article-section article-section--guide" id="stakeholders" aria-labelledby="stakeholders-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">07</span>
+    <h2 class="article-section__title" id="stakeholders-title">Синк со стейкхолдерами и эскалация</h2>
+  </div>
+        <p class="article-section__lede">Синк нужен, чтобы сверить ожидания и принять решения; эскалация — чтобы подключить того, у кого есть полномочия или ресурс. Оба формата работают только с фактами и вариантами.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Синк со стейкхолдерами длится 15–30 минут раз в неделю или по договорённости. Статус лучше прислать письменно до встречи, а на встрече оставить риски, зависимости, запросы и решения. Если решения не требуется, синк можно заменить коротким обновлением.</p><p>Эскалация — это не жалоба, а разговор с тем, кто может изменить ситуацию. Приходите с фактами, двумя вариантами и рекомендацией; после встречи зафиксируйте решение, владельца и срок.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон синка со стейкхолдерами</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">stakeholder-sync.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-stakeholders-1" aria-label="Копировать код из файла stakeholder-sync.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: stakeholder-sync.txt"><code id="code-teamlead-meeting-templates-stakeholders-1" class="language-text">Синк со стейкхолдерами
+Дата: &lt;дата&gt; · Длительность: 15–30 минут
+Участники: &lt;тимлид, продукт, соседние команды, поддержка, руководитель&gt;
+Статус: &lt;что сделано, что скользит и почему&gt;
+Риски: &lt;риск — влияние — что предлагаем&gt;
+Зависимости: &lt;от кого что нужно — к какой дате — статус&gt;
+Запросы: &lt;запрос — от кого — что нужно для решения&gt;
+Решения: &lt;решение — владелец — срок&gt;
+Следующий контакт: &lt;дата и формат&gt;</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон эскалации</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">escalation-call.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-stakeholders-2" aria-label="Копировать код из файла escalation-call.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: escalation-call.txt"><code id="code-teamlead-meeting-templates-stakeholders-2" class="language-text">Эскалация
+Тема: &lt;что эскалируем&gt; · Дата: &lt;дата&gt; · Длительность: 15–30 минут
+Участники: &lt;тимлид, тот кто может решить, владелец зависимости&gt;
+Факты:
+- Что происходит: &lt;ситуация без оценок личности&gt;
+- С какого времени: &lt;дата и развитие&gt;
+- На кого влияет: &lt;клиенты, сценарии, команды и цифры&gt;
+- Чем подтверждается: &lt;метрики, инциденты, оценки и сроки&gt;
+Варианты:
+1. &lt;вариант&gt; — плюсы: &lt;плюсы&gt; — минусы: &lt;минусы&gt; — стоимость: &lt;стоимость&gt;
+2. &lt;вариант&gt; — плюсы: &lt;плюсы&gt; — минусы: &lt;минусы&gt; — стоимость: &lt;стоимость&gt;
+Рекомендация: &lt;какой вариант предлагаю и почему&gt;
+Решение: &lt;что решили&gt;
+Владелец: &lt;кто и что делает&gt;
+Срок: &lt;дата&gt; · Следующая проверка: &lt;дата&gt;</code></pre>
+  </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Правила</h3>
+        <ul class="guide-list"><li>Не обещайте сроки, которые зависят от другой команды: фиксируйте прогноз и условие, при котором он изменится.</li><li>Один стейкхолдер — один канал и один формат обновлений; не размазывайте договорённости по чатам.</li><li>Если решение вне вашей зоны, эскалируйте и явно назовите, что будет без решения.</li></ul>
+      </div>
+      </section><section class="article-section article-section--guide" id="hiring-calibration" aria-labelledby="hiring-calibration-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">08</span>
+    <h2 class="article-section__title" id="hiring-calibration-title">Hiring debrief и калибровка</h2>
+  </div>
+        <p class="article-section__lede">Эти встречи касаются людей и решений, у которых есть формальные последствия. Поэтому шаблон фиксирует только обсуждение, а финальное решение и процедуры остаются за локальными политиками и HR.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Hiring debrief идёт 30–45 минут после собеседования. Сначала каждый интервьюер фиксирует независимую оценку и evidence до обсуждения, затем группа сравнивает наблюдения, называет сомнения и принимает решение или назначает дополнительную проверку.</p><p>Калибровка занимает 60–90 минут и нужна, чтобы разные руководители понимали критерии одинаково. Сравнивайте факты и расхождения в интерпретации критериев, а не людей между собой; не превращайте её в рейтинг ради рейтинга.</p><p>Финальное решение, оформление найма, грейды и компенсации зависят от организации: согласуйте процедуру с HR и локальными политиками и не давайте обещаний, которые не в вашей зоне ответственности.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон hiring debrief</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">hiring-debrief.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-hiring-calibration-1" aria-label="Копировать код из файла hiring-debrief.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: hiring-debrief.txt"><code id="code-teamlead-meeting-templates-hiring-calibration-1" class="language-text">Hiring debrief
+Кандидат: &lt;имя или идентификатор&gt; · Роль: &lt;грейд и направление&gt;
+Дата: &lt;дата&gt; · Длительность: 30–45 минут
+Участники: &lt;интервьюеры, тимлид, HR при необходимости&gt;
+Правило: независимые оценки фиксируются до общего обсуждения
+Независимые оценки:
+- &lt;интервьюер&gt; — &lt;рекомендация&gt; — &lt;оценка по критериям&gt;
+- &lt;интервьюер&gt; — &lt;рекомендация&gt; — &lt;оценка по критериям&gt;
+Evidence по критериям:
+- &lt;критерий&gt; — &lt;наблюдение и пример из интервью&gt;
+- &lt;критерий&gt; — &lt;наблюдение и пример из интервью&gt;
+Сомнения:
+- &lt;что не удалось проверить&gt; — &lt;как проверим&gt;
+Сильные стороны: &lt;что подтверждено фактами&gt;
+Риски: &lt;что смущает и как проявится в работе&gt;
+Решение: &lt;принять / отказать / нужна дополнительная проверка&gt; — &lt;основание&gt;
+Следующий шаг: &lt;кто, что и к какому сроку&gt;</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон калибровки</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">calibration.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-meeting-templates-hiring-calibration-2" aria-label="Копировать код из файла calibration.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: calibration.txt"><code id="code-teamlead-meeting-templates-hiring-calibration-2" class="language-text">Калибровка
+Цикл: &lt;название review-цикла&gt; · Дата: &lt;дата&gt; · Длительность: 60–90 минут
+Участники: &lt;руководители и тимлиды, HR по локальной политике&gt;
+Критерии: &lt;где зафиксированы и что означают уровни&gt;
+Факты:
+- &lt;человек&gt; — &lt;результат, поведение и evidence&gt; — &lt;черновая оценка&gt;
+- &lt;человек&gt; — &lt;результат, поведение и evidence&gt; — &lt;черновая оценка&gt;
+Расхождения:
+- &lt;человек&gt; — &lt;в чём расходятся оценки и почему&gt; — &lt;что проверить&gt;
+Итоговое решение:
+- &lt;человек&gt; — &lt;оценка&gt; — &lt;обоснование&gt;
+Правила: &lt;кто принимает финальное решение и что остаётся конфиденциальным&gt;</code></pre>
+  </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Правила</h3>
+        <ul class="guide-list"><li>Оценка без примера — не evidence: фиксируйте, что именно кандидат или сотрудник сделал и в каком контексте.</li><li>Если мнения расходятся, проверьте, одинаково ли вы понимаете критерий; не переголосовывайте без аргументов.</li><li>Итог debrief не заменяет формальное решение: его подтверждает уполномоченный участник по процедуре компании.</li></ul>
+      </div>
+      </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">09</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-teamlead" data-slug="teamlead-process" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-process.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Процесс работы бэкенд-команды: от идеи до релиза</h3>
+      <p class="pattern-card__tagline">Поток работы бэкенд-команды от идеи до релиза: роли, артефакты, ритуалы, типичные узкие места и безопасное изменение процесса.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-one-on-ones" data-category="teamlead" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/teamlead-one-on-ones.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">1-on-1 с разработчиками: как разговаривать, а не отчитывать</h3>
+      <p class="pattern-card__tagline">1-on-1 — регулярный разговор о работе и росте, а не отчёт о задачах: как его готовить, вести и доводить договорённости до результата.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-incidents" data-category="teamlead" data-level="Продвинутый">
+    <a class="pattern-card__link" href="../patterns/teamlead-incidents.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Инциденты, дежурства и postmortem</h3>
+      <p class="pattern-card__tagline">Подготовка к сбою, роли в инциденте, уровни SEV, blameless postmortem и дежурства, которые не выжигают команду.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--advanced">Продвинутый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-checklist" data-category="teamlead" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/teamlead-checklist.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Чек-листы тимлида: день, неделя, месяц, квартал</h3>
+      <p class="pattern-card__tagline">Рабочий ритм тимлида: ежедневные, недельные, месячные и квартальные проверки, которые занимают минуты, а не полдня.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-stakeholders" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-stakeholders.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Стейкхолдеры и ожидания: как договариваться о результате</h3>
+      <p class="pattern-card__tagline">Стейкхолдеры ждут разного: продукт — сроков, поддержка — предсказуемых релизов, техруководство — управляемого риска, и договариваться об этом нужно заранее.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/teamlead-stakeholders.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий материал</span>
+      <strong>Стейкхолдеры и ожидания: как договариваться о результате</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/teamlead-metric-templates.html">
+      <span class="prev-next__label">Следующий материал <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Шаблоны метрик и дашбордов: как считать и настраивать</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

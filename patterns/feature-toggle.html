@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feature Toggle (Переключатель функций) — Атлас паттернов</title>
+  <meta name="description" content="Временный переключатель с типом, kill switch и сроком жизни меняет поведение системы без релиза и без вечных ветвей в коде.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Feature Toggle (Переключатель функций) — Атлас паттернов">
+  <meta property="og:description" content="Временный переключатель с типом, kill switch и сроком жизни меняет поведение системы без релиза и без вечных ветвей в коде.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Feature Toggle (Переключатель функций) — Атлас паттернов">
+  <meta name="twitter:description" content="Временный переключатель с типом, kill switch и сроком жизни меняет поведение системы без релиза и без вечных ветвей в коде.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-microservices">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html" aria-current="page">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/microservices.html" aria-current="page">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/microservices.html">Микросервисные паттерны</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Feature Toggle (Переключатель функций)</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/microservices.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="m12 7.4-5.6 8.3M12 7.4l5.6 8.3M7.4 18h9.2"/></svg>
+              <span>Микросервисные паттерны</span>
+            </a>
+            <span class="article-hero__group">Эксплуатация и эволюция</span>
+            <span class="level-pill level-pill--medium">Средний</span>
+            
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин чтения</span></span>
+          </div>
+          <h1>Feature Toggle (Переключатель функций)</h1>
+          <p class="article-hero__lede">Временный переключатель с типом, kill switch и сроком жизни меняет поведение системы без релиза и без вечных ветвей в коде.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">Feature Flags</span><span class="tag-chip">Spring Boot</span><span class="tag-chip">Эксплуатация</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="feature-toggle" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/microservices.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">8 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Флаг нужен, когда поведение должно меняться в рантайме: раскатать функцию на процент пользователей, выключить рискованный путь при инциденте, провести эксперимент или открыть доступ пилоту. Решение о включении должно быть собрано в одном месте, тогда бизнес-условия не смешиваются с техническим переключателем.</p><p>Spring Boot даёт для этого <code>@ConfigurationProperties</code> с описанием флагов и сервис принятия решений; <code>@ConditionalOnProperty</code> остаётся для статических переключателей, которые определяют состав контекста. У каждого флага есть тип и срок жизни, иначе временная конструкция превращается в постоянную бизнес-логику.</p>
+          </div>
+
+          <figure class="pattern-diagram" id="diagram" aria-labelledby="diagram-title">
+    <div class="pattern-diagram__head">
+      <div>
+        <p class="pattern-diagram__eyebrow"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Схема</span></p>
+        <h2 class="pattern-diagram__title" id="diagram-title">Флаг меняет поведение без релиза</h2>
+      </div>
+      <span class="pattern-diagram__category">Микросервисы</span>
+    </div>
+    <div class="pattern-diagram__canvas"><svg class="pattern-diagram__svg" viewBox="0 0 820 382" role="img" aria-labelledby="svg-title-feature-toggle svg-desc-feature-toggle" preserveAspectRatio="xMidYMid meet">
+    <title id="svg-title-feature-toggle">Флаг меняет поведение без релиза</title>
+    <desc id="svg-desc-feature-toggle">`FeatureFlagService` читает типизированные флаги, проверяет kill switch и срок жизни, а затем выбирает ветку. `RELEASE` открывает новую функцию, `EXPERIMENT` делит трафик; для постоянных правил нужен конфиг, а не вечная ветка.</desc>
+    <defs><marker id="arrow-feature-toggle-ink" class="diagram-marker diagram-marker--ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-feature-toggle-accent" class="diagram-marker diagram-marker--accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-feature-toggle-muted" class="diagram-marker diagram-marker--muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-feature-toggle-good" class="diagram-marker diagram-marker--good" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-feature-toggle-warn" class="diagram-marker diagram-marker--warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-feature-toggle-danger" class="diagram-marker diagram-marker--danger" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker></defs>
+    <g class="diagram-panels"></g>
+    <g class="diagram-edges"><path class="diagram-edge diagram-edge--accent" d="M 228 186 L 270 180" marker-end="url(#arrow-feature-toggle-accent)"/><path class="diagram-edge diagram-edge--ink" d="M 490 180 L 540 86" marker-end="url(#arrow-feature-toggle-ink)"/><path class="diagram-edge diagram-edge--ink" d="M 490 180 L 540 226" marker-end="url(#arrow-feature-toggle-ink)"/><path class="diagram-edge diagram-edge--muted diagram-edge--dashed" d="M 380 280 L 380 230" marker-end="url(#arrow-feature-toggle-muted)"/></g>
+    <g class="diagram-nodes"><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="28" y="146" width="200" height="80" rx="14"/>
+    
+    <text class="diagram-node__tag" x="128" y="171.1" text-anchor="middle">КЛИЕНТ</text><text class="diagram-node__title" x="128" y="188.4" text-anchor="middle" font-size="13.8">ClaimSettlementService</text><text class="diagram-node__subtitle" x="128" y="205.9" text-anchor="middle" font-size="10.9">спрашивает флаг</text>
+  </g><g class="diagram-node diagram-node--core">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="270" y="130" width="220" height="100" rx="14"/>
+    
+    <text class="diagram-node__tag" x="380" y="164.9" text-anchor="middle">РЕШЕНИЕ</text><text class="diagram-node__title" x="380" y="182.6" text-anchor="middle" font-size="14.2">FeatureFlagService</text><text class="diagram-node__subtitle" x="380" y="200.1" text-anchor="middle" font-size="10.9">on/off · тип · expiry</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <g class="diagram-node__shape diagram-node__shape--document"><path d="M 270 285 Q 270 280 275 280 L 472 280 L 490 298 L 490 327 Q 490 332 485 332 L 275 332 Q 270 332 270 327 Z"/><path class="diagram-node__fold" d="M 472 280 L 472 298 L 490 298"/></g>
+    
+    <text class="diagram-node__tag" x="380" y="290.9" text-anchor="middle">ФЛАГИ</text><text class="diagram-node__title" x="380" y="308.6" text-anchor="middle" font-size="14.2">application.yml</text><text class="diagram-node__subtitle" x="380" y="326.1" text-anchor="middle" font-size="10.9">typed config</text>
+  </g><g class="diagram-node diagram-node--muted">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="540" y="50" width="230" height="72" rx="14"/>
+    
+    <text class="diagram-node__tag" x="655" y="70.9" text-anchor="middle">OFF</text><text class="diagram-node__title" x="655" y="88.6" text-anchor="middle" font-size="14.2">Старый расчёт</text><text class="diagram-node__subtitle" x="655" y="106.1" text-anchor="middle" font-size="10.9">legacy</text>
+  </g><g class="diagram-node diagram-node--accent">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="540" y="190" width="230" height="72" rx="14"/>
+    
+    <text class="diagram-node__tag" x="655" y="210.9" text-anchor="middle">ON</text><text class="diagram-node__title" x="655" y="228.6" text-anchor="middle" font-size="14.2">Новый расчёт</text><text class="diagram-node__subtitle" x="655" y="246.1" text-anchor="middle" font-size="10.9">rollout</text>
+  </g></g>
+    <g class="diagram-edge-labels"><text class="diagram-edge-label" x="249" y="183" text-anchor="middle"><tspan x="249" dy="0">флаг</tspan></text><text class="diagram-edge-label" x="515" y="133" text-anchor="middle"><tspan x="515" dy="0">off</tspan></text><text class="diagram-edge-label" x="515" y="203" text-anchor="middle"><tspan x="515" dy="0">on</tspan></text><text class="diagram-edge-label" x="380" y="255" text-anchor="middle"><tspan x="380" dy="0">читает</tspan></text></g>
+    <g class="diagram-texts"></g>
+  </svg></div>
+    <figcaption class="pattern-diagram__caption"><code>FeatureFlagService</code> читает типизированные флаги, проверяет kill switch и срок жизни, а затем выбирает ветку. <code>RELEASE</code> открывает новую функцию, <code>EXPERIMENT</code> делит трафик; для постоянных правил нужен конфиг, а не вечная ветка.</figcaption>
+  </figure>
+
+          
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>Страховая компания выпускает автозачёт мелких убытков. Сначала его включают для нескольких филиалов, потом для всех онлайн-обращений. В первой версии флаги лежат в <code>application.yml</code>, разбираются строками и смешиваются с условиями по сумме убытка и признакам фрода. Когда пилот расширяют, приходится менять код и ждать релиза, а выключить функцию в пятницу вечером можно только откатом на предыдущую версию.</p><p>Через несколько релизов в одном <code>if</code> уже невозможно отличить постоянное бизнес-правило от временного переключателя. Флагов становится больше, часть из них никто не решается удалить, а разные инстансы читают разную конфигурацию. Инцидент с автозачётом превращается в перебор веток, а не в одно действие.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>Чтобы выключить рискованную функцию, нужно пересобрать и перезапустить сервисы.</li><li>Пилотные филиалы перечислены строкой в конфигурации, и опечатка незаметно меняет аудиторию.</li><li>Условия флага и бизнес-правила записаны в одном <code>if</code>, поэтому непонятно, что можно удалить после раскатки.</li><li>Флаг, включённый полгода назад, никто не помнит как выключить, но он продолжает влиять на расчёты.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Флаг как часть бизнес-условия</h3>
+            <p class="article-section__lede">Решение о включении читается из <code>Environment</code> и смешивается с проверками суммы и фрода; пилотные филиалы заданы строкой, срок жизни и kill switch отсутствуют.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">ClaimSettlementService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-feature-toggle-bad" aria-label="Копировать код из файла ClaimSettlementService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: ClaimSettlementService.java"><code id="code-feature-toggle-bad" class="language-java">package com.example.insurance.claims;
+
+import java.math.BigDecimal;
+import org.springframework.core.env.Environment;
+import org.springframework.stereotype.Service;
+
+@Service
+public class ClaimSettlementService {
+
+    private final ClaimRepository claims;
+    private final AutoSettlementEngine engine;
+    private final ManualReviewQueue reviewQueue;
+    private final Environment environment;
+
+    public ClaimSettlementService(ClaimRepository claims, AutoSettlementEngine engine,
+                                  ManualReviewQueue reviewQueue, Environment environment) {
+        this.claims = claims;
+        this.engine = engine;
+        this.reviewQueue = reviewQueue;
+        this.environment = environment;
+    }
+
+    public SettlementResult settle(Claim claim) {
+        boolean autoSettlement =
+                environment.getProperty(&quot;features.auto-settlement&quot;, Boolean.class, false);
+        boolean pilotBranch = environment
+                .getProperty(&quot;features.auto-settlement.branches&quot;, &quot;&quot;)
+                .contains(claim.branchId());
+        boolean smallClaim = claim.amount().compareTo(new BigDecimal(&quot;50000&quot;)) &lt;= 0;
+        if (autoSettlement &amp;&amp; (pilotBranch || smallClaim) &amp;&amp; !claim.hasFraudSignals()) {
+            SettlementResult result = engine.settle(claim);
+            claims.save(claim.withResult(result));
+            return result;
+        }
+        reviewQueue.enqueue(claim);
+        return SettlementResult.manual(claim.id());
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Флаг смешан с правилом</strong>
+          <p>Сумма убытка, признаки фрода и пилотные филиалы находятся в одном условии с переключателем. После раскатки нельзя понять, что относится к временной функции, а что — к постоянной политике, и удалить флаг без риска для расчётов невозможно.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Включение равно рестарту</strong>
+          <p>Значения из <code>Environment</code> заданы окружением и не меняются на лету: у функции нет рантайм-переключения и kill switch. В инциденте команда вынуждена делать релиз, хотя достаточно было бы изменить один флаг.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Пилот задан строкой</strong>
+          <p>Список филиалов парсится через <code>contains</code>: нет типизированного allowlist, процента раскатки и эксперимента. Опечатка в идентификаторе молча исключает филиал, а по логам нельзя восстановить, кто видел новую функцию.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Флаги бессмертны</strong>
+          <p>У переключателя нет типа, TTL и владельца, поэтому старые ветки копятся годами. Каждая следующая раскатка добавляет условия, и стоимость удаления флага растёт быстрее его пользы.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <h3 class="case-title">Типизированные флаги и сервис решений</h3>
+    <div class="article-prose">
+      <p>Решение принимает <code>FeatureFlagService</code>: он читает типизированный <code>@ConfigurationProperties</code> с картой флагов, проверяет включённость, kill switch и срок жизни, а затем применяет правило типа. Для <code>RELEASE</code> и <code>EXPERIMENT</code> действует процентная раскатка по детерминированному бакету, <code>PERMISSION</code> сверяется с allowlist, <code>OPS</code> возвращает состояние операционного выключателя; бизнес-условия вроде суммы убытка и фрода в этот код не попадают.</p><p><code>@ConditionalOnProperty</code> здесь не используется для per-request переключателей: он читается при создании контекста и подходит только для флагов, меняющих состав бинов. Обычный флаг временный: после <code>expires-at</code> сервис считает его выключенным, а чистка флага — это удаление записи, устаревшей ветки и её тестов; иначе переключатель становится постоянной бизнес-логикой. <code>ClaimSettlementService</code> теперь спрашивает решение у <code>FeatureFlagService</code> и не читает <code>Environment</code>; чтобы флаг менялся без рестарта, его источник должен быть общим и обновляемым — Spring Cloud Config с refresh, БД или внешний feature-flag сервис.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.x</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">FeatureFlags.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-feature-toggle-spring-0" aria-label="Копировать код из файла FeatureFlags.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): FeatureFlags.java"><code id="code-feature-toggle-spring-0" class="language-java">package com.example.insurance.claims.flags;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+@Component
+@ConfigurationProperties(prefix = &quot;features&quot;)
+public class FeatureFlags {
+
+    private final Map&lt;String, Toggle&gt; toggles = new HashMap&lt;&gt;();
+    private final Map&lt;String, Boolean&gt; killSwitches = new HashMap&lt;&gt;();
+
+    public Map&lt;String, Toggle&gt; getToggles() { return toggles; }
+    public Map&lt;String, Boolean&gt; getKillSwitches() { return killSwitches; }
+
+    public record Toggle(ToggleType type, boolean enabled, int rolloutPercent,
+                         Instant expiresAt, Set&lt;String&gt; allowlist) {
+        public Toggle {
+            type = type == null ? ToggleType.RELEASE : type;
+            allowlist = allowlist == null ? Set.of() : Set.copyOf(allowlist);
+        }
+    }
+
+    public enum ToggleType { RELEASE, OPS, EXPERIMENT, PERMISSION }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">FeatureFlagService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-feature-toggle-spring-1" aria-label="Копировать код из файла FeatureFlagService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): FeatureFlagService.java"><code id="code-feature-toggle-spring-1" class="language-java">package com.example.insurance.claims.flags;
+
+import java.time.Instant;
+import java.util.Objects;
+import org.springframework.stereotype.Service;
+
+@Service
+public class FeatureFlagService {
+
+    private final FeatureFlags flags;
+
+    public FeatureFlagService(FeatureFlags flags) {
+        this.flags = flags;
+    }
+
+    public boolean isEnabled(String name, String subjectId) {
+        FeatureFlags.Toggle toggle = flags.getToggles().get(name);
+        if (toggle == null || !toggle.enabled()) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(flags.getKillSwitches().get(name))) {
+            return false;
+        }
+        if (toggle.expiresAt() != null &amp;&amp; Instant.now().isAfter(toggle.expiresAt())) {
+            return false;
+        }
+        return switch (toggle.type()) {
+            case OPS -&gt; true;
+            case PERMISSION -&gt; toggle.allowlist().contains(subjectId);
+            case RELEASE, EXPERIMENT -&gt; bucket(name, subjectId) &lt; toggle.rolloutPercent();
+        };
+    }
+
+    private int bucket(String name, String subjectId) {
+        return Math.floorMod(Objects.hash(name, subjectId), 100);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">ClaimSettlementService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-feature-toggle-spring-2" aria-label="Копировать код из файла ClaimSettlementService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): ClaimSettlementService.java"><code id="code-feature-toggle-spring-2" class="language-java">package com.example.insurance.claims;
+
+import com.example.insurance.claims.flags.FeatureFlagService;
+import java.math.BigDecimal;
+import org.springframework.stereotype.Service;
+
+@Service
+public class ClaimSettlementService {
+    private static final BigDecimal AUTO_SETTLEMENT_LIMIT = new BigDecimal(&quot;50000&quot;);
+
+    private final ClaimRepository claims;
+    private final AutoSettlementEngine engine;
+    private final ManualReviewQueue reviewQueue;
+    private final FeatureFlagService flags;
+
+    public ClaimSettlementService(ClaimRepository claims, AutoSettlementEngine engine,
+                                  ManualReviewQueue reviewQueue, FeatureFlagService flags) {
+        this.claims = claims;
+        this.engine = engine;
+        this.reviewQueue = reviewQueue;
+        this.flags = flags;
+    }
+
+    public SettlementResult settle(Claim claim) {
+        boolean autoSettlement = flags.isEnabled(&quot;claims-auto-settlement&quot;, claim.id().toString());
+        boolean pilotBranch = flags.isEnabled(&quot;claims-pilot-branches&quot;, claim.branchId());
+        boolean smallClaim = claim.amount().compareTo(AUTO_SETTLEMENT_LIMIT) &lt;= 0;
+        if (autoSettlement &amp;&amp; (pilotBranch || smallClaim) &amp;&amp; !claim.hasFraudSignals()) {
+            SettlementResult result = engine.settle(claim);
+            claims.save(claim.withResult(result));
+            return result;
+        }
+        reviewQueue.enqueue(claim);
+        return SettlementResult.manual(claim.id());
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">application.yml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-feature-toggle-spring-3" aria-label="Копировать код из файла application.yml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): application.yml"><code id="code-feature-toggle-spring-3" class="language-yaml">features:
+  kill-switches:
+    claims-auto-settlement: false
+  toggles:
+    claims-auto-settlement:
+      type: RELEASE
+      enabled: true
+      rollout-percent: 15
+      expires-at: 2027-03-31T00:00:00Z
+    claims-document-upload:
+      type: EXPERIMENT
+      enabled: true
+      rollout-percent: 50
+    claims-pilot-branches:
+      type: PERMISSION
+      enabled: true
+      allowlist: [branch-101, branch-207]
+    claims-export:
+      type: OPS
+      enabled: false</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Тип задаёт правило</strong>
+          <p><code>RELEASE</code> включает функцию по проценту аудитории, <code>EXPERIMENT</code> использует тот же стабильный бакет для сравнения групп, <code>PERMISSION</code> пускает только из allowlist, а <code>OPS</code> — ручной операционный выключатель. Один boolean не передаёт эти различия, поэтому тип должен быть частью описания флага.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Kill switch и TTL</strong>
+          <p>Kill switch проверяется раньше типа и процента, поэтому выключает функцию независимо от раскатки; отдельная карта <code>kill-switches</code> позволяет менять его без правки условия флага. <code>expires-at</code> делает просроченный флаг выключенным по умолчанию, а удаление записи и старой ветки кода должно попасть в регулярный обзор, иначе TTL лишь маскирует вечную логику.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Детерминированный бакет</strong>
+          <p>Бакет считается как хеш от имени флага и субъекта: один и тот же пользователь стабильно попадает в одну группу, а увеличение процента только добавляет новых участников. Субъект должен быть устойчивым — идентификатор клиента или филиала, а не случайное значение запроса; при смене имени флага аудитория пересчитывается.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Статический или динамический</strong>
+          <p><code>@ConditionalOnProperty</code> проверяется при создании ApplicationContext и подходит для флагов, которые включают бин, интеграцию или профиль на старте; per-request поведение так не переключить. Для динамических решений нужен сервис с общим источником конфигурации, иначе разные инстансы будут принимать разные решения.</p>
+        </div>
+      </li></ul>
+    </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Функция готова, но её нужно включать постепенно по аудитории и быстро выключать без релиза.</li><li>Нужен эксперимент или пилот для отдельных филиалов и клиентов с измерением результата.</li><li>Есть операционный риск или внешний провайдер, и на время миграции нужен kill switch.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>Постоянные различия между тарифами и регионами — это бизнес-правила или права доступа, а не временные флаги.</li><li>Флаг должен менять состав бинов или схему данных на старте: для этого нужны конфигурация и релиз, а не рантайм-переключатель.</li><li>В команде нет процесса удаления флагов: через полгода ветвления станут нечитаемыми.</li><li>Нет общего источника конфигурации и наблюдаемости за решениями: инстансы будут расходиться, а инцидент станет невоспроизводимым.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Функцию можно выключить без деплоя, особенно если у неё есть отдельный kill switch.</li><li>Раскатка на процент аудитории и эксперименты не требуют нескольких кодовых баз.</li><li>Доступ пилотным филиалам и клиентам выдаётся точечно и измеряется отдельно.</li><li>Тип флага и TTL делают его временным артефактом, который проще удалить после раскатки.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Каждый флаг добавляет ветку, которую нужно тестировать и удалять; сочетание флагов быстро усложняет поведение.</li><li>Распределённые решения требуют согласованной конфигурации и мониторинга, иначе разные инстансы видят разные значения.</li><li>Без дисциплины TTL и обзора флаги превращаются в неявную бизнес-логику.</li><li>Чтение флагов в горячем пути требует кэша или локальной копии; внешняя система флагов становится ещё одной зависимостью.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-microservices" data-slug="strangler-fig" data-category="microservices" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/strangler-fig.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Strangler Fig (Душитель)</h3>
+      <p class="pattern-card__tagline">Фасад направляет читателей в старый или новый сервис по стабильному ключу, и монолит уступает место частями.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-microservices" data-slug="config-server" data-category="microservices" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/config-server.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Config Server (Сервер конфигурации)</h3>
+      <p class="pattern-card__tagline">Spring Cloud Config Server отдаёт сервисам настройки из одного репозитория, а <code>@RefreshScope</code> применяет изменения без пересборки и рестарта.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-microservices" data-slug="circuit-breaker" data-category="microservices" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/circuit-breaker.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Микросервисы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Circuit Breaker (Предохранитель)</h3>
+      <p class="pattern-card__tagline">Предохранитель перестаёт звать упавшую зависимость, пока она восстанавливается, и не даёт её сбою забрать с собой остальные функции сервиса.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>6 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/strangler-fig.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий разбор</span>
+      <strong>Strangler Fig (Душитель)</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/distributed-tracing.html">
+      <span class="prev-next__label">Следующий разбор <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Distributed Tracing (Распределённая трассировка)</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

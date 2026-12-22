@@ -1,0 +1,1291 @@
+[
+  {
+    "slug": "dry",
+    "tagline": "Общее правило должно жить в одном месте: иначе правки расползаются по сервисам, а поведение расходится.",
+    "summary": [
+      "DRY (Don't Repeat Yourself) — это не про буквальное отсутствие одинаковых строк, а про единственный источник истины для каждого знания. Когда один и тот же расчёт НДС и набор проверок живёт в нескольких сервисах, любая правка превращается в охоту за копиями, а забытая копия даёт расхождение, которое замечают только при сверке документов. Цена дублирования проявляется не в момент копирования, а в момент следующего изменения.",
+      "В доменном приложении на Java и Spring Boot общее правило удобно держать в небольшом неизменяемом компоненте рядом с моделью, а не в утилитарном классе «на всё». При этом DRY не требует немедленной абстракции: одинаковый код с разными причинами изменения — это не дублирование знания, а разные правила, которые совпали случайно."
+    ],
+    "tags": [
+      "Принципы",
+      "DRY",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "В учётном контуре платформы фриланса счета, корректировочные документы и отчёты считают НДС независимо друг от друга. Формула выглядит простой, поэтому её копируют целиком вместе с проверкой реквизитов; через несколько месяцев копии расходятся по округлению и условиям применения ставки.",
+        "Дефект обнаруживается не компилятором, а сверкой с бухгалтерией: суммы в счёте и корректировке по одной сделке перестают сходиться, а понять, какая версия правила правильная, уже невозможно."
+      ],
+      "symptoms": [
+        "Исправление налоговой ставки требует правок в нескольких сервисах, и один из них регулярно забывают.",
+        "Счёт и корректировочный документ по одной сделке дают разные суммы НДС.",
+        "Юнит-тесты проверяют расчёт в каждом сервисе по отдельности и не ловят расхождение.",
+        "Новый отчёт копирует формулу из соседнего класса, потому что переиспользовать нечего."
+      ]
+    },
+    "bad": {
+      "title": "Расчёт НДС, скопированный в каждый документ",
+      "description": "Два сервиса содержат почти одинаковый расчёт НДС и проверку реквизитов, но уже разошлись в округлении и полноте проверок. Каждая копия выглядит рабочей, пока документы не начинают сверять между собой.",
+      "filename": "InvoiceService.java",
+      "language": "java",
+      "code": "package billing.invoice;\n\nimport java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class InvoiceService {\n    private final InvoiceRepository repository;\n\n    public InvoiceService(InvoiceRepository repository) {\n        this.repository = repository;\n    }\n\n    public Invoice issue(InvoiceDraft draft) {\n        if (draft.counterpartyInn() == null || draft.counterpartyInn().isBlank()) {\n            throw new IllegalArgumentException(\"ИНН контрагента обязателен\");\n        }\n        BigDecimal vat = draft.amount().multiply(draft.vatRate())\n                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);\n        return repository.save(new Invoice(draft.number(), draft.amount(), vat, draft.counterpartyInn()));\n    }\n}\n\n@Service\nclass CreditNoteService {\n    private final CreditNoteRepository repository;\n\n    CreditNoteService(CreditNoteRepository repository) {\n        this.repository = repository;\n    }\n\n    public CreditNote issue(CreditNoteDraft draft) {\n        BigDecimal vat = draft.amount().multiply(draft.vatRate())\n                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_EVEN);\n        return repository.save(new CreditNote(draft.number(), draft.amount(), vat, draft.counterpartyInn()));\n    }\n}",
+      "problems": [
+        {
+          "title": "Копии уже разошлись",
+          "text": "`CreditNoteService` использует другое округление и не проверяет ИНН: формально это копия, а фактически другое правило. Следующее изменение ставки или льготы снова придётся делать дважды, и расхождение будет расти."
+        },
+        {
+          "title": "Правка не доходит до копии",
+          "text": "Компилятор не знает, что два блока должны меняться синхронно. Исправление ошибки в `InvoiceService` оставляет `CreditNoteService` со старым поведением, и это замечают только при сверке документов."
+        },
+        {
+          "title": "Тесты не ловят дублирование",
+          "text": "У каждого сервиса свои тесты и свои ожидания; расхождение проявляется только тогда, когда счёт и корректировка по одной сделке встречаются в одном отчёте."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Правило — один раз, в доменном компоненте",
+      "description": [
+        "Вычисление НДС и проверку реквизитов перенесли в `BillingPolicy`, который используют оба сервиса. Сервисы по-прежнему отвечают за сценарий и сохранение, но больше не хранят собственную версию налогового правила: оно меняется в одном месте и одинаково применяется к счёту и корректировке.",
+        "`BillingPolicy` — не «утилита» и не «менеджер», а компонент конкретного правила. Его API знает только о сумме, ставке и реквизитах документа — ничего о хранении, HTTP или других сценариях."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "BillingPolicy.java",
+          "language": "java",
+          "code": "package billing.domain;\n\nimport java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport org.springframework.stereotype.Component;\n\n@Component\npublic class BillingPolicy {\n    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);\n\n    public void validate(String inn, BigDecimal amount, BigDecimal vatRate) {\n        if (inn == null || inn.isBlank()) {\n            throw new IllegalArgumentException(\"ИНН контрагента обязателен\");\n        }\n        if (amount == null || amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма документа должна быть положительной\");\n        }\n        if (vatRate == null || vatRate.signum() < 0) {\n            throw new IllegalArgumentException(\"Ставка НДС не может быть отрицательной\");\n        }\n    }\n\n    public BigDecimal vat(BigDecimal amount, BigDecimal vatRate) {\n        return amount.multiply(vatRate)\n                .divide(HUNDRED, 2, RoundingMode.HALF_UP);\n    }\n}"
+        },
+        {
+          "filename": "InvoiceService.java",
+          "language": "java",
+          "code": "package billing.invoice;\n\nimport billing.domain.BillingPolicy;\nimport java.math.BigDecimal;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class InvoiceService {\n    private final InvoiceRepository repository;\n    private final BillingPolicy policy;\n\n    public InvoiceService(InvoiceRepository repository, BillingPolicy policy) {\n        this.repository = repository;\n        this.policy = policy;\n    }\n\n    public Invoice issue(InvoiceDraft draft) {\n        policy.validate(draft.counterpartyInn(), draft.amount(), draft.vatRate());\n        BigDecimal vat = policy.vat(draft.amount(), draft.vatRate());\n        return repository.save(new Invoice(draft.number(), draft.amount(), vat, draft.counterpartyInn()));\n    }\n}"
+        },
+        {
+          "filename": "CreditNoteService.java",
+          "language": "java",
+          "code": "package billing.creditnote;\n\nimport billing.domain.BillingPolicy;\nimport java.math.BigDecimal;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class CreditNoteService {\n    private final CreditNoteRepository repository;\n    private final BillingPolicy policy;\n\n    public CreditNoteService(CreditNoteRepository repository, BillingPolicy policy) {\n        this.repository = repository;\n        this.policy = policy;\n    }\n\n    public CreditNote issue(CreditNoteDraft draft) {\n        policy.validate(draft.counterpartyInn(), draft.amount(), draft.vatRate());\n        BigDecimal vat = policy.vat(draft.amount(), draft.vatRate());\n        return repository.save(new CreditNote(draft.number(), draft.amount(), vat, draft.counterpartyInn()));\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Единая точка изменения",
+          "text": "Ставка, округление и минимальные проверки меняются в `BillingPolicy`; оба сервиса вызывают один и тот же метод, поэтому суммы документов совпадают по построению."
+        },
+        {
+          "title": "Граница знания",
+          "text": "Компонент знает про реквизиты и НДС, но не про сохранение и HTTP. Благодаря этому его можно тестировать как обычное правило, без Spring-контекста и базы."
+        },
+        {
+          "title": "Одинаковая структура — не дублирование",
+          "text": "Сервисы остались похожими по форме, но их сценарии и причины изменения различаются. DRY касается повторяющегося знания, а не совпадения последовательности вызовов."
+        },
+        {
+          "title": "Spring управляет компонентом",
+          "text": "`BillingPolicy` — обычный бин, который сервисы получают через конструктор; дополнительная конфигурация не нужна, потому что у компонента нет внешних ресурсов."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Одно бизнес-правило — расчёт, проверка или формат — реально используется в двух и более сценариях и должно меняться синхронно.",
+      "Копии уже начали расходиться, или изменение правила требует правок в нескольких местах.",
+      "Правило имеет ясные границы и может быть названо без слова «Manager»: НДС, лимит, допустимый переход состояния.",
+      "Тесты должны фиксировать одно поведение, а не несколько его версий."
+    ],
+    "whenNotToUse": [
+      "Совпадение кода случайно: два разных правила выглядят одинаково сегодня, но меняются по разным причинам.",
+      "Абстракция вынуждает передавать флаги и контекст «на будущее», потому что общего правила ещё нет.",
+      "Речь о двух строках форматирования или одном getter — копия дешевле и понятнее общей утилиты.",
+      "Разные команды и релизные циклы: общий модуль потребует координации и создаст связность там, где её не было."
+    ],
+    "pros": [
+      "Изменение правила требует одной правки и одного теста, а не сверки копий в разных сервисах.",
+      "Поведение счетов, корректировок и отчётов сходится по построению.",
+      "Общее правило получает явное имя и место в доменной модели, а значит — место для обсуждения и ревью.",
+      "Ошибки исправляются один раз и не воспроизводятся в забытом сервисе."
+    ],
+    "cons": [
+      "Неправильно выделенная абстракция связывает несвязанные сценарии и делает изменения дороже.",
+      "Появляется дополнительный компонент с собственным API, который нужно понимать и поддерживать.",
+      "Преждевременное обобщение может скрыть различия между правилами, которые должны эволюционировать независимо.",
+      "DRY не отменяет похожей структуры сервисов: одинаковые последовательности вызовов остаются, и это нормально."
+    ],
+    "related": [
+      "single-responsibility",
+      "yagni",
+      "kiss",
+      "separation-of-concerns"
+    ],
+    "plainSolution": {
+      "title": "Одно правило НДС на счёт и корректировку",
+      "description": [
+        "НДС и проверка реквизитов вынесены в `BillingPolicy` — обычный класс без аннотаций. `InvoiceService` и `CreditNoteService` получают один и тот же экземпляр через конструктор; в `main` видно, что политика создаётся один раз и передаётся обоим сценариям.",
+        "Сервисы по-прежнему отвечают за свой сценарий и хранение (в примере — список в памяти), но не держат собственной версии правила. Сравнение НДС в `main` показывает, что знание не продублировано: расхождение между счётом и корректировкой становится невозможным по построению."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "BillingPolicy.java",
+          "language": "java",
+          "code": "package billing;\n\nimport java.math.BigDecimal;\nimport java.math.RoundingMode;\n\npublic final class BillingPolicy {\n    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);\n\n    public void validate(String inn, BigDecimal amount, BigDecimal vatRate) {\n        if (inn == null || inn.isBlank()) {\n            throw new IllegalArgumentException(\"ИНН контрагента обязателен\");\n        }\n        if (amount == null || amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма документа должна быть положительной\");\n        }\n        if (vatRate == null || vatRate.signum() < 0) {\n            throw new IllegalArgumentException(\"Ставка НДС не может быть отрицательной\");\n        }\n    }\n\n    public BigDecimal vat(BigDecimal amount, BigDecimal vatRate) {\n        return amount.multiply(vatRate)\n                .divide(HUNDRED, 2, RoundingMode.HALF_UP);\n    }\n}"
+        },
+        {
+          "filename": "InvoiceService.java",
+          "language": "java",
+          "code": "package billing;\n\nimport java.math.BigDecimal;\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic final class InvoiceService {\n    private final BillingPolicy policy;\n    private final List<Invoice> issued = new ArrayList<>();\n\n    public InvoiceService(BillingPolicy policy) {\n        this.policy = policy;\n    }\n\n    public Invoice issue(String number, String inn, BigDecimal amount, BigDecimal vatRate) {\n        policy.validate(inn, amount, vatRate);\n        Invoice invoice = new Invoice(number, inn, amount, policy.vat(amount, vatRate));\n        issued.add(invoice);\n        return invoice;\n    }\n\n    public List<Invoice> issued() {\n        return List.copyOf(issued);\n    }\n\n    public record Invoice(String number, String inn, BigDecimal amount, BigDecimal vat) {\n    }\n}"
+        },
+        {
+          "filename": "CreditNoteService.java",
+          "language": "java",
+          "code": "package billing;\n\nimport java.math.BigDecimal;\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic final class CreditNoteService {\n    private final BillingPolicy policy;\n    private final List<CreditNote> issued = new ArrayList<>();\n\n    public CreditNoteService(BillingPolicy policy) {\n        this.policy = policy;\n    }\n\n    public CreditNote issue(String number, String inn, BigDecimal amount, BigDecimal vatRate) {\n        policy.validate(inn, amount, vatRate);\n        CreditNote creditNote = new CreditNote(number, inn, amount, policy.vat(amount, vatRate));\n        issued.add(creditNote);\n        return creditNote;\n    }\n\n    public List<CreditNote> issued() {\n        return List.copyOf(issued);\n    }\n\n    public record CreditNote(String number, String inn, BigDecimal amount, BigDecimal vat) {\n    }\n}"
+        },
+        {
+          "filename": "BillingApplication.java",
+          "language": "java",
+          "code": "package billing;\n\nimport java.math.BigDecimal;\n\npublic final class BillingApplication {\n    public static void main(String[] args) {\n        BillingPolicy policy = new BillingPolicy();\n        InvoiceService invoices = new InvoiceService(policy);\n        CreditNoteService creditNotes = new CreditNoteService(policy);\n\n        InvoiceService.Invoice invoice = invoices.issue(\n                \"СЧ-101\", \"7701234567\", new BigDecimal(\"120000.00\"), new BigDecimal(\"20\"));\n        CreditNoteService.CreditNote creditNote = creditNotes.issue(\n                \"КСФ-101\", \"7701234567\", new BigDecimal(\"120000.00\"), new BigDecimal(\"20\"));\n\n        if (invoice.vat().compareTo(creditNote.vat()) != 0) {\n            throw new IllegalStateException(\"НДС в счёте и корректировке разошёлся\");\n        }\n        System.out.printf(\"НДС счёта: %s, НДС корректировки: %s%n\",\n                invoice.vat(), creditNote.vat());\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Единое место изменения",
+          "text": "Ставка, округление и минимальные проверки меняются в `BillingPolicy`; оба сервиса вызывают один и тот же метод, поэтому суммы НДС совпадают."
+        },
+        {
+          "title": "Один экземпляр на все сценарии",
+          "text": "В `main` политика создаётся один раз и передаётся в оба конструктора; без контейнера это видимая строка кода, а не результат сканирования."
+        },
+        {
+          "title": "Совпадение формы — не дублирование",
+          "text": "Сервисы похожи, но их сценарии и причины изменения разные; DRY касается повторяющегося знания, а не последовательности вызовов."
+        },
+        {
+          "title": "Цена — явная передача",
+          "text": "Новый сервис, которому нужен НДС, должен получить политику в конструкторе; забыть это нельзя, потому что иначе код не скомпилируется."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "kiss",
+    "tagline": "Простое правило не нуждается в движке: чем меньше абстракций, тем проще понять и изменить код.",
+    "summary": [
+      "KISS (Keep It Simple, Stupid) — напоминание, что сложность решения должна быть соразмерна задаче. Универсальный движок с реестром правил и контекстом трудно читать, дорого тестировать и легко принять за требование бизнеса, хотя за ним стоит одна формула скидки.",
+      "В Spring Boot простота достигается не отсутствием структуры, а минимально достаточной: сервис с конструкторным внедрением, явный метод и понятное имя обычно лучше, чем набор обобщений «на вырост». Сложность стоит добавлять, когда появляется реальное правило, а не когда она кажется признаком профессионализма."
+    ],
+    "tags": [
+      "Принципы",
+      "KISS",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "У конференции одна скидка — 15 % при покупке билета минимум за 30 дней до события. Для неё завели универсальный движок: интерфейс правила, реестр, контекст расчёта, результат с перечнем применённых правил. Чтобы объяснить менеджеру, почему билет стоит дешевле, приходится проходить через четыре класса.",
+        "Движок не содержит явной ошибки, но требует больше кода, тестов и внимания, чем сама формула. Его абстракции выглядят как требование бизнеса и переживают момент, когда скидку меняют или отменяют: удалить их сложнее, чем добавить."
+      ],
+      "symptoms": [
+        "Формула скидки занимает меньше строк, чем инфраструктура вокруг неё.",
+        "Чтобы изменить процент, нужно понимать, как устроены правила, условия и контекст.",
+        "Разработчики обходят движок и добавляют новые условия прямо в контроллер.",
+        "Тесты проверяют комбинации правил, которых в продукте нет."
+      ]
+    },
+    "bad": {
+      "title": "Движок правил для одной скидки",
+      "description": "Для скидки раннего бронирования написан универсальный вычислитель с реестром правил и подробным результатом. В продукте реализовано одно правило, а код уже готов к десяткам акций.",
+      "filename": "DiscountEngine.java",
+      "language": "java",
+      "code": "package tickets.pricing;\n\nimport java.math.BigDecimal;\nimport java.util.ArrayList;\nimport java.util.LinkedHashMap;\nimport java.util.List;\nimport java.util.Map;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class DiscountEngine {\n    private final Map<String, DiscountRule> rules = new LinkedHashMap<>();\n\n    public DiscountEngine(List<DiscountRule> discoveredRules) {\n        for (DiscountRule rule : discoveredRules) {\n            rules.put(rule.code(), rule);\n        }\n    }\n\n    public DiscountResult calculate(TicketOrder order) {\n        RuleContext context = RuleContext.from(order);\n        BigDecimal total = BigDecimal.ZERO;\n        List<String> applied = new ArrayList<>();\n        for (DiscountRule rule : rules.values()) {\n            if (!rule.supports(context)) {\n                continue;\n            }\n            total = total.add(rule.apply(context));\n            applied.add(rule.code());\n        }\n        return new DiscountResult(total, List.copyOf(applied));\n    }\n}",
+      "problems": [
+        {
+          "title": "Инфраструктура больше правила",
+          "text": "Чтобы понять, почему билет дешевле, нужно прочитать движок, контекст и реализацию единственного правила. Читатель тратит время на механику, которая не меняет результат."
+        },
+        {
+          "title": "Тесты поддерживают несуществующие сценарии",
+          "text": "Движок допускает комбинации правил и аудит применённых скидок, которых в продукте нет; тестов и документации становится больше, чем у самой акции."
+        },
+        {
+          "title": "Изменение требует понимания движка",
+          "text": "Правка процента или срока неочевидна: нужно найти реализацию правила, проверить контекст и убедиться, что движок всё ещё складывает значения в нужном порядке."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Явная формула вместо движка",
+      "description": [
+        "Правило раннего бронирования выражено обычным условием в сервисе: проверить срок, вычесть процент и округлить сумму. Код читается сверху вниз, тестируется одним юнит-тестом и не требует знания терминологии движка.",
+        "Spring здесь даёт только то, что нужно: бин-сервис, конструкторное внедрение репозитория и понятный публичный метод. Если появится вторая независимая акция, тогда и будет видно, какую общность выделять."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "TicketPricingService.java",
+          "language": "java",
+          "code": "package tickets.pricing;\n\nimport java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.time.LocalDate;\nimport java.time.temporal.ChronoUnit;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class TicketPricingService {\n    private static final BigDecimal EARLY_BIRD_DISCOUNT = new BigDecimal(\"0.15\");\n    private static final int EARLY_BIRD_MIN_DAYS = 30;\n\n    private final TicketRepository tickets;\n\n    public TicketPricingService(TicketRepository tickets) {\n        this.tickets = tickets;\n    }\n\n    public BigDecimal priceFor(long ticketId, LocalDate purchaseDate) {\n        Ticket ticket = tickets.findById(ticketId)\n                .orElseThrow(() -> new TicketNotFoundException(ticketId));\n        BigDecimal price = ticket.price();\n        long daysBeforeEvent = ChronoUnit.DAYS.between(purchaseDate, ticket.eventDate());\n        if (daysBeforeEvent < EARLY_BIRD_MIN_DAYS) {\n            return price.setScale(2, RoundingMode.HALF_UP);\n        }\n        BigDecimal discount = price.multiply(EARLY_BIRD_DISCOUNT)\n                .setScale(2, RoundingMode.HALF_UP);\n        return price.subtract(discount).setScale(2, RoundingMode.HALF_UP);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Сценарий виден целиком",
+          "text": "`priceFor` последовательно показывает загрузку билета, проверку срока, расчёт скидки и округление; нет слоя правил, который надо отдельно знать, чтобы понять результат."
+        },
+        {
+          "title": "Spring без лишних слоёв",
+          "text": "`@Service` и конструкторное внедрение репозитория дают рабочий бин; отдельный движок, реестр или фабрика не добавляют ни гибкости, ни изоляции."
+        },
+        {
+          "title": "Усложнение по факту",
+          "text": "Если появится вторая акция с независимыми условиями, выделить стратегию можно будет по фактическим различиям. До этого простое правило остаётся в одном методе и легко находится поиском."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Правило одно, стабильно и выражается одним-двумя условиями.",
+      "Стоимость чтения и изменения важнее гипотетической расширяемости.",
+      "Команда небольшая, а объём конфигурации, которую нужно поддерживать, мал.",
+      "Новому разработчику нужно понять поведение по первому чтению кода."
+    ],
+    "whenNotToUse": [
+      "Правил много, они комбинируются и меняются разными командами — явные условия быстро станут лабиринтом.",
+      "Нужна конфигурируемая маркетинговая кампания, которую включают и меняют без релиза.",
+      "Проверенная платформенная библиотека уже решает задачу лучше самодельного цикла условий.",
+      "Требования к аудиту и воспроизводимости расчёта требуют явных версионируемых правил."
+    ],
+    "pros": [
+      "Короткий код легче читать, тестировать и менять.",
+      "Нет лишних абстракций, которые нужно поддерживать и документировать.",
+      "Поведение видно в одном месте, его проще объяснить бизнесу.",
+      "Обобщение можно ввести позже, когда появятся реальные различия."
+    ],
+    "cons": [
+      "При росте числа правил явные условия превратятся в длинный `if`.",
+      "Простое решение не даёт готовой точки расширения, и первая новая акция может потребовать рефакторинга.",
+      "Константы в коде требуют релиза для изменения процента или порога.",
+      "Есть соблазн размазать логику по контроллерам, если не следить за границами."
+    ],
+    "related": [
+      "yagni",
+      "dry",
+      "open-closed"
+    ],
+    "plainSolution": {
+      "title": "Явная формула скидки без движка правил",
+      "description": [
+        "Скидка раннего бронирования — это одно условие и одна арифметика. `TicketPricing#priceFor` принимает билет, считает дни до события, применяет 15 % и округляет; ни правил, ни реестра, ни контекста нет. Зависимостей у класса тоже нет, поэтому в `main` он создаётся через `new` и вызывается для двух дат.",
+        "Такой вариант можно объяснить менеджеру за минуту и покрыть одним тестом: дата раньше порога — скидка, позже — полная цена. Вторая акция с независимыми условиями появится только как реальное требование, и тогда будет видно, что именно выделять в отдельную стратегию."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "TicketPricing.java",
+          "language": "java",
+          "code": "package tickets;\n\nimport java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.time.LocalDate;\nimport java.time.temporal.ChronoUnit;\n\npublic final class TicketPricing {\n    private static final BigDecimal EARLY_BIRD_DISCOUNT = new BigDecimal(\"0.15\");\n    private static final int EARLY_BIRD_MIN_DAYS = 30;\n\n    public BigDecimal priceFor(Ticket ticket, LocalDate purchaseDate) {\n        BigDecimal price = ticket.price();\n        long daysBeforeEvent = ChronoUnit.DAYS.between(purchaseDate, ticket.eventDate());\n        if (daysBeforeEvent < EARLY_BIRD_MIN_DAYS) {\n            return price.setScale(2, RoundingMode.HALF_UP);\n        }\n        BigDecimal discount = price.multiply(EARLY_BIRD_DISCOUNT)\n                .setScale(2, RoundingMode.HALF_UP);\n        return price.subtract(discount).setScale(2, RoundingMode.HALF_UP);\n    }\n\n    public record Ticket(long id, String title, BigDecimal price, LocalDate eventDate) {\n    }\n}"
+        },
+        {
+          "filename": "PricingApplication.java",
+          "language": "java",
+          "code": "package tickets;\n\nimport java.math.BigDecimal;\nimport java.time.LocalDate;\n\npublic final class PricingApplication {\n    public static void main(String[] args) {\n        TicketPricing pricing = new TicketPricing();\n        TicketPricing.Ticket ticket = new TicketPricing.Ticket(\n                42, \"Java-конференция\", new BigDecimal(\"8000.00\"), LocalDate.of(2026, 6, 20));\n\n        BigDecimal early = pricing.priceFor(ticket, LocalDate.of(2026, 5, 1));\n        BigDecimal late = pricing.priceFor(ticket, LocalDate.of(2026, 6, 10));\n\n        System.out.printf(\"За 50 дней: %s, за 10 дней: %s%n\", early, late);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Сценарий виден целиком",
+          "text": "`priceFor` последовательно показывает дни до события, проверку порога, скидку и округление; чтобы понять результат, не нужно знать устройство движка."
+        },
+        {
+          "title": "Нет движка — нечего настраивать",
+          "text": "Создание `new TicketPricing()` не требует ни конфигурации, ни реестра, ни контекста; условие и процент лежат рядом."
+        },
+        {
+          "title": "Усложнение по факту",
+          "text": "Вторая акция с независимыми условиями даст реальные различия, по которым и можно будет выделить стратегию; до этого простое правило остаётся в одном методе."
+        },
+        {
+          "title": "Чем платим",
+          "text": "При росте числа акций с комбинациями условий метод придётся делить; это осознанная цена, а не отсутствие дизайна."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "yagni",
+    "tagline": "Не стройте инфраструктуру под провайдеров, которых ещё нет: сначала появится реальная потребность, потом абстракция.",
+    "summary": [
+      "YAGNI (You Ain't Gonna Need It) противостоит привычке проектировать под будущие требования. Код, который обслуживает гипотетические сценарии, уже сейчас требует конфигурации, тестов и ревью, а его абстракции обычно не совпадают с формой будущей реальной задачи.",
+      "В Spring Boot соблазн особенно велик: легко добавить фабрику, профили и `@ConditionalOnProperty` под провайдеров, которых нет. Но контейнер не делает спекулятивные ветки бесплатными — они становятся частью графа бинов, старта приложения и документации; начинать стоит с одной конкретной интеграции."
+    ],
+    "tags": [
+      "Принципы",
+      "YAGNI",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Маркетплейс хендмейда принимает оплату через один эквайринг. На будущее завели интерфейс `PaymentGateway` с методами списания, возврата и выплат, абстрактный базовый класс, фабрику и `enum PaymentProvider` с провайдерами СБП, криптовалюты и банковских переводов.",
+        "Ни один из дополнительных способов так и не подключён, но сервис уже выбирает провайдера по строке из запроса, а конфигурация и тесты содержат ветки, которые невозможно использовать. Когда появится настоящий второй провайдер, его отличия от нынешних догадок всё равно потребуют переделки интерфейса."
+      ],
+      "symptoms": [
+        "В интерфейсе есть методы, которые единственная реализация не поддерживает или не использует.",
+        "Клиент передаёт способ оплаты строкой, хотя доступен только один.",
+        "Фабрика, реестр и перечисление провайдеров появились раньше второго провайдера.",
+        "Удаление неиспользуемой ветки требует правок в конфигурации, тестах и коде выбора."
+      ]
+    },
+    "bad": {
+      "title": "Абстракции под провайдеров, которых нет",
+      "description": "Под будущие интеграции заведены интерфейс, фабрика провайдеров и выбор по строке, хотя подключён только внутренний эквайринг. Клиент уже зависит от выбора, которого на самом деле нет.",
+      "filename": "CheckoutService.java",
+      "language": "java",
+      "code": "package checkout.payments;\n\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class CheckoutService {\n    private final PaymentGatewayFactory gateways;\n    private final OrderRepository orders;\n\n    public CheckoutService(PaymentGatewayFactory gateways, OrderRepository orders) {\n        this.gateways = gateways;\n        this.orders = orders;\n    }\n\n    @Transactional\n    public PaymentResult pay(long orderId, String paymentMethod, String cardToken) {\n        Order order = orders.findById(orderId)\n                .orElseThrow(() -> new OrderNotFoundException(orderId));\n        PaymentProvider provider = PaymentProvider.from(paymentMethod);\n        PaymentGateway gateway = gateways.create(provider);\n        ChargeResult charge = gateway.charge(\n                new PaymentCommand(order.id(), order.total(), order.currency(), cardToken));\n        orders.markPaid(order.id(), charge.transactionId());\n        return new PaymentResult(charge.transactionId(), charge.status());\n    }\n}",
+      "problems": [
+        {
+          "title": "Лишний контракт",
+          "text": "`PaymentGateway` обещает возвраты и выплаты, которые единственная интеграция не реализует; любое изменение интерфейса заставляет менять и заготовки, и текущую реализацию."
+        },
+        {
+          "title": "Спекулятивная инфраструктура",
+          "text": "Фабрика, `enum` и выбор по строке поддерживают ветки, недоступные пользователю. Они проходят ревью и тесты, но не доставляют поведения."
+        },
+        {
+          "title": "Клиент завязан на несуществующий выбор",
+          "text": "Параметр `paymentMethod` попадает в API, его начинают передавать мобильные клиенты; убрать его потом будет миграцией, хотя сейчас доступен один эквайринг."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Один провайдер, один клиент, один сценарий",
+      "description": [
+        "Вместо семейства платёжных абстракций остались два класса: `CheckoutService` проводит платёж по сценарию, а `AcquiringClient` вызывает единственный подключённый эквайринг. Интерфейса, фабрики и перечисления провайдеров нет, потому что выбирать пока не из чего; HTTP-детали при этом изолированы в одном месте.",
+        "`RestClient` из Spring Framework 6.1 (Spring Boot 3.2+) создаётся из авто-конфигурируемого `RestClient.Builder`, а адрес эквайринга приходит из свойства. Когда появится второй реальный провайдер, граница `PaymentGateway` будет спроектирована по различиям двух интеграций, а не по догадкам. Внешний платёжный вызов не удерживает транзакцию БД; повтор после сбоя должен быть идемпотентным, а для строгой согласованности платежа и заказа понадобится outbox или сага."
+      ],
+      "framework": "Spring Boot 3.2.x",
+      "files": [
+        {
+          "filename": "AcquiringClient.java",
+          "language": "java",
+          "code": "package checkout.payments;\n\nimport java.math.BigDecimal;\nimport org.springframework.beans.factory.annotation.Value;\nimport org.springframework.http.MediaType;\nimport org.springframework.stereotype.Component;\nimport org.springframework.web.client.RestClient;\n\n@Component\npublic class AcquiringClient {\n    private final RestClient client;\n\n    public AcquiringClient(RestClient.Builder builder,\n                           @Value(\"${payments.acquiring.base-url}\") String baseUrl) {\n        this.client = builder.baseUrl(baseUrl).build();\n    }\n\n    public ChargeResult charge(long orderId, BigDecimal amount, String currency, String cardToken) {\n        ChargeRequest request = new ChargeRequest(orderId, amount, currency, cardToken);\n        return client.post()\n                .uri(\"/v1/charges\")\n                .contentType(MediaType.APPLICATION_JSON)\n                .body(request)\n                .retrieve()\n                .body(ChargeResult.class);\n    }\n\n    public record ChargeRequest(long orderId, BigDecimal amount, String currency, String cardToken) {\n    }\n\n    public record ChargeResult(String transactionId, String status) {\n    }\n}"
+        },
+        {
+          "filename": "CheckoutService.java",
+          "language": "java",
+          "code": "package checkout.payments;\n\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class CheckoutService {\n    private final AcquiringClient acquiring;\n    private final OrderRepository orders;\n\n    public CheckoutService(AcquiringClient acquiring, OrderRepository orders) {\n        this.acquiring = acquiring;\n        this.orders = orders;\n    }\n\n    public PaymentResult pay(long orderId, String cardToken) {\n        Order order = orders.findById(orderId)\n                .orElseThrow(() -> new OrderNotFoundException(orderId));\n        AcquiringClient.ChargeResult charge = acquiring.charge(\n                order.id(), order.total(), order.currency(), cardToken);\n        orders.markPaid(order.id(), charge.transactionId());\n        return new PaymentResult(charge.transactionId(), charge.status());\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Абстракция откладывается",
+          "text": "Единственная интеграция уже изолирована в `AcquiringClient`. Интерфейс и фабрика появятся, когда будет вторая реализация и станет ясно, какие операции действительно различаются."
+        },
+        {
+          "title": "Меньше конфигурации и веток",
+          "text": "Нет выбора провайдера, условных бинов и `enum`, поэтому путь платежа читается линейно и не зависит от того, какой профиль включён."
+        },
+        {
+          "title": "Spring даёт нужное без лишней обвязки",
+          "text": "`RestClient.Builder` приходит из авто-конфигурации, адрес — из свойства, а сценарий получает клиент через конструктор; отдельный фасад для одного провайдера здесь не нужен."
+        },
+        {
+          "title": "Тест не требует интерфейса",
+          "text": "HTTP-вызов можно изолировать, подменив `AcquiringClient` в тесте сценария; формального порта для этого заводить не обязательно."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Требование гипотетическое: нет задачи, срока и заказчика, который готов оплачивать поддержку абстракции.",
+      "Простое решение не мешает добавить обобщение позже и не фиксирует неверный публичный контракт.",
+      "Стоимость изменения сейчас ниже стоимости содержания неиспользуемых веток.",
+      "Команде нужно понимать поток целиком, а не проверять, какой из заготовленных вариантов включён."
+    ],
+    "whenNotToUse": [
+      "Интеграция с внешним сервисом уже реальна: её нужно изолировать, чтобы тестировать сценарий и менять транспорт.",
+      "Расширяемость — подтверждённое требование с известными сроками, например запуск второго провайдера в следующем квартале.",
+      "Публичный API или формат данных нельзя менять без миграции, поэтому стабильный контракт нужно зафиксировать заранее.",
+      "Фреймворк или платформа сам требует конкретный интерфейс — например, для расширения точки интеграции; это условие работы, а не спекулятивная абстракция."
+    ],
+    "pros": [
+      "Меньше кода, конфигурации и тестов, которые нужно поддерживать.",
+      "Решения опираются на факты, а не на прогнозы; меньше шансов закрепить неверный контракт.",
+      "Начать с простого дешевле, а обобщение добавляется в момент, когда различия известны.",
+      "Поток платежа читается линейно, без выбора из никогда не используемых веток."
+    ],
+    "cons": [
+      "Вторая интеграция всё же появится, и рефакторинг придётся делать под дедлайном.",
+      "Простое решение может слишком тесно связать сценарий с единственной реализацией.",
+      "YAGNI легко превратить в оправдание отсутствию дизайна и небрежной связанности.",
+      "Без заранее продуманной границы адаптера для тестов придётся подменять конкретный класс или HTTP-клиент."
+    ],
+    "related": [
+      "kiss",
+      "dry",
+      "open-closed"
+    ],
+    "plainSolution": {
+      "title": "Один эквайринг, один клиент, один сценарий",
+      "description": [
+        "Вместо интерфейса `PaymentGateway`, фабрики и перечисления провайдеров остались два класса: `CheckoutService` ведёт сценарий оплаты, `AcquiringClient` прячет единственную интеграцию за `java.net.http.HttpClient`. Выбирать пока не из чего, поэтому нет ни порта, ни фабрики; адрес эквайринга приходит в конструктор из `main`.",
+        "`CheckoutApplication` создаёт HTTP-клиент, репозиторий заказов и сервис вручную, а для автономного запуска поднимает минимальный встроенный стаб эквайринга на JDK `HttpServer`. Когда появится второй реальный провайдер, интерфейс можно будет спроектировать по фактическим различиям интеграций, а не по догадкам. Цена текущего решения — готовой точки расширения нет, её придётся вводить вместе со вторым провайдером."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "AcquiringClient.java",
+          "language": "java",
+          "code": "package checkout;\n\nimport java.io.IOException;\nimport java.io.UncheckedIOException;\nimport java.math.BigDecimal;\nimport java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpResponse;\nimport java.time.Duration;\nimport java.util.regex.Matcher;\nimport java.util.regex.Pattern;\n\npublic final class AcquiringClient {\n    private static final Pattern ID = Pattern.compile(\"\\\"id\\\"\\\\s*:\\\\s*\\\"([^\\\"]+)\\\"\");\n    private static final Pattern STATUS = Pattern.compile(\"\\\"status\\\"\\\\s*:\\\\s*\\\"([^\\\"]+)\\\"\");\n\n    private final HttpClient http;\n    private final URI baseUri;\n\n    public AcquiringClient(String baseUrl) {\n        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();\n        this.baseUri = URI.create(baseUrl);\n    }\n\n    public ChargeResult charge(long orderId, BigDecimal amount, String currency, String cardToken) {\n        String requestBody = \"\"\"\n                {\"orderId\":%d,\"amount\":\"%s\",\"currency\":\"%s\",\"cardToken\":\"%s\"}\n                \"\"\".formatted(orderId, amount.toPlainString(), currency, cardToken);\n        HttpRequest request = HttpRequest.newBuilder(baseUri.resolve(\"/v1/charges\"))\n                .timeout(Duration.ofSeconds(10))\n                .header(\"Content-Type\", \"application/json\")\n                .POST(HttpRequest.BodyPublishers.ofString(requestBody))\n                .build();\n        try {\n            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());\n            if (response.statusCode() / 100 != 2) {\n                throw new IllegalStateException(\n                        \"Эквайринг ответил \" + response.statusCode() + \": \" + response.body());\n            }\n            return new ChargeResult(extract(response.body(), ID), extract(response.body(), STATUS));\n        } catch (IOException exception) {\n            throw new UncheckedIOException(\"Вызов эквайринга не удался\", exception);\n        } catch (InterruptedException exception) {\n            Thread.currentThread().interrupt();\n            throw new IllegalStateException(\"Вызов эквайринга прерван\", exception);\n        }\n    }\n\n    private static String extract(String body, Pattern pattern) {\n        Matcher matcher = pattern.matcher(body);\n        if (!matcher.find()) {\n            throw new IllegalStateException(\"В ответе эквайринга нет ожидаемого поля: \" + body);\n        }\n        return matcher.group(1);\n    }\n\n    public record ChargeResult(String transactionId, String status) {\n    }\n}"
+        },
+        {
+          "filename": "CheckoutService.java",
+          "language": "java",
+          "code": "package checkout;\n\nimport java.math.BigDecimal;\nimport java.util.Optional;\n\npublic final class CheckoutService {\n    private final AcquiringClient acquiring;\n    private final OrderRepository orders;\n\n    public CheckoutService(AcquiringClient acquiring, OrderRepository orders) {\n        this.acquiring = acquiring;\n        this.orders = orders;\n    }\n\n    public PaymentResult pay(long orderId, String cardToken) {\n        Order order = orders.findById(orderId)\n                .orElseThrow(() -> new IllegalArgumentException(\"Заказ не найден: \" + orderId));\n        AcquiringClient.ChargeResult charge = acquiring.charge(\n                order.id(), order.total(), order.currency(), cardToken);\n        orders.markPaid(order.id(), charge.transactionId());\n        return new PaymentResult(charge.transactionId(), charge.status());\n    }\n\n    public interface OrderRepository {\n        Optional<Order> findById(long id);\n\n        void markPaid(long id, String transactionId);\n    }\n\n    public record Order(long id, BigDecimal total, String currency) {\n    }\n\n    public record PaymentResult(String transactionId, String status) {\n    }\n}"
+        },
+        {
+          "filename": "CheckoutApplication.java",
+          "language": "java",
+          "code": "package checkout;\n\nimport com.sun.net.httpserver.HttpServer;\nimport java.io.IOException;\nimport java.math.BigDecimal;\nimport java.net.InetSocketAddress;\nimport java.nio.charset.StandardCharsets;\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.Optional;\n\npublic final class CheckoutApplication {\n    public static void main(String[] args) throws IOException {\n        HttpServer stub = HttpServer.create(new InetSocketAddress(\"127.0.0.1\", 0), 0);\n        stub.createContext(\"/v1/charges\", exchange -> {\n            exchange.getRequestBody().readAllBytes();\n            byte[] body = \"{\\\"id\\\":\\\"tx-1\\\",\\\"status\\\":\\\"APPROVED\\\"}\"\n                    .getBytes(StandardCharsets.UTF_8);\n            exchange.getResponseHeaders().set(\"Content-Type\", \"application/json\");\n            exchange.sendResponseHeaders(200, body.length);\n            try (var responseBody = exchange.getResponseBody()) {\n                responseBody.write(body);\n            }\n        });\n        stub.start();\n        try {\n            String baseUrl = \"http://127.0.0.1:\" + stub.getAddress().getPort();\n            CheckoutService checkout = new CheckoutService(\n                    new AcquiringClient(baseUrl),\n                    new InMemoryOrders());\n\n            CheckoutService.PaymentResult result = checkout.pay(7L, \"card-token-1\");\n            System.out.printf(\"Платёж по заказу 7: %s (%s)%n\",\n                    result.transactionId(), result.status());\n        } finally {\n            stub.stop(0);\n        }\n    }\n\n    private static final class InMemoryOrders implements CheckoutService.OrderRepository {\n        private final Map<Long, CheckoutService.Order> orders = new HashMap<>();\n        private final Map<Long, String> payments = new HashMap<>();\n\n        private InMemoryOrders() {\n            orders.put(7L, new CheckoutService.Order(7L, new BigDecimal(\"2490.00\"), \"RUB\"));\n        }\n\n        @Override\n        public Optional<CheckoutService.Order> findById(long id) {\n            return Optional.ofNullable(orders.get(id));\n        }\n\n        @Override\n        public void markPaid(long id, String transactionId) {\n            payments.put(id, transactionId);\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Абстракция откладывается",
+          "text": "Единственная интеграция уже изолирована в `AcquiringClient`; интерфейс и фабрика появятся вместе со второй реализацией и реальными различиями операций."
+        },
+        {
+          "title": "HTTP-детали в одном месте",
+          "text": "Формирование запроса, таймауты и разбор ответа не выходят наружу; сценарий оплаты не знает про JSON и коды ответа."
+        },
+        {
+          "title": "Меньше конфигурации и веток",
+          "text": "Нет выбора провайдера и `enum`, поэтому путь платежа линеен; адрес приходит из `main`, а не из профиля."
+        },
+        {
+          "title": "Ручная сборка — цена простоты",
+          "text": "`main` создаёт оба объекта и связывает их конструктором; когда понадобится вторая интеграция, именно здесь появится выбор."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "composition-over-inheritance",
+    "tagline": "Наследование склеивает возможности намертво, а композиция позволяет собрать нужное поведение из независимых частей.",
+    "summary": [
+      "Наследование кажется естественным способом переиспользовать код, но вместе с методами оно забирает и обязательства родителя. Когда поведение складывается из нескольких независимых свойств — каналов доставки, повторов, логирования, — подкласс на каждую комбинацию быстро перестаёт помещаться в голове.",
+      "Композиция разворачивает задачу в другую сторону: канал остаётся маленьким объектом с одним умением, а нужное сочетание собирается из него в конструкторе или конфигурации. В Spring такие цепочки удобно описывать бинами, но важно не превратить их в непрозрачный клубок обёрток."
+    ],
+    "tags": [
+      "Принципы",
+      "Композиция",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Клиника отправляет напоминания о приёмах по электронной почте, SMS и с повтором при сбое. Каждый следующий вариант реализован отдельным подклассом: базовый `ReminderSender`, затем `EmailReminderSender` и `EmailSmsRetryReminderSender`.",
+        "Пока требований мало, иерархия выглядит упорядоченной, но подклассы уже отвечают не только за свой канал, а за всю последовательность вызовов родителя. Стоит добавить push-уведомления или журналирование, и число классов начнёт расти быстрее числа реальных требований."
+      ],
+      "symptoms": [
+        "Чтобы понять, куда уходит напоминание, нужно пройти по цепочке `super.send` через несколько уровней.",
+        "Добавление нового канала требует новых подклассов для каждого сочетания с повтором и без.",
+        "Подкласс вынужден принимать зависимости, которые не использует, например `SmsSender` в email-ветке.",
+        "Порядок каналов и повторов зашит в иерархию и не настраивается для конкретного сценария."
+      ]
+    },
+    "bad": {
+      "title": "Иерархия, где каждая комбинация — новый класс",
+      "description": "Цепочка наследования добавляет к email сначала SMS, затем повтор: каждый следующий вариант — отдельный класс. Добавить канал или изменить порядок без новой иерархии нельзя, а понять итоговое поведение можно только чтением всех уровней.",
+      "filename": "ReminderSender.java",
+      "language": "java",
+      "code": "package clinic.notifications;\n\npublic abstract class ReminderSender {\n    protected final MailSender mail;\n    protected final SmsSender sms;\n\n    protected ReminderSender(MailSender mail, SmsSender sms) {\n        this.mail = mail;\n        this.sms = sms;\n    }\n\n    public abstract void send(Appointment appointment);\n}\n\nclass EmailReminderSender extends ReminderSender {\n    EmailReminderSender(MailSender mail, SmsSender sms) {\n        super(mail, sms);\n    }\n\n    @Override\n    public void send(Appointment appointment) {\n        mail.send(appointment.patientEmail(), \"Напоминание о приёме\");\n    }\n}\n\nclass EmailSmsRetryReminderSender extends EmailReminderSender {\n    EmailSmsRetryReminderSender(MailSender mail, SmsSender sms) {\n        super(mail, sms);\n    }\n\n    @Override\n    public void send(Appointment appointment) {\n        for (int attempt = 1; attempt <= 3; attempt++) {\n            try {\n                super.send(appointment);\n                sms.send(appointment.patientPhone(), \"Напоминание о приёме\");\n                return;\n            } catch (RuntimeException exception) {\n                if (attempt == 3) {\n                    throw exception;\n                }\n            }\n        }\n    }\n}",
+      "problems": [
+        {
+          "title": "Комбинации зашиты в типы",
+          "text": "`EmailSmsRetryReminderSender` умеет только email плюс SMS с повтором. Вариант «только SMS», «email без повтора» или «push после SMS» потребует нового подкласса и повторения уже написанного кода."
+        },
+        {
+          "title": "Наследование тянет лишние зависимости",
+          "text": "`EmailReminderSender` вынужден принимать `SmsSender`, хотя сам его не использует; подкласс не может отказаться от части контракта родителя."
+        },
+        {
+          "title": "Хрупкая последовательность",
+          "text": "Повтор обёрнут вокруг всего `super.send`, поэтому сбой SMS после успешного email запускает повторную отправку письма. Чтобы исправить это, придётся менять всю иерархию."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Каналы и обёртки собираются как бины",
+      "description": [
+        "Каждый канал — маленький `Notifier` с одним умением, а повтор и объединение выражены декораторами на том же интерфейсе. Письма отправляет `JavaMailSender` из `spring-boot-starter-mail`, SMS — существующий `SmsClient`; нужное сочетание собирается один раз в конфигурации: email с повтором, затем SMS с повтором.",
+        "Потребитель получает единственный `@Primary`-бин и не знает, какие каналы и обёртки внутри. При этом сами каналы остаются независимыми: их можно тестировать и переставлять, не создавая новых классов."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "Notifier.java",
+          "language": "java",
+          "code": "package clinic.notifications;\n\npublic interface Notifier {\n    void send(Reminder reminder);\n\n    default Notifier retrying(int maxAttempts) {\n        if (maxAttempts < 1) {\n            throw new IllegalArgumentException(\"maxAttempts должен быть не меньше 1\");\n        }\n        Notifier delegate = this;\n        return reminder -> {\n            for (int attempt = 1; ; attempt++) {\n                try {\n                    delegate.send(reminder);\n                    return;\n                } catch (RuntimeException exception) {\n                    if (attempt == maxAttempts) {\n                        throw exception;\n                    }\n                }\n            }\n        };\n    }\n\n    default Notifier andThen(Notifier next) {\n        return reminder -> {\n            send(reminder);\n            next.send(reminder);\n        };\n    }\n\n    record Reminder(String recipient, String text) {\n    }\n}"
+        },
+        {
+          "filename": "EmailNotifier.java",
+          "language": "java",
+          "code": "package clinic.notifications;\n\nimport org.springframework.mail.SimpleMailMessage;\nimport org.springframework.mail.javamail.JavaMailSender;\nimport org.springframework.stereotype.Component;\n\n@Component\npublic class EmailNotifier implements Notifier {\n    private final JavaMailSender mailSender;\n\n    public EmailNotifier(JavaMailSender mailSender) {\n        this.mailSender = mailSender;\n    }\n\n    @Override\n    public void send(Reminder reminder) {\n        SimpleMailMessage message = new SimpleMailMessage();\n        message.setTo(reminder.recipient());\n        message.setSubject(\"Напоминание о приёме\");\n        message.setText(reminder.text());\n        mailSender.send(message);\n    }\n}"
+        },
+        {
+          "filename": "NotificationConfiguration.java",
+          "language": "java",
+          "code": "package clinic.notifications;\n\nimport org.springframework.beans.factory.annotation.Qualifier;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.context.annotation.Primary;\n\n@Configuration\npublic class NotificationConfiguration {\n    @Bean\n    Notifier smsNotifier(SmsClient smsClient) {\n        return reminder -> smsClient.send(reminder.recipient(), reminder.text());\n    }\n\n    @Bean\n    @Primary\n    Notifier reminderNotifier(EmailNotifier email,\n                              @Qualifier(\"smsNotifier\") Notifier sms) {\n        return email.retrying(3).andThen(sms.retrying(3));\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Канал — один объект с одним умением",
+          "text": "`EmailNotifier` отправляет письмо, SMS-канал вызывает `SmsClient`; ни один из них не знает о другом и не наследует чужую последовательность вызовов."
+        },
+        {
+          "title": "Нужное сочетание собирается в конфигурации",
+          "text": "`reminderNotifier` — обычный `@Bean`, который получает каналы и складывает их через `andThen`; `@Primary` говорит Spring, какой из нескольких `Notifier` внедрять потребителю."
+        },
+        {
+          "title": "Декоратор без подкласса",
+          "text": "Метод `retrying` возвращает новый `Notifier`, оборачивающий исходный; повтор можно включить для любого канала, не создавая комбинаторных классов."
+        },
+        {
+          "title": "Границы композиции",
+          "text": "Порядок вызовов фиксируется в одном месте, а тесты проверяют каналы и обёртки по отдельности. Минус — итоговый состав поведения виден только по конфигурации, поэтому её стоит читать как часть сценария."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Поведение складывается из независимых возможностей, которые комбинируются в разных сочетаниях.",
+      "Нужно добавлять каналы и обёртки — повторы, метрики, логирование — без правки готовых классов.",
+      "Хочется переиспользовать реализацию, не наследуя лишние обязательства и зависимости.",
+      "Иерархия уже растёт комбинаторно: классов больше, чем реальных вариантов использования."
+    ],
+    "whenNotToUse": [
+      "Вариант ровно один и вряд ли изменится: обёртки добавят больше кода, чем пользы.",
+      "Нужен настоящий IS-A: тип действительно расширяет контракт и подкласс корректен по LSP.",
+      "Композиция усложняет отладку: цепочка делегирований ухудшает стек, а команда не привыкла читать стек из делегатов.",
+      "Наследование от одного абстрактного класса читается проще, если общие методы действительно принадлежат одной оси иерархии."
+    ],
+    "pros": [
+      "Комбинации собираются из небольших независимых частей, а не из подклассов.",
+      "Каналы и обёртки тестируются по отдельности и легко подменяются.",
+      "Изменение одной возможности не требует правки остальных.",
+      "Состав поведения задаётся в конфигурации Spring, а не в новых типах."
+    ],
+    "cons": [
+      "Появляется больше небольших классов и делегирующих вызовов, а стек становится глубже.",
+      "Композиция не заменяет полиморфизм там, где подтип действительно нужен для расширения контракта.",
+      "Лямбды и цепочки обёрток могут выглядеть непрозрачно, если у них нет имён и понятного порядка.",
+      "Итоговый состав поведения виден только по конфигурации, и её нужно читать целиком."
+    ],
+    "related": [
+      "decorator",
+      "strategy",
+      "liskov-substitution"
+    ],
+    "plainSolution": {
+      "title": "Каналы и повторы собираются в main",
+      "description": [
+        "Каждый канал — маленький объект с одним умением: `EmailNotifier` отправляет письмо, `SmsNotifier` — SMS. Повтор и объединение выражены декораторами `retrying` и `andThen` на том же интерфейсе; нужная последовательность собирается один раз в `main`: письмо с тремя попытками, затем SMS с тремя попытками.",
+        "Наследования нет: новый канал или новое украшение — отдельный класс, а не подкласс для каждой комбинации. Зависимости создаются вручную через `new`, поэтому итоговый состав поведения виден в одном месте. Плата — этот состав придётся читать в коде композиции, а не в конфигурации контейнера."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "Notifier.java",
+          "language": "java",
+          "code": "package clinic;\n\npublic interface Notifier {\n    void send(Reminder reminder);\n\n    default Notifier retrying(int maxAttempts) {\n        if (maxAttempts < 1) {\n            throw new IllegalArgumentException(\"maxAttempts должен быть не меньше 1\");\n        }\n        Notifier delegate = this;\n        return reminder -> {\n            for (int attempt = 1; ; attempt++) {\n                try {\n                    delegate.send(reminder);\n                    return;\n                } catch (RuntimeException exception) {\n                    if (attempt == maxAttempts) {\n                        throw exception;\n                    }\n                }\n            }\n        };\n    }\n\n    default Notifier andThen(Notifier next) {\n        return reminder -> {\n            send(reminder);\n            next.send(reminder);\n        };\n    }\n\n    record Reminder(String recipient, String text) {\n    }\n}"
+        },
+        {
+          "filename": "EmailNotifier.java",
+          "language": "java",
+          "code": "package clinic;\n\npublic final class EmailNotifier implements Notifier {\n    private final EmailTransport transport;\n\n    public EmailNotifier(EmailTransport transport) {\n        this.transport = transport;\n    }\n\n    @Override\n    public void send(Reminder reminder) {\n        transport.send(reminder.recipient(), \"Напоминание о приёме\", reminder.text());\n    }\n\n    public interface EmailTransport {\n        void send(String to, String subject, String text);\n    }\n}"
+        },
+        {
+          "filename": "SmsNotifier.java",
+          "language": "java",
+          "code": "package clinic;\n\npublic final class SmsNotifier implements Notifier {\n    private final SmsTransport transport;\n\n    public SmsNotifier(SmsTransport transport) {\n        this.transport = transport;\n    }\n\n    @Override\n    public void send(Reminder reminder) {\n        transport.send(reminder.recipient(), reminder.text());\n    }\n\n    public interface SmsTransport {\n        void send(String phone, String text);\n    }\n}"
+        },
+        {
+          "filename": "ReminderApplication.java",
+          "language": "java",
+          "code": "package clinic;\n\npublic final class ReminderApplication {\n    public static void main(String[] args) {\n        EmailNotifier email = new EmailNotifier(\n                (to, subject, text) -> System.out.printf(\"Email %s: %s%n\", to, text));\n        SmsNotifier sms = new SmsNotifier(\n                (phone, text) -> System.out.printf(\"SMS %s: %s%n\", phone, text));\n\n        Notifier notifier = email.retrying(3).andThen(sms.retrying(3));\n        notifier.send(new Notifier.Reminder(\"+7 900 000-00-00\", \"Приём 12 мая в 10:00\"));\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Канал — одно умение",
+          "text": "`EmailNotifier` и `SmsNotifier` не наследуют чужую последовательность вызовов и не знают друг о друге."
+        },
+        {
+          "title": "Декоратор вместо подклассов",
+          "text": "`retrying` возвращает новый `Notifier`, оборачивающий исходный; повтор включается для любого канала без классов на каждую комбинацию."
+        },
+        {
+          "title": "Сборка в main",
+          "text": "`email.retrying(3).andThen(sms.retrying(3))` — вся композиция; порядок каналов задаётся здесь, а не иерархией."
+        },
+        {
+          "title": "Чем платим",
+          "text": "Итоговая цепочка не видна в типе объекта, её читают по коду сборки; тесты проверяют каналы и обёртки по отдельности."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "law-of-demeter",
+    "tagline": "Цепочка `order.getCustomer().getAddress().getCity()` знает о чужой структуре слишком много; попросите заказ сам назвать город доставки.",
+    "summary": [
+      "Закон Деметры, или принцип «не разговаривай с незнакомцами», ограничивает, с кем объект имеет право общаться. Когда сервис добирается до города через `order.getCustomer().getAddress().getCity()`, он знает устройство заказа, клиента и адреса; любое изменение этой структуры ломает не только модель, но и все такие цепочки.",
+      "На практике это означает: попросите объект сделать работу или отдать готовый снимок нужных данных. Речь не о механическом запрете точек — внутри агрегата объект вправе обращаться к собственным полям, — а о том, чтобы не выпускать внутреннюю структуру за его границу."
+    ],
+    "tags": [
+      "Принципы",
+      "Инкапсуляция",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Служба доставки онлайн-магазина электроники печатает этикетки. Сервис этикетки получает из заказа имя получателя, индекс, город и улицу, проходя через `order.getCustomer().getAddress()`, и сам решает, что для Норильска нужен северный тариф.",
+        "Цепочка создаёт скрытую связь: тестируя этикетку, приходится собирать весь граф `Order → Customer → Address`, а переезд адреса в отдельный объект или новый геттер ломает сборку в сервисе доставки. Правило о тарифе при этом живёт в прикладном сервисе, хотя зависит от данных заказа."
+      ],
+      "symptoms": [
+        "В одном выражении три и больше вызовов через `get`-методы.",
+        "Чтобы протестировать этикетку, нужно собрать `Order`, `Customer` и `Address`, хотя сервису нужны только город, улица и имя.",
+        "Поля адреса используются в обход методов заказа.",
+        "Любое изменение `Address` требует правок в сервисах, которые напрямую не работают с адресами."
+      ]
+    },
+    "bad": {
+      "title": "Сервис, который знает всю цепочку до города",
+      "description": "Сервис этикетки собирает данные через `getCustomer().getAddress().getCity()` и повторяет этот путь несколько раз. Он зависит от устройства `Order`, `Customer` и `Address`, а правило тарифа держит у себя.",
+      "filename": "DeliveryLabelService.java",
+      "language": "java",
+      "code": "package shipping;\n\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class DeliveryLabelService {\n    public String label(Order order) {\n        String tariff = \"Норильск\".equals(order.getCustomer().getAddress().getCity())\n                ? \"северный\" : \"стандартный\";\n        return order.getCustomer().getName() + \"; \"\n                + order.getCustomer().getAddress().getPostalCode() + \", \"\n                + order.getCustomer().getAddress().getCity() + \", \"\n                + order.getCustomer().getAddress().getStreet()\n                + \"; \" + tariff + \" тариф\";\n    }\n\n    public boolean requiresNorthernTariff(Order order) {\n        return \"Норильск\".equals(order.getCustomer().getAddress().getCity());\n    }\n}",
+      "problems": [
+        {
+          "title": "Связанность с внутренней структурой",
+          "text": "Сервис зависит от формы `Customer` и `Address`; переименование или вложение адреса ломает сборку, хотя публичное поведение заказа не менялось."
+        },
+        {
+          "title": "Тесты собирают граф",
+          "text": "Для проверки одной этикетки нужны все три объекта, а изменение конструктора `Address` разом обновляет тесты сервисов."
+        },
+        {
+          "title": "Правило тарифа не на месте",
+          "text": "Знание «Норильск — северный тариф» живёт в прикладном сервисе, а не рядом с адресом; при следующем потребителе, например расчёте стоимости, его придётся дублировать."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Заказ сам отдаёт нужный снимок доставки",
+      "description": [
+        "`Order` отдаёт наружу готовый снимок `DeliveryPoint`: получателя, адрес и признак северного тарифа. Сервис этикетки больше не знает, как связаны `Customer` и `Address`, и работает только с тем, что действительно нужно для печати.",
+        "Правило тарифа перенесено к данным, которые его определяют, но при этом не вынесено в отдельный «сервис адресов»: для текущей модели достаточно значения `DeliveryPoint`."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "Order.java",
+          "language": "java",
+          "code": "package shipping;\n\nimport java.math.BigDecimal;\n\npublic record Order(String number, Customer customer, BigDecimal weight) {\n    public DeliveryPoint deliveryPoint() {\n        return customer.deliveryPoint();\n    }\n\n    public record Customer(String name, Address address) {\n        DeliveryPoint deliveryPoint() {\n            return new DeliveryPoint(name, address.city(), address.street(), address.postalCode());\n        }\n    }\n\n    public record Address(String city, String street, String postalCode) {\n    }\n\n    public record DeliveryPoint(String recipient, String city, String street, String postalCode) {\n        public boolean northern() {\n            return \"Норильск\".equals(city);\n        }\n    }\n}"
+        },
+        {
+          "filename": "DeliveryLabelService.java",
+          "language": "java",
+          "code": "package shipping;\n\nimport org.springframework.stereotype.Service;\nimport shipping.Order.DeliveryPoint;\n\n@Service\npublic class DeliveryLabelService {\n    public String label(Order order) {\n        DeliveryPoint point = order.deliveryPoint();\n        return point.recipient() + \"; \" + point.postalCode() + \", \"\n                + point.city() + \", \" + point.street()\n                + \"; \" + tariff(point) + \" тариф\";\n    }\n\n    public String tariff(Order order) {\n        return tariff(order.deliveryPoint());\n    }\n\n    private String tariff(DeliveryPoint point) {\n        return point.northern() ? \"северный\" : \"стандартный\";\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Один запрос вместо цепочки",
+          "text": "`DeliveryLabelService` вызывает только `order.deliveryPoint()`, а состав снимка определяет сама модель; сервис больше не зависит от вложенности `Customer` и `Address`."
+        },
+        {
+          "title": "Правило рядом с данными",
+          "text": "Признак северного тарифа вычисляет `DeliveryPoint` по городу, поэтому справочник городов и способ его хранения меняются в одном месте."
+        },
+        {
+          "title": "Границы закона",
+          "text": "Закон ограничивает знание, а не запрещает точки: внутри `Order` и `Customer` обращения к `customer` и `address` естественны, это собственные поля. Внешний потребитель получает готовый снимок и не знает его внутреннего устройства."
+        },
+        {
+          "title": "Компромисс снимка",
+          "text": "`DeliveryPoint` копирует нужные поля при каждом вызове; это небольшая цена за независимость сервисов. Если сервису нужны другие данные, лучше добавить отдельный метод-снимок, а не возвращать внутренние объекты."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Сервис регулярно проходит по графу объектов, чтобы получить одно значение или принять решение.",
+      "Модель планируется менять: поля переезжают, геттеры убираются, появляются новые вложенные объекты.",
+      "Логика зависит от данных, которые принадлежат объекту, и её проще держать рядом с ними.",
+      "Границы модулей проходят между вызовами, и вы хотите не выпускать внутренние типы наружу."
+    ],
+    "whenNotToUse": [
+      "Объекты — простые DTO или записи без поведения: обёртки и делегирование становятся церемонией.",
+      "Цепочка — это переход по коллекции или поток, где `map` и `filter` выражают намерение яснее ручных методов.",
+      "Сервису нужен полный адрес, и утайка полей приведёт к методу-обёртке для каждого поля; лучше честно отдать значение или снимок.",
+      "Правило на самом деле принадлежит соседнему домену — переносить его в сущность ради формального соблюдения закона вредно."
+    ],
+    "pros": [
+      "Сервисы перестают зависеть от внутренней структуры чужих объектов.",
+      "Тесты становятся проще: достаточно нужного снимка данных, а не всего графа.",
+      "Изменения модели локализуются в её методах и не рассыпаются по потребителям.",
+      "Правила, определяемые данными, живут рядом с данными и легче переиспользуются."
+    ],
+    "cons": [
+      "Модель обрастает делегирующими методами, которые лишь пробрасывают вызовы вглубь.",
+      "Для каждого потребителя приходится придумывать свой снимок данных; это дополнительный дизайн.",
+      "Нельзя бездумно применять к DTO и цепочкам преобразований: в них точки — нормальная часть выражения намерения.",
+      "Закон не защищает от связанности, если методы модели всё равно возвращают внутренние изменяемые объекты."
+    ],
+    "related": [
+      "facade",
+      "adapter",
+      "separation-of-concerns"
+    ],
+    "plainSolution": {
+      "title": "Заказ отдаёт снимок доставки, сервис не идёт по цепочке",
+      "description": [
+        "`Order` отдаёт наружу готовый снимок `DeliveryPoint`: получателя, адрес и признак северного тарифа. Сервис этикетки получает именно снимок, а не заказ, поэтому в нём нет цепочки `getCustomer().getAddress().getCity()`, а для теста достаточно собрать один `DeliveryPoint`.",
+        "Правило тарифа живёт рядом с данными, которые его определяют, — в `DeliveryPoint#northern`. Объекты создаются вручную в `main`. Это не запрет обращаться к полям собственного агрегата: `Order` по-прежнему использует `Customer` и `Address`, наружу выходит только то, что нужно для печати."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "Order.java",
+          "language": "java",
+          "code": "package shipping;\n\nimport java.math.BigDecimal;\n\npublic record Order(String number, Customer customer, BigDecimal weight) {\n    public DeliveryPoint deliveryPoint() {\n        return customer.deliveryPoint();\n    }\n\n    public record Customer(String name, Address address) {\n        DeliveryPoint deliveryPoint() {\n            return new DeliveryPoint(name, address.city(), address.street(), address.postalCode());\n        }\n    }\n\n    public record Address(String city, String street, String postalCode) {\n    }\n\n    public record DeliveryPoint(String recipient, String city, String street, String postalCode) {\n        public boolean northern() {\n            return \"Норильск\".equals(city);\n        }\n    }\n}"
+        },
+        {
+          "filename": "DeliveryLabelService.java",
+          "language": "java",
+          "code": "package shipping;\n\npublic final class DeliveryLabelService {\n    public String label(Order.DeliveryPoint point) {\n        String tariff = point.northern() ? \"северный\" : \"стандартный\";\n        return \"\"\"\n                Получатель: %s\n                Адрес: %s, %s, %s\n                Тариф: %s\n                \"\"\".formatted(point.recipient(), point.city(), point.street(),\n                point.postalCode(), tariff);\n    }\n}"
+        },
+        {
+          "filename": "ShippingApplication.java",
+          "language": "java",
+          "code": "package shipping;\n\nimport java.math.BigDecimal;\n\npublic final class ShippingApplication {\n    public static void main(String[] args) {\n        Order order = new Order(\n                \"A-1007\",\n                new Order.Customer(\"Анна Петрова\",\n                        new Order.Address(\"Норильск\", \"ул. Ленина, 5\", \"663300\")),\n                new BigDecimal(\"1.2\"));\n        DeliveryLabelService labels = new DeliveryLabelService();\n        Order.DeliveryPoint point = order.deliveryPoint();\n        System.out.println(labels.label(point));\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Один вызов вместо цепочки",
+          "text": "Сервис вызывает `order.deliveryPoint()` и работает со снимком; устройство `Customer` и `Address` ему неизвестно."
+        },
+        {
+          "title": "Снимок как граница",
+          "text": "Метод `label` принимает только `DeliveryPoint`, поэтому тест собирает один объект вместо всего графа заказа."
+        },
+        {
+          "title": "Правило тарифа рядом с данными",
+          "text": "Признак северного тарифа определяется в `DeliveryPoint#northern`, а не в прикладном сервисе, который печатает этикетку."
+        },
+        {
+          "title": "Граница агрегата, а не запрет точек",
+          "text": "Внутри агрегата `Order` по-прежнему обращается к `Customer` и `Address`; ограничение касается общения через границу объекта."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "fail-fast",
+    "tagline": "Ошибку дешевле поймать до записи в базу: валидируйте запрос на границе, а инварианты — до побочных эффектов.",
+    "summary": [
+      "Fail Fast — это стратегия, при которой система прекращает работу с некорректным состоянием как можно раньше, пока последствия ещё локальны. Если проверка срабатывает после сохранения или внешнего вызова, клиент получает ошибку, а база — мусор, который потом приходится искать и чистить.",
+      "В Spring Boot для этого есть Bean Validation на границе HTTP и явные проверки инвариантов в домене; транзакция нужна как страховка, а не как способ отложить валидацию. Важно различать ошибку вызывающего кода, которую надо отклонить сразу, и ожидаемый бизнес-отказ, который является частью сценария."
+    ],
+    "tags": [
+      "Принципы",
+      "Валидация",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Коворкинг принимает брони переговорных комнат. Сервис сначала сохраняет бронь, а затем проверяет дату начала, интервал и число гостей; исключение после записи должно отменить операцию, но метод не обёрнут в общую транзакцию.",
+        "Spring Data сохраняет сущность в собственной транзакции, поэтому последующая ошибка оставляет строку в базе. Клиент получает 500 вместо 400, а администраторы — бронь в прошлом с пустой аудиторией."
+      ],
+      "symptoms": [
+        "Невалидный запрос создаёт запись в БД, хотя пользователь видит ошибку.",
+        "В логах есть исключение валидации, а в базе — строка, которую оно должно было предотвратить.",
+        "Ошибки интервала и вместимости возвращаются как 500, хотя это ошибка клиента.",
+        "Чтобы понять допустимые значения, нужно читать реализацию сервиса, а не тип запроса."
+      ]
+    },
+    "bad": {
+      "title": "Проверки после сохранения",
+      "description": "Сервис сохраняет бронь, а потом проверяет её даты и гостей. Исключение всплывает уже после записи, и метод не откатывает её, потому что общей транзакции нет.",
+      "filename": "BookingService.java",
+      "language": "java",
+      "code": "package coworking.booking;\n\nimport java.time.LocalDateTime;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class BookingService {\n    private final BookingRepository bookings;\n    private final RoomRepository rooms;\n\n    public BookingService(BookingRepository bookings, RoomRepository rooms) {\n        this.bookings = bookings;\n        this.rooms = rooms;\n    }\n\n    public Booking book(BookingRequest request) {\n        Room room = rooms.findById(request.roomId()).orElseThrow();\n        Booking booking = bookings.save(new Booking(\n                room, request.startsAt(), request.endsAt(), request.guests()));\n        if (request.startsAt().isBefore(LocalDateTime.now())) {\n            throw new IllegalArgumentException(\"Нельзя бронировать в прошлом\");\n        }\n        if (request.endsAt().isBefore(request.startsAt())) {\n            throw new IllegalArgumentException(\"Окончание раньше начала\");\n        }\n        if (request.guests() > room.capacity()) {\n            throw new IllegalArgumentException(\"Гостей больше вместимости\");\n        }\n        return booking;\n    }\n}",
+      "problems": [
+        {
+          "title": "Запись остаётся в БД",
+          "text": "`bookings.save` фиксирует вставку в своей транзакции Spring Data, а у метода нет общей транзакции. Следующая проверка бросает исключение, но откатывать уже нечего: бронь остаётся в базе."
+        },
+        {
+          "title": "Клиент получает 500 вместо 400",
+          "text": "Ошибка всплывает как `IllegalArgumentException` уже в сервисе; без обработчика она превращается в ответ 500 и не сообщает, какое поле неверно."
+        },
+        {
+          "title": "Требования спрятаны в реализации",
+          "text": "Сигнатура принимает любой `BookingRequest`, а допустимость интервала и вместимости проверяется в произвольном порядке после записи; вызывающий код не может понять правила без чтения метода."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Проверка на границе и до записи",
+      "description": [
+        "Bean Validation проверяет запрос на входе, до вызова метода контроллера: дата начала должна быть в будущем, гости — не меньше одного, интервал — положительным. Для этого нужен `spring-boot-starter-validation`; проверка вместимости комнаты и максимальной длительности выполняется в сервисе до `save`.",
+        "Метод целиком обёрнут в транзакцию, поэтому доменная ошибка отменяет все изменения. `BookingRejectedException` помечен `@ResponseStatus(BAD_REQUEST)`, и Spring возвращает 400, а не 500."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "BookingRequest.java",
+          "language": "java",
+          "code": "package coworking.booking;\n\nimport jakarta.validation.constraints.AssertTrue;\nimport jakarta.validation.constraints.Future;\nimport jakarta.validation.constraints.Min;\nimport jakarta.validation.constraints.NotNull;\nimport java.time.Duration;\nimport java.time.LocalDateTime;\n\npublic record BookingRequest(\n        @NotNull Long roomId,\n        @NotNull @Future LocalDateTime startsAt,\n        @NotNull LocalDateTime endsAt,\n        @Min(1) int guests) {\n\n    @AssertTrue(message = \"Окончание должно быть позже начала\")\n    public boolean isIntervalValid() {\n        return startsAt != null && endsAt != null && endsAt.isAfter(startsAt);\n    }\n\n    public Duration duration() {\n        return Duration.between(startsAt, endsAt);\n    }\n}"
+        },
+        {
+          "filename": "BookingController.java",
+          "language": "java",
+          "code": "package coworking.booking;\n\nimport jakarta.validation.Valid;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.web.bind.annotation.PostMapping;\nimport org.springframework.web.bind.annotation.RequestBody;\nimport org.springframework.web.bind.annotation.RequestMapping;\nimport org.springframework.web.bind.annotation.ResponseStatus;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController\n@RequestMapping(\"/api/bookings\")\npublic class BookingController {\n    private final BookingService bookings;\n\n    public BookingController(BookingService bookings) {\n        this.bookings = bookings;\n    }\n\n    @PostMapping\n    @ResponseStatus(HttpStatus.CREATED)\n    public Booking create(@Valid @RequestBody BookingRequest request) {\n        return bookings.book(request);\n    }\n}"
+        },
+        {
+          "filename": "BookingService.java",
+          "language": "java",
+          "code": "package coworking.booking;\n\nimport java.time.Duration;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\nimport org.springframework.web.bind.annotation.ResponseStatus;\n\n@Service\npublic class BookingService {\n    private static final Duration MAX_DURATION = Duration.ofHours(4);\n\n    private final BookingRepository bookings;\n    private final RoomRepository rooms;\n\n    public BookingService(BookingRepository bookings, RoomRepository rooms) {\n        this.bookings = bookings;\n        this.rooms = rooms;\n    }\n\n    @Transactional\n    public Booking book(BookingRequest request) {\n        Room room = rooms.findById(request.roomId())\n                .orElseThrow(() -> new BookingRejectedException(\"Комната не найдена\"));\n        if (request.guests() > room.capacity()) {\n            throw new BookingRejectedException(\"Гостей больше вместимости комнаты\");\n        }\n        Duration duration = request.duration();\n        if (duration.compareTo(MAX_DURATION) > 0) {\n            throw new BookingRejectedException(\"Бронь дольше четырёх часов\");\n        }\n        return bookings.save(new Booking(room, request.startsAt(), request.endsAt(), request.guests()));\n    }\n\n    @ResponseStatus(HttpStatus.BAD_REQUEST)\n    public static class BookingRejectedException extends RuntimeException {\n        public BookingRejectedException(String message) {\n            super(message);\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Валидация на границе",
+          "text": "`@Valid` запускает Bean Validation при привязке `@RequestBody`; при нарушении Spring возвращает 400, и сервис вообще не вызывается. Детали по полям при необходимости добавляют в `@RestControllerAdvice`."
+        },
+        {
+          "title": "Инварианты до сохранения",
+          "text": "Вместимость комнаты и максимальная длительность проверяются до `save`; если правило нарушено, `BookingRejectedException` уходит клиенту без побочных эффектов."
+        },
+        {
+          "title": "Транзакция как страховка",
+          "text": "`@Transactional` охватывает метод целиком, поэтому неожиданная ошибка после записи откатит изменения. Но транзакция не заменяет раннюю проверку: она лишь ограничивает ущерб."
+        },
+        {
+          "title": "Ошибка вызывающего — не сбой",
+          "text": "Некорректный ввод обрабатывается как 400 и не ретраится; ожидаемые отказы, например отказ банка, должны быть отдельным результатом сценария."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Входные данные можно проверить дёшево и полностью до побочных эффектов: записи, отправки, оплаты.",
+      "Нарушение инварианта означает ошибку вызывающего кода, а не ожидаемую бизнес-ситуацию.",
+      "Цена позднего обнаружения высока: часть данных уже записана или ушла во внешнюю систему.",
+      "Граница API должна быстро вернуть понятный отказ, а не сообщение о внутренней ошибке."
+    ],
+    "whenNotToUse": [
+      "Проверка требует удалённых вызовов или дорогого расчёта, который разумнее выполнить асинхронно.",
+      "Ошибка ожидаема и является частью сценария: отказ банка по лимиту — результат, а не сбой валидации.",
+      "Вы не владеете входной границей: внешняя система пришлёт данные позже, и отказ возможен только в фоновой обработке.",
+      "Идёт потоковое чтение большого файла, где проверять каждую строку до начала обработки нецелесообразно."
+    ],
+    "pros": [
+      "Ошибка случается до записи, поэтому не нужно чистить частичные данные.",
+      "Клиент получает быстрый 400, а не общий 500 после сохранения.",
+      "Контракт API становится явным через аннотации и типы.",
+      "Транзакция и ранние проверки сокращают число корректирующих операций."
+    ],
+    "cons": [
+      "Правила на границе и в домене могут разойтись, если не следить за их синхронизацией.",
+      "Проверки, которым нужны внешние данные, приходится откладывать или кэшировать.",
+      "Слишком строгие проверки отклоняют допустимые сценарии, пока правила не устоялись.",
+      "Ранние исключения требуют явной обработки, иначе фасад начнёт возвращать 500 или раскрывать внутренние сообщения."
+    ],
+    "related": [
+      "retry-backoff",
+      "idempotency",
+      "separation-of-concerns"
+    ],
+    "plainSolution": {
+      "title": "Структура — в конструкторе, инварианты — до записи",
+      "description": [
+        "`BookingRequest` проверяет свою структуру в компактном конструкторе: комнату, интервал и число гостей. Это происходит до вызова сервиса, поэтому некорректный запрос просто не существует как объект. `BookingService` до сохранения проверяет правила, зависящие от времени и комнаты: начало в будущем, длительность не больше четырёх часов, вместимость.",
+        "`BookingApplication` собирает сервис вручную, передавая in-memory репозиторий и фиксированные часы. Если проверка не прошла, исключение летит до `save`, и журнал броней остаётся пустым: откат не нужен, потому что побочного эффекта ещё не было. Цена — граница должна знать, что проверять, а сервис зависит от `Clock`, который нужно передать в тесте."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "BookingRequest.java",
+          "language": "java",
+          "code": "package booking;\n\nimport java.time.LocalDateTime;\n\npublic record BookingRequest(long roomId, LocalDateTime start, LocalDateTime end, int guests) {\n    public BookingRequest {\n        if (roomId <= 0) {\n            throw new IllegalArgumentException(\"Комната не указана\");\n        }\n        if (start == null || end == null) {\n            throw new IllegalArgumentException(\"Нужны начало и конец брони\");\n        }\n        if (!end.isAfter(start)) {\n            throw new IllegalArgumentException(\"Конец брони должен быть позже начала\");\n        }\n        if (guests < 1) {\n            throw new IllegalArgumentException(\"Нужен хотя бы один гость\");\n        }\n    }\n}"
+        },
+        {
+          "filename": "RoomRepository.java",
+          "language": "java",
+          "code": "package booking;\n\nimport java.time.LocalDateTime;\nimport java.util.List;\nimport java.util.Optional;\n\npublic interface RoomRepository {\n    Optional<Room> findRoom(long roomId);\n\n    void save(Booking booking);\n\n    List<Booking> bookings();\n\n    record Room(long id, String name, int capacity) {\n    }\n\n    record Booking(long id, long roomId, LocalDateTime start, LocalDateTime end, int guests) {\n    }\n}"
+        },
+        {
+          "filename": "BookingService.java",
+          "language": "java",
+          "code": "package booking;\n\nimport java.time.Clock;\nimport java.time.Duration;\nimport java.time.LocalDateTime;\n\npublic final class BookingService {\n    private static final Duration MAX_DURATION = Duration.ofHours(4);\n\n    private final RoomRepository rooms;\n    private final Clock clock;\n    private long nextId = 1;\n\n    public BookingService(RoomRepository rooms, Clock clock) {\n        this.rooms = rooms;\n        this.clock = clock;\n    }\n\n    public RoomRepository.Booking book(BookingRequest request) {\n        LocalDateTime now = LocalDateTime.now(clock);\n        if (!request.start().isAfter(now)) {\n            throw new IllegalArgumentException(\"Бронь должна начинаться в будущем\");\n        }\n        if (Duration.between(request.start(), request.end()).compareTo(MAX_DURATION) > 0) {\n            throw new IllegalArgumentException(\"Бронь дольше четырёх часов\");\n        }\n        RoomRepository.Room room = rooms.findRoom(request.roomId())\n                .orElseThrow(() -> new IllegalArgumentException(\n                        \"Комната не найдена: \" + request.roomId()));\n        if (request.guests() > room.capacity()) {\n            throw new IllegalArgumentException(\"Гостей больше вместимости комнаты\");\n        }\n        RoomRepository.Booking booking = new RoomRepository.Booking(\n                nextId++, request.roomId(), request.start(), request.end(), request.guests());\n        rooms.save(booking);\n        return booking;\n    }\n}"
+        },
+        {
+          "filename": "BookingApplication.java",
+          "language": "java",
+          "code": "package booking;\n\nimport java.time.Clock;\nimport java.time.Instant;\nimport java.time.LocalDateTime;\nimport java.time.ZoneOffset;\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Optional;\n\npublic final class BookingApplication {\n    public static void main(String[] args) {\n        Clock clock = Clock.fixed(Instant.parse(\"2026-03-01T09:00:00Z\"), ZoneOffset.UTC);\n        InMemoryRoomRepository rooms = new InMemoryRoomRepository(\n                List.of(new RoomRepository.Room(1, \"Орион\", 8)));\n        BookingService bookings = new BookingService(rooms, clock);\n\n        reject(() -> new BookingRequest(\n                1, LocalDateTime.of(2026, 3, 2, 10, 0), LocalDateTime.of(2026, 3, 2, 11, 0), 0));\n        reject(() -> bookings.book(new BookingRequest(\n                1, LocalDateTime.of(2026, 3, 1, 8, 0), LocalDateTime.of(2026, 3, 1, 10, 0), 4)));\n        reject(() -> bookings.book(new BookingRequest(\n                1, LocalDateTime.of(2026, 3, 2, 10, 0), LocalDateTime.of(2026, 3, 2, 11, 0), 12)));\n\n        System.out.println(\"Записей после отказов: \" + rooms.bookings().size());\n\n        bookings.book(new BookingRequest(\n                1, LocalDateTime.of(2026, 3, 2, 10, 0), LocalDateTime.of(2026, 3, 2, 11, 0), 4));\n        System.out.println(\"Сохранено броней: \" + rooms.bookings().size());\n    }\n\n    private static void reject(Runnable action) {\n        try {\n            action.run();\n            throw new IllegalStateException(\"Ожидался отказ\");\n        } catch (IllegalArgumentException expected) {\n            System.out.println(\"Отклонено до записи: \" + expected.getMessage());\n        }\n    }\n\n    private static final class InMemoryRoomRepository implements RoomRepository {\n        private final List<RoomRepository.Room> rooms;\n        private final List<RoomRepository.Booking> bookings = new ArrayList<>();\n\n        private InMemoryRoomRepository(List<RoomRepository.Room> rooms) {\n            this.rooms = rooms;\n        }\n\n        @Override\n        public Optional<RoomRepository.Room> findRoom(long roomId) {\n            return rooms.stream().filter(room -> room.id() == roomId).findFirst();\n        }\n\n        @Override\n        public void save(RoomRepository.Booking booking) {\n            bookings.add(booking);\n        }\n\n        @Override\n        public List<RoomRepository.Booking> bookings() {\n            return List.copyOf(bookings);\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Структура — до сервиса",
+          "text": "Компактный конструктор `BookingRequest` отклоняет пустую комнату, неверный интервал и ноль гостей ещё до вызова бизнес-логики."
+        },
+        {
+          "title": "Инварианты — до записи",
+          "text": "Время начала, длительность и вместимость проверяются до `save`; если правило нарушено, в журнале не остаётся строки."
+        },
+        {
+          "title": "Откат не нужен",
+          "text": "Поскольку побочного эффекта ещё не было, транзакция не требуется: в примере после отказов журнал пуст."
+        },
+        {
+          "title": "Время приходит извне",
+          "text": "`Clock` передаётся в конструктор, поэтому в `main` и тестах используется фиксированное время; ручная сборка делает зависимость явной."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "di-ioc",
+    "tagline": "Пусть зависимости приходят извне: IoC-контейнер Spring создаёт граф объектов, а конструктор явно показывает, что нужно сервису.",
+    "summary": [
+      "Контроль над зависимостями — часть дизайна класса. Когда сервис сам вызывает `new`, достаёт коллабораторов из статического реестра или читает глобальные переменные, его трудно тестировать, а ошибки сборки объекта переезжают с запуска приложения в первый пользовательский запрос.",
+      "Dependency Injection — это способ передать зависимости снаружи, а IoC-контейнер Spring — место, где собирается граф объектов. Конструкторное внедрение делает связи явными и обязательными; при этом Spring не требует интерфейса на каждую зависимость и не превращает бин в глобальную переменную."
+    ],
+    "tags": [
+      "Принципы",
+      "DI",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "В страховой компании калькулятор премии вырос из небольшого класса. Сначала он создавал репозиторий тарифов сам, затем к нему добавились часы, которые начали доставать из `ServiceLocator`; сервис объявлен Spring-бином, но его зависимости не видны ни в конструкторе, ни в конфигурации.",
+        "Пока приложение запущено в одном окружении, это работает. В тестах подменить часы нельзя, не заполнив глобальный реестр, а переход на другой источник тарифов требует правки самого сервиса."
+      ],
+      "symptoms": [
+        "У сервиса есть конструктор без параметров, а зависимости создаются внутри полей.",
+        "В коде встречаются `ServiceLocator.get(Clock.class)`, статические поля `INSTANCE` и самодельные синглтоны.",
+        "Тест создаёт реальный `JdbcTemplate` или подменяет статические поля, чтобы проверить простой расчёт.",
+        "Отсутствие нужного коллаборатора выясняется в рантайме, а не при старте контекста."
+      ]
+    },
+    "bad": {
+      "title": "Сервис сам собирает свои зависимости",
+      "description": "`QuoteService` создаёт репозиторий через `new`, а часы достаёт из статического реестра. Зависимости не видны в сигнатуре, не управляются Spring и не подменяются в тестах без глобальной настройки.",
+      "filename": "QuoteService.java",
+      "language": "java",
+      "code": "package insurance.quote;\n\nimport java.math.BigDecimal;\nimport java.time.Clock;\nimport java.time.Instant;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class QuoteService {\n    private final TariffRepository tariffs =\n            new TariffRepository(new JdbcTemplate(DataSourceProvider.get()));\n    private final Clock clock = ServiceLocator.get(Clock.class);\n\n    public PremiumQuote quote(QuoteRequest request) {\n        BigDecimal base = tariffs.baseRate(request.vehicleClass());\n        BigDecimal premium = base.multiply(request.driverCoefficient())\n                .multiply(request.regionCoefficient());\n        Instant validUntil = clock.instant().plusSeconds(86_400);\n        return new PremiumQuote(premium, validUntil);\n    }\n}",
+      "problems": [
+        {
+          "title": "Зависимости скрыты",
+          "text": "Репозиторий и часы не видны в конструкторе; по типу класса нельзя понять, что нужно для работы, а подменить их без правки кода нельзя."
+        },
+        {
+          "title": "Жизненный цикл вне контейнера",
+          "text": "`QuoteService` создаёт `JdbcTemplate` и `DataSource` в обход Spring Boot, поэтому пул соединений, транзакции и профили не применяются; тесты полезут в реальную БД."
+        },
+        {
+          "title": "Service Locator прячет ошибки до выполнения",
+          "text": "Отсутствие нужного бина в реестре проявится при первом расчёте, а не при старте контекста; порядок инициализации статического реестра контролирует не Spring."
+        },
+        {
+          "title": "Тесты зависят от глобального состояния",
+          "text": "Чтобы подставить часы, нужно заполнить статический реестр; тесты начинают влиять друг на друга через общий контекст."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Spring-контейнер как композиционный корень",
+      "description": [
+        "`QuoteService` получает `TariffRepository` и `Clock` через конструктор, а Spring создаёт оба бина и связывает их в контексте. Создание `JdbcTemplate` остаётся инфраструктуре Boot, а не сервису; ручной `new` и статический реестр исчезают.",
+        "Конфигурация объявляет системные часы для обычного запуска и фиксированные часы для профиля `test`. Репозиторий создаётся как бин с готовым `JdbcTemplate`; сервис при этом остаётся обычным классом, тестируемым без Spring."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "QuoteService.java",
+          "language": "java",
+          "code": "package insurance.quote;\n\nimport java.math.BigDecimal;\nimport java.time.Clock;\nimport java.time.Instant;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class QuoteService {\n    private final TariffRepository tariffs;\n    private final Clock clock;\n\n    public QuoteService(TariffRepository tariffs, Clock clock) {\n        this.tariffs = tariffs;\n        this.clock = clock;\n    }\n\n    public PremiumQuote quote(QuoteRequest request) {\n        BigDecimal base = tariffs.baseRate(request.vehicleClass());\n        BigDecimal premium = base.multiply(request.driverCoefficient())\n                .multiply(request.regionCoefficient());\n        Instant validUntil = clock.instant().plusSeconds(86_400);\n        return new PremiumQuote(premium, validUntil);\n    }\n}"
+        },
+        {
+          "filename": "TariffRepository.java",
+          "language": "java",
+          "code": "package insurance.quote;\n\nimport java.math.BigDecimal;\nimport org.springframework.jdbc.core.JdbcTemplate;\n\npublic class TariffRepository {\n    private final JdbcTemplate jdbcTemplate;\n\n    public TariffRepository(JdbcTemplate jdbcTemplate) {\n        this.jdbcTemplate = jdbcTemplate;\n    }\n\n    public BigDecimal baseRate(VehicleClass vehicleClass) {\n        return jdbcTemplate.queryForObject(\n                \"select base_rate from tariff \"\n                        + \"where vehicle_class = ?\",\n                BigDecimal.class,\n                vehicleClass.name());\n    }\n}"
+        },
+        {
+          "filename": "QuoteConfiguration.java",
+          "language": "java",
+          "code": "package insurance.quote;\n\nimport java.time.Clock;\nimport java.time.Instant;\nimport java.time.ZoneOffset;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.context.annotation.Profile;\nimport org.springframework.jdbc.core.JdbcTemplate;\n\n@Configuration\npublic class QuoteConfiguration {\n    @Bean\n    @Profile(\"test\")\n    Clock testClock() {\n        return Clock.fixed(Instant.parse(\"2025-01-01T00:00:00Z\"), ZoneOffset.UTC);\n    }\n\n    @Bean\n    @Profile(\"!test\")\n    Clock systemClock() {\n        return Clock.systemUTC();\n    }\n\n    @Bean\n    TariffRepository tariffRepository(JdbcTemplate jdbcTemplate) {\n        return new TariffRepository(jdbcTemplate);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Контейнер — композиционный корень",
+          "text": "Spring создаёт `TariffRepository` с `JdbcTemplate` и `Clock` из конфигурации и передаёт их в конструктор `QuoteService`; сервис не знает, откуда берутся зависимости. Профиль `test` подменяет системные часы фиксированными, не затрагивая код сервиса."
+        },
+        {
+          "title": "Зависимости видны в типе",
+          "text": "Конструктор с `final`-полями фиксирует обязательные связи, а отсутствие нужного бина приводит к ошибке старта контекста, а не к `NullPointerException` в первом запросе."
+        },
+        {
+          "title": "Тестируемость без контейнера",
+          "text": "В юнит-тесте `QuoteService` создаётся вручную с фиксированными часами и заглушкой репозитория; `ServiceLocator` и статические поля не нужны."
+        },
+        {
+          "title": "DI не равен интерфейсу на всё",
+          "text": "`TariffRepository` здесь конкретный бин: DI отвечает за передачу зависимости, а не за обязательное абстрагирование. Порт и адаптер появляются, когда действительно нужна замена реализации, — это уже тема Dependency Inversion."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Классу нужны внешние зависимости: репозитории, клиенты, часы, конфигурация.",
+      "Объект должен быть тестируемым и заменяемым без правки исходников.",
+      "Контейнер уже используется в приложении и умеет управлять жизненным циклом бинов.",
+      "Нужно централизованно выбирать реализацию по профилю или конфигурации."
+    ],
+    "whenNotToUse": [
+      "Простые value-объекты, DTO и короткоживущие сущности не должны становиться бинами.",
+      "Зависимость создаётся на каждый вызов с данными запроса — это параметр метода или фабрика, а не бин-синглтон.",
+      "Модуль или CLI должен работать без Spring-контекста; ручной DI на границе приложения проще и понятнее.",
+      "Библиотека не должна знать о конкретном контейнере: конструктор с параметрами позволяет собрать её без Spring."
+    ],
+    "pros": [
+      "Связи видны в конструкторе и проверяются при создании объекта.",
+      "Зависимости легко подменить в тестах и выбрать реализацию конфигурацией.",
+      "Контейнер управляет жизненным циклом, а класс не занимается созданием коллабораторов.",
+      "Ошибки конфигурации всплывают при старте контекста, а не в продакшене под нагрузкой."
+    ],
+    "cons": [
+      "Без контейнера ручной DI требует явной сборки объектов в композиционном корне.",
+      "Перебор с бинами приводит к «магии» Spring и лишним прокси; не всё стоит делать компонентами.",
+      "Циклические зависимости сложнее увидеть в графе, а `@Lazy` может скрыть их на время.",
+      "Контейнер добавляет время старта и требует понимания модели жизненного цикла; для простого приложения это лишняя инфраструктура."
+    ],
+    "related": [
+      "dependency-inversion",
+      "singleton",
+      "factory-method"
+    ],
+    "plainSolution": {
+      "title": "Граф собирается в main, зависимости приходят через конструктор",
+      "description": [
+        "`QuoteService` не создаёт зависимости сам: `TariffRepository` и `Clock` приходят через конструктор. Роль IoC-контейнера выполняет `main` — композиционный корень: он создаёт репозиторий тарифов, часы и сервис, связывая граф вручную. Другой источник тарифов или фиксированные часы подставляются в тех же нескольких строках.",
+        "Без контейнера нет сканирования, прокси и управления жизненным циклом: всё, что использует сервис, видно в его конструкторе, а отсутствие зависимости ловит компилятор, а не запуск. Цена — граф собирается руками, и при росте числа объектов `main` разрастается; для небольшого приложения это дешевле, чем контейнер."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "TariffRepository.java",
+          "language": "java",
+          "code": "package insurance;\n\nimport java.math.BigDecimal;\nimport java.util.Optional;\n\npublic interface TariffRepository {\n    Optional<Tariff> find(String code);\n\n    record Tariff(String code, BigDecimal basePremium, BigDecimal riskFactor) {\n    }\n}"
+        },
+        {
+          "filename": "QuoteService.java",
+          "language": "java",
+          "code": "package insurance;\n\nimport java.math.BigDecimal;\nimport java.math.RoundingMode;\nimport java.time.Clock;\nimport java.time.LocalDate;\n\npublic final class QuoteService {\n    private static final BigDecimal YOUNG_DRIVER_FACTOR = new BigDecimal(\"1.30\");\n    private static final BigDecimal STANDARD_DRIVER_FACTOR = BigDecimal.ONE;\n\n    private final TariffRepository tariffs;\n    private final Clock clock;\n\n    public QuoteService(TariffRepository tariffs, Clock clock) {\n        this.tariffs = tariffs;\n        this.clock = clock;\n    }\n\n    public Quote calculate(String tariffCode, int driverAge) {\n        TariffRepository.Tariff tariff = tariffs.find(tariffCode)\n                .orElseThrow(() -> new IllegalArgumentException(\n                        \"Тариф не найден: \" + tariffCode));\n        BigDecimal ageFactor = driverAge < 25 ? YOUNG_DRIVER_FACTOR : STANDARD_DRIVER_FACTOR;\n        BigDecimal premium = tariff.basePremium()\n                .multiply(tariff.riskFactor())\n                .multiply(ageFactor)\n                .setScale(2, RoundingMode.HALF_UP);\n        return new Quote(premium, LocalDate.now(clock).plusDays(30));\n    }\n\n    public record Quote(BigDecimal premium, LocalDate validUntil) {\n    }\n}"
+        },
+        {
+          "filename": "QuoteApplication.java",
+          "language": "java",
+          "code": "package insurance;\n\nimport java.math.BigDecimal;\nimport java.time.Clock;\nimport java.time.Instant;\nimport java.time.ZoneOffset;\nimport java.util.Map;\nimport java.util.Optional;\n\npublic final class QuoteApplication {\n    public static void main(String[] args) {\n        Clock clock = Clock.fixed(Instant.parse(\"2026-04-01T09:00:00Z\"), ZoneOffset.UTC);\n        TariffRepository tariffs = new InMemoryTariffRepository(Map.of(\n                \"OSAGO-STANDARD\", new TariffRepository.Tariff(\n                        \"OSAGO-STANDARD\", new BigDecimal(\"7500.00\"), new BigDecimal(\"1.10\"))));\n        QuoteService quotes = new QuoteService(tariffs, clock);\n\n        QuoteService.Quote quote = quotes.calculate(\"OSAGO-STANDARD\", 23);\n        System.out.printf(\"Премия: %s, действует до %s%n\",\n                quote.premium(), quote.validUntil());\n    }\n\n    private static final class InMemoryTariffRepository implements TariffRepository {\n        private final Map<String, Tariff> tariffs;\n\n        private InMemoryTariffRepository(Map<String, Tariff> tariffs) {\n            this.tariffs = tariffs;\n        }\n\n        @Override\n        public Optional<Tariff> find(String code) {\n            return Optional.ofNullable(tariffs.get(code));\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Зависимости видны в типе",
+          "text": "`QuoteService` требует репозиторий и часы в конструкторе; статических синглтонов и поиска по реестру нет."
+        },
+        {
+          "title": "main как композиционный корень",
+          "text": "Единственное место, где создаются репозиторий, часы и сервис; граф объектов читается сверху вниз."
+        },
+        {
+          "title": "Тест без контейнера",
+          "text": "Вместо проверки контекста подставляется in-memory реализация репозитория и фиксированный `Clock`; сервис создаётся через `new`."
+        },
+        {
+          "title": "Чем платим",
+          "text": "Жизненным циклом и связыванием управляет код; при росте графа `main` разрастается, зато его поведение не зависит от сканирования."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "separation-of-concerns",
+    "tagline": "Контроллер не должен знать, как хранятся данные и начисляется пеня: у каждого слоя своя причина изменения.",
+    "summary": [
+      "Separation of Concerns — это не про количество слоёв, а про разные причины изменения в разных местах. Когда HTTP-контроллер сам выполняет SQL, считает бизнес-правило и собирает JSON, любая правка схемы БД, ставки или формата ответа задевает один и тот же перегруженный класс.",
+      "В приложении на Spring Boot естественные границы проходят между представлением, сценарием и доступом к данным: контроллер отвечает за транспорт и DTO, сервис — за правило, репозиторий — за запросы. Слои стоит вводить там, где различия реальны, а не ради самой структуры."
+    ],
+    "tags": [
+      "Принципы",
+      "Архитектура",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Библиотека показывает студентам список просроченных выдач с пеней. Endpoint написан в одном классе: он обращается к таблицам `loan` и `book`, вычисляет число дней просрочки, считает пеню и формирует ответ.",
+        "Пока правило одно, это работает. Стоит добавить ежемесячный отчёт или напоминание — и тот же SQL с расчётом придётся копировать, а изменение формата ответа потребует правки класса, от которого зависит и бизнес-логика, и хранение."
+      ],
+      "symptoms": [
+        "Изменение размера пени требует правки контроллера и его тестов.",
+        "SQL-запросы находятся в веб-слое, а не рядом с данными.",
+        "Ответ собирается в `Map` с произвольными значениями, поэтому ошибки в именах и типах полей выясняются только на клиенте.",
+        "Чтобы протестировать расчёт, нужно поднять MockMvc и базу, хотя правило не зависит от HTTP."
+      ]
+    },
+    "bad": {
+      "title": "Контроллер, который делает всё",
+      "description": "Контроллер сам выполняет SQL, разбирает `Map` из `JdbcTemplate`, считает пеню и вручную собирает ответ. Один класс знает и про таблицы, и про правило расчёта, и про формат даты.",
+      "filename": "LoanController.java",
+      "language": "java",
+      "code": "package library.loans;\n\nimport java.math.BigDecimal;\nimport java.sql.Date;\nimport java.time.LocalDate;\nimport java.time.format.DateTimeFormatter;\nimport java.time.temporal.ChronoUnit;\nimport java.util.ArrayList;\nimport java.util.HashMap;\nimport java.util.List;\nimport java.util.Map;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController\npublic class LoanController {\n    private static final BigDecimal DAILY_FINE = new BigDecimal(\"5.00\");\n    private final JdbcTemplate jdbc;\n\n    public LoanController(JdbcTemplate jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    @GetMapping(\"/api/loans/overdue\")\n    public List<Map<String, Object>> overdue() {\n        List<Map<String, Object>> rows = jdbc.queryForList(\"\"\"\n                select l.id, b.title, l.due_date\n                from loan l join book b on b.id = l.book_id\n                where l.returned_at is null and l.due_date < current_date\n                \"\"\");\n        List<Map<String, Object>> response = new ArrayList<>();\n        for (Map<String, Object> row : rows) {\n            LocalDate dueDate = ((Date) row.get(\"due_date\")).toLocalDate();\n            long days = ChronoUnit.DAYS.between(dueDate, LocalDate.now());\n            Map<String, Object> item = new HashMap<>();\n            item.put(\"id\", row.get(\"id\"));\n            item.put(\"book\", row.get(\"title\"));\n            item.put(\"dueDate\", dueDate.format(DateTimeFormatter.ISO_LOCAL_DATE));\n            item.put(\"fine\", DAILY_FINE.multiply(BigDecimal.valueOf(days)));\n            response.add(item);\n        }\n        return response;\n    }\n}",
+      "problems": [
+        {
+          "title": "Смешаны причины изменения",
+          "text": "Изменение схемы БД требует правки контроллера, а изменение размера пени — релиза веб-слоя; SQL смешан с правилом и форматом ответа."
+        },
+        {
+          "title": "Сценарий нельзя переиспользовать",
+          "text": "Тот же расчёт нужен ежемесячному отчёту и напоминанию, но `JdbcTemplate` зашит в endpoint; код придётся копировать в другой контроллер или фоновый метод."
+        },
+        {
+          "title": "Контракт хрупок",
+          "text": "Ответ — `Map` с произвольными значениями, поля и типы не видны компилятору; `due_date` приводится к `java.sql.Date` вручную, и смена драйвера ломает endpoint в рантайме."
+        },
+        {
+          "title": "Тесты тянут инфраструктуру",
+          "text": "Проверить расчёт пени можно только через MockMvc и базу; юнит-теста на правило нет, потому что отдельного класса с правилом тоже нет."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Контроллер, сервис и репозиторий",
+      "description": [
+        "Контроллер отвечает только за HTTP: принимает запрос, получает данные сценария и превращает их в DTO с отформатированной датой. `OverdueLoanService` считает дни просрочки и пеню, а `LoanRepository` — единственное место, где живёт SQL.",
+        "Каждый слой меняется по своей причине, и между ними остаются явные типы: `LoanRow` из репозитория, `OverdueLoan` из сервиса, `OverdueLoanResponse` на границе API. Spring связывает три бина через конструкторы, не требуя ручной сборки."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "LoanRepository.java",
+          "language": "java",
+          "code": "package library.loans;\n\nimport java.time.LocalDate;\nimport java.util.List;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.stereotype.Repository;\n\n@Repository\npublic class LoanRepository {\n    private final JdbcTemplate jdbc;\n\n    public LoanRepository(JdbcTemplate jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    public List<LoanRow> findOverdue(LocalDate today) {\n        return jdbc.query(\n                \"select l.id, b.title, l.due_date from loan l join book b on b.id = l.book_id \"\n                        + \"where l.returned_at is null and l.due_date < ?\",\n                (rs, row) -> new LoanRow(rs.getLong(\"id\"), rs.getString(\"title\"),\n                        rs.getObject(\"due_date\", LocalDate.class)),\n                today);\n    }\n\n    public record LoanRow(long id, String title, LocalDate dueDate) {\n    }\n}"
+        },
+        {
+          "filename": "OverdueLoanService.java",
+          "language": "java",
+          "code": "package library.loans;\n\nimport java.math.BigDecimal;\nimport java.time.LocalDate;\nimport java.time.temporal.ChronoUnit;\nimport java.util.List;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class OverdueLoanService {\n    private static final BigDecimal DAILY_FINE = new BigDecimal(\"5.00\");\n    private final LoanRepository loans;\n\n    public OverdueLoanService(LoanRepository loans) {\n        this.loans = loans;\n    }\n\n    public List<OverdueLoan> overdue(LocalDate today) {\n        return loans.findOverdue(today).stream()\n                .map(row -> {\n                    long days = ChronoUnit.DAYS.between(row.dueDate(), today);\n                    return new OverdueLoan(row.id(), row.title(), row.dueDate(),\n                            days, DAILY_FINE.multiply(BigDecimal.valueOf(days)));\n                })\n                .toList();\n    }\n\n    public record OverdueLoan(long id, String title, LocalDate dueDate,\n                              long overdueDays, BigDecimal fine) {\n    }\n}"
+        },
+        {
+          "filename": "LoanController.java",
+          "language": "java",
+          "code": "package library.loans;\n\nimport java.math.BigDecimal;\nimport java.time.LocalDate;\nimport java.time.format.DateTimeFormatter;\nimport java.util.List;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RequestMapping;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController\n@RequestMapping(\"/api/loans\")\npublic class LoanController {\n    private final OverdueLoanService loans;\n\n    public LoanController(OverdueLoanService loans) {\n        this.loans = loans;\n    }\n\n    @GetMapping(\"/overdue\")\n    public List<OverdueLoanResponse> overdue() {\n        return loans.overdue(LocalDate.now()).stream()\n                .map(loan -> new OverdueLoanResponse(loan.id(), loan.title(),\n                        loan.dueDate().format(DateTimeFormatter.ISO_LOCAL_DATE),\n                        loan.overdueDays(), loan.fine()))\n                .toList();\n    }\n\n    public record OverdueLoanResponse(long id, String title, String dueDate,\n                                      long overdueDays, BigDecimal fine) {\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Три причины изменения разнесены",
+          "text": "Формат даты меняется в контроллере, правило пени — в сервисе, схема таблиц — в репозитории; правка одной части не требует читать остальные."
+        },
+        {
+          "title": "DTO на границе",
+          "text": "`OverdueLoanResponse` — запись с явными полями вместо `Map`; контракт API виден компилятору и не зависит от имён колонок `JdbcTemplate`."
+        },
+        {
+          "title": "Spring связывает слои",
+          "text": "Все три класса — бины, зависимости идут через конструктор: контроллер получает сервис, сервис — репозиторий, а `JdbcTemplate` приходит из авто-конфигурации Boot."
+        },
+        {
+          "title": "Граница, а не догма",
+          "text": "Слои оправданы, пока различаются причины изменения; для health-check или простого CRUD лишний сервис только добавит пересылку вызовов."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Нетривиальный HTTP endpoint: формат представления, сценарий и доступ к данным меняются по разным причинам.",
+      "Один и тот же сценарий нужен REST, очереди и планировщику.",
+      "Команда растёт и хочет менять веб-слой, не задевая бизнес-правила и SQL.",
+      "Нужно тестировать бизнес-логику и контракт API независимо."
+    ],
+    "whenNotToUse": [
+      "Одноразовый health-check или служебный endpoint без бизнес-логики и данных.",
+      "Простой CRUD, где сервис — тонкая прокладка без правил: не нужно плодить слои ради названия.",
+      "Небольшой скрипт или функция, где цена слоёв выше выигрыша от изоляции.",
+      "Правило уже инкапсулировано в доменном агрегате, а дополнительный сервис-посредник будет лишь пересылать вызовы."
+    ],
+    "pros": [
+      "Бизнес-правило тестируется без веб-слоя и базы.",
+      "SQL меняется в репозитории, формат ответа — в контроллере, и правки не задевают друг друга.",
+      "Сценарий переиспользуется в REST, отчётах и фоновых задачах.",
+      "DTO фиксирует контракт API и защищает клиентов от изменений схемы БД."
+    ],
+    "cons": [
+      "Появляется больше классов и преобразований между строками репозитория, сценарием и DTO.",
+      "Навигация усложняется: запрос проходит через несколько слоёв, а стек становится длиннее.",
+      "Неаккуратное разграничение превращает сервис в свалку или в простую пересылку вызовов.",
+      "DTO нужно поддерживать синхронно с моделью; это дополнительная работа при каждом изменении."
+    ],
+    "related": [
+      "layered-architecture",
+      "mvc",
+      "repository",
+      "single-responsibility"
+    ],
+    "plainSolution": {
+      "title": "Репозиторий, сервис и HTTP-контроллер без контейнера",
+      "description": [
+        "Три причины изменения разнесены по классам: `LoanRepository` знает, откуда брать строки, `OverdueLoanService` — как считать просрочку и пеню, `LoanController` — только HTTP-метод, путь и формат JSON. Сборка ручная в `LibraryApplication`: репозиторий, сервис, контроллер и `HttpServer` создаются и связываются через конструкторы.",
+        "Расчёт пени тестируется без HTTP и базы, а смена формата ответа не задевает правило. Цена — дополнительные классы и передача зависимостей; для маленького CRUD слой представления может быть избыточен, и тогда честнее оставить меньше слоёв."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "LoanRepository.java",
+          "language": "java",
+          "code": "package library;\n\nimport java.time.LocalDate;\nimport java.util.List;\n\npublic interface LoanRepository {\n    List<LoanRow> findOverdue(LocalDate today);\n\n    record LoanRow(long id, String title, LocalDate dueDate) {\n    }\n}"
+        },
+        {
+          "filename": "OverdueLoanService.java",
+          "language": "java",
+          "code": "package library;\n\nimport java.math.BigDecimal;\nimport java.time.LocalDate;\nimport java.time.temporal.ChronoUnit;\nimport java.util.List;\n\npublic final class OverdueLoanService {\n    private static final BigDecimal DAILY_FINE = new BigDecimal(\"5.00\");\n\n    private final LoanRepository loans;\n\n    public OverdueLoanService(LoanRepository loans) {\n        this.loans = loans;\n    }\n\n    public List<OverdueLoan> overdue(LocalDate today) {\n        return loans.findOverdue(today).stream()\n                .map(row -> {\n                    long days = ChronoUnit.DAYS.between(row.dueDate(), today);\n                    return new OverdueLoan(row.id(), row.title(), row.dueDate(),\n                            days, DAILY_FINE.multiply(BigDecimal.valueOf(days)));\n                })\n                .toList();\n    }\n\n    public record OverdueLoan(long id, String title, LocalDate dueDate,\n                              long overdueDays, BigDecimal fine) {\n    }\n}"
+        },
+        {
+          "filename": "LoanController.java",
+          "language": "java",
+          "code": "package library;\n\nimport com.sun.net.httpserver.HttpExchange;\nimport com.sun.net.httpserver.HttpHandler;\nimport java.io.IOException;\nimport java.io.OutputStream;\nimport java.nio.charset.StandardCharsets;\nimport java.time.Clock;\nimport java.time.LocalDate;\nimport java.util.stream.Collectors;\n\npublic final class LoanController implements HttpHandler {\n    private final OverdueLoanService loans;\n    private final Clock clock;\n\n    public LoanController(OverdueLoanService loans, Clock clock) {\n        this.loans = loans;\n        this.clock = clock;\n    }\n\n    @Override\n    public void handle(HttpExchange exchange) throws IOException {\n        if (!\"GET\".equals(exchange.getRequestMethod())\n                || !\"/api/loans/overdue\".equals(exchange.getRequestURI().getPath())) {\n            exchange.sendResponseHeaders(404, -1);\n            exchange.close();\n            return;\n        }\n        String body = loans.overdue(LocalDate.now(clock)).stream()\n                .map(LoanController::toJson)\n                .collect(Collectors.joining(\",\", \"[\", \"]\"));\n        byte[] response = body.getBytes(StandardCharsets.UTF_8);\n        exchange.getResponseHeaders().add(\"Content-Type\", \"application/json; charset=utf-8\");\n        exchange.sendResponseHeaders(200, response.length);\n        try (OutputStream out = exchange.getResponseBody()) {\n            out.write(response);\n        }\n    }\n\n    private static String toJson(OverdueLoanService.OverdueLoan loan) {\n        return \"\"\"\n                {\"id\":%d,\"title\":\"%s\",\"dueDate\":\"%s\",\"overdueDays\":%d,\"fine\":\"%s\"}\"\"\"\n                .formatted(loan.id(), escape(loan.title()), loan.dueDate(),\n                        loan.overdueDays(), loan.fine().toPlainString());\n    }\n\n    private static String escape(String value) {\n        return value.replace(\"\\\\\", \"\\\\\\\\\").replace(\"\\\"\", \"\\\\\\\"\");\n    }\n}"
+        },
+        {
+          "filename": "LibraryApplication.java",
+          "language": "java",
+          "code": "package library;\n\nimport com.sun.net.httpserver.HttpServer;\nimport java.io.IOException;\nimport java.net.InetSocketAddress;\nimport java.time.Clock;\nimport java.time.Instant;\nimport java.time.LocalDate;\nimport java.time.ZoneOffset;\nimport java.util.List;\n\npublic final class LibraryApplication {\n    public static void main(String[] args) throws IOException {\n        Clock clock = Clock.fixed(Instant.parse(\"2026-05-15T09:00:00Z\"), ZoneOffset.UTC);\n        LoanRepository loans = new InMemoryLoanRepository(List.of(\n                new LoanRepository.LoanRow(1, \"Чистый код\", LocalDate.of(2026, 5, 1)),\n                new LoanRepository.LoanRow(2, \"Java Concurrency in Practice\", LocalDate.of(2026, 5, 14))));\n        OverdueLoanService overdueLoans = new OverdueLoanService(loans);\n        LoanController controller = new LoanController(overdueLoans, clock);\n\n        HttpServer server = HttpServer.create(new InetSocketAddress(\"127.0.0.1\", 0), 0);\n        server.createContext(\"/api/loans/overdue\", controller);\n        server.start();\n        System.out.println(\"GET http://127.0.0.1:\" + server.getAddress().getPort()\n                + \"/api/loans/overdue\");\n    }\n\n    private static final class InMemoryLoanRepository implements LoanRepository {\n        private final List<LoanRow> rows;\n\n        private InMemoryLoanRepository(List<LoanRow> rows) {\n            this.rows = rows;\n        }\n\n        @Override\n        public List<LoanRow> findOverdue(LocalDate today) {\n            return rows.stream().filter(row -> row.dueDate().isBefore(today)).toList();\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Три причины изменения разнесены",
+          "text": "Формат даты меняется в контроллере, правило пени — в сервисе, источник строк — в репозитории."
+        },
+        {
+          "title": "Ответ собирается на границе",
+          "text": "JSON формируется в контроллере из явных полей; сервис и репозиторий не знают о HTTP."
+        },
+        {
+          "title": "Ручная сборка связывает слои",
+          "text": "`LibraryApplication` создаёт репозиторий, сервис, контроллер и `HttpServer`; зависимости идут через конструкторы."
+        },
+        {
+          "title": "Слои там, где различия реальны",
+          "text": "Для маленького CRUD сервис может быть лишним; границы оправданы, пока у частей разные причины изменения."
+        }
+      ]
+    }
+  }
+]

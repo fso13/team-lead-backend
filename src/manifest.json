@@ -1,0 +1,767 @@
+[
+  {
+    "slug": "solid",
+    "title": "SOLID",
+    "category": "principles",
+    "subcategory": "solid-core",
+    "order": 1,
+    "level": "Базовый",
+    "focus": "Обзор пяти принципов SOLID и сквозной пример: монолитный OrderService, который нарушает сразу несколько принципов, и его разложение на роли."
+  },
+  {
+    "slug": "single-responsibility",
+    "title": "Single Responsibility (SRP)",
+    "category": "principles",
+    "subcategory": "solid-core",
+    "order": 2,
+    "level": "Базовый",
+    "focus": "Класс одновременно считает скидку, сохраняет заказ и отправляет письмо; разделение по причинам изменения."
+  },
+  {
+    "slug": "open-closed",
+    "title": "Open/Closed (OCP)",
+    "category": "principles",
+    "subcategory": "solid-core",
+    "order": 3,
+    "level": "Базовый",
+    "focus": "Расчёт скидок через if/else по типу клиента; расширение через новые стратегии без правки сервиса."
+  },
+  {
+    "slug": "liskov-substitution",
+    "title": "Liskov Substitution (LSP)",
+    "category": "principles",
+    "subcategory": "solid-core",
+    "order": 4,
+    "level": "Средний",
+    "focus": "Наследник ужесточает контракт базового класса (бросает исключение или запрещает операцию); замена на корректную иерархию."
+  },
+  {
+    "slug": "interface-segregation",
+    "title": "Interface Segregation (ISP)",
+    "category": "principles",
+    "subcategory": "solid-core",
+    "order": 5,
+    "level": "Базовый",
+    "focus": "Толстый интерфейс OrderService, вынуждающий реализовывать ненужные методы; разбиение на роли и внедрение только нужных портов."
+  },
+  {
+    "slug": "dependency-inversion",
+    "title": "Dependency Inversion (DIP)",
+    "category": "principles",
+    "subcategory": "solid-core",
+    "order": 6,
+    "level": "Базовый",
+    "focus": "Сервис создаёт MySQL-репозиторий через new; порт в домене и адаптер в инфраструктуре, внедряемые Spring."
+  },
+  {
+    "slug": "dry",
+    "title": "DRY",
+    "category": "principles",
+    "subcategory": "heuristics",
+    "order": 7,
+    "level": "Базовый",
+    "focus": "Дублирование расчёта НДС и валидации в нескольких сервисах; вынесение правила в один модуль и предостережение от преждевременной абстракции."
+  },
+  {
+    "slug": "kiss",
+    "title": "KISS",
+    "category": "principles",
+    "subcategory": "heuristics",
+    "order": 8,
+    "level": "Базовый",
+    "focus": "Чрезмерно обобщённый движок правил для простой скидки; простое читаемое решение на Spring Boot."
+  },
+  {
+    "slug": "yagni",
+    "title": "YAGNI",
+    "category": "principles",
+    "subcategory": "heuristics",
+    "order": 9,
+    "level": "Базовый",
+    "focus": "Интерфейсы и абстракции под гипотетические платёжные провайдеры, которые никогда не понадобятся; минимальная реализация сейчас."
+  },
+  {
+    "slug": "composition-over-inheritance",
+    "title": "Composition over Inheritance",
+    "category": "principles",
+    "subcategory": "heuristics",
+    "order": 10,
+    "level": "Базовый",
+    "focus": "Глубокая иерархия уведомлений; замена наследования композицией каналов и декораторами."
+  },
+  {
+    "slug": "law-of-demeter",
+    "title": "Law of Demeter",
+    "category": "principles",
+    "subcategory": "heuristics",
+    "order": 11,
+    "level": "Средний",
+    "focus": "Цепочка order.getCustomer().getAddress().getCity(); инкапсуляция знаний о внутренней структуре объекта."
+  },
+  {
+    "slug": "fail-fast",
+    "title": "Fail Fast",
+    "category": "principles",
+    "subcategory": "heuristics",
+    "order": 12,
+    "level": "Средний",
+    "focus": "Ошибка обнаруживается поздно, уже после записи в БД; Bean Validation, проверки инвариантов и раннее падение на границе."
+  },
+  {
+    "slug": "di-ioc",
+    "title": "Dependency Injection и IoC",
+    "category": "principles",
+    "subcategory": "heuristics",
+    "order": 13,
+    "level": "Базовый",
+    "focus": "Ручное создание зависимостей и Service Locator; constructor injection и IoC-контейнер Spring."
+  },
+  {
+    "slug": "separation-of-concerns",
+    "title": "Separation of Concerns",
+    "category": "principles",
+    "subcategory": "heuristics",
+    "order": 14,
+    "level": "Базовый",
+    "focus": "Контроллер сам достаёт данные, считает бизнес-логику и форматирует ответ; разделение на слои и DTO."
+  },
+  {
+    "slug": "singleton",
+    "title": "Singleton (Одиночка)",
+    "category": "creational",
+    "subcategory": null,
+    "order": 1,
+    "level": "Базовый",
+    "focus": "Один экземпляр на приложение без глобального состояния; singleton-scope Spring bean вместо статического getInstance()."
+  },
+  {
+    "slug": "factory-method",
+    "title": "Factory Method (Фабричный метод)",
+    "category": "creational",
+    "subcategory": null,
+    "order": 2,
+    "level": "Базовый",
+    "focus": "Создание уведомления через if/else по каналу; фабричный метод и конфигурация Spring."
+  },
+  {
+    "slug": "abstract-factory",
+    "title": "Abstract Factory (Абстрактная фабрика)",
+    "category": "creational",
+    "subcategory": null,
+    "order": 3,
+    "level": "Средний",
+    "focus": "Семейства связанных объектов для разных платформ; интерфейс фабрики и выбор семейства через профиль или qualifier."
+  },
+  {
+    "slug": "builder",
+    "title": "Builder (Строитель)",
+    "category": "creational",
+    "subcategory": null,
+    "order": 4,
+    "level": "Базовый",
+    "focus": "Телескопические конструкторы и сеттеры, допускающие невалидный объект; builder с инвариантами и неизменяемым результатом."
+  },
+  {
+    "slug": "prototype",
+    "title": "Prototype (Прототип)",
+    "category": "creational",
+    "subcategory": null,
+    "order": 5,
+    "level": "Средний",
+    "focus": "Копирование шаблонов отчётов вручную; прототип и prototype-scoped бины Spring через ObjectProvider."
+  },
+  {
+    "slug": "object-pool",
+    "title": "Object Pool (Пул объектов)",
+    "category": "creational",
+    "subcategory": null,
+    "order": 6,
+    "level": "Продвинутый",
+    "focus": "Дорогие переиспользуемые ресурсы; ограниченный пул с BlockingQueue и Spring-бин, сравнение с HikariCP."
+  },
+  {
+    "slug": "adapter",
+    "title": "Adapter (Адаптер)",
+    "category": "structural",
+    "subcategory": null,
+    "order": 1,
+    "level": "Базовый",
+    "focus": "Интеграция с legacy-платёжным клиентом с несовместимым API; адаптер реализует порт приложения и переводит вызовы."
+  },
+  {
+    "slug": "bridge",
+    "title": "Bridge (Мост)",
+    "category": "structural",
+    "subcategory": null,
+    "order": 2,
+    "level": "Средний",
+    "focus": "Взрыв классов при комбинации типов сообщений и каналов; два независимых измерения через композицию."
+  },
+  {
+    "slug": "composite",
+    "title": "Composite (Компоновщик)",
+    "category": "structural",
+    "subcategory": null,
+    "order": 3,
+    "level": "Средний",
+    "focus": "Дерево каталога или меню с разными типами узлов и рекурсивными операциями; единый интерфейс компонента."
+  },
+  {
+    "slug": "decorator",
+    "title": "Decorator (Декоратор)",
+    "category": "structural",
+    "subcategory": null,
+    "order": 4,
+    "level": "Средний",
+    "focus": "Кэширование, логирование и метрики вокруг PriceProvider без изменения его кода; декораторы как Spring-бины."
+  },
+  {
+    "slug": "facade",
+    "title": "Facade (Фасад)",
+    "category": "structural",
+    "subcategory": null,
+    "order": 5,
+    "level": "Базовый",
+    "focus": "Контроллер оркестрирует четыре сервиса для оформления заказа; фасадная служба, скрывающая сценарий."
+  },
+  {
+    "slug": "flyweight",
+    "title": "Flyweight (Приспособленец)",
+    "category": "structural",
+    "subcategory": null,
+    "order": 6,
+    "level": "Продвинутый",
+    "focus": "Тысячи одинаковых неизменяемых значений (валюты, единицы измерения); разделение внутреннего и внешнего состояния."
+  },
+  {
+    "slug": "proxy",
+    "title": "Proxy (Заместитель)",
+    "category": "structural",
+    "subcategory": null,
+    "order": 7,
+    "level": "Средний",
+    "focus": "Проксирование вызовов: ленивая загрузка, контроль доступа, @Transactional; собственный JDK-прокси и Spring AOP, ловушка self-invocation."
+  },
+  {
+    "slug": "chain-of-responsibility",
+    "title": "Chain of Responsibility (Цепочка обязанностей)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 1,
+    "level": "Средний",
+    "focus": "Проверки заказа разрослись в один if/else; цепочка обработчиков, собираемых Spring по @Order."
+  },
+  {
+    "slug": "command",
+    "title": "Command (Команда)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 2,
+    "level": "Средний",
+    "focus": "Действия над заказом размазаны по контроллеру и сервису; команда как объект, обработчики и диспетчер Spring."
+  },
+  {
+    "slug": "interpreter",
+    "title": "Interpreter (Интерпретатор)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 3,
+    "level": "Продвинутый",
+    "focus": "Гибкие правила скидок с вложенными if; простой интерпретатор выражений (AST) и Spring-сервис."
+  },
+  {
+    "slug": "iterator",
+    "title": "Iterator (Итератор)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 4,
+    "level": "Базовый",
+    "focus": "Обход коллекции заказа через индексы и раскрытие внутренней структуры; собственный итератор и Spring Data."
+  },
+  {
+    "slug": "mediator",
+    "title": "Mediator (Посредник)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 5,
+    "level": "Средний",
+    "focus": "Сервисы напрямую вызывают друг друга при оформлении заказа; посредник-координатор сценария."
+  },
+  {
+    "slug": "memento",
+    "title": "Memento (Снимок)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 6,
+    "level": "Средний",
+    "focus": "Редактирование заказа с откатом изменений; снимок состояния и восстановление без нарушения инкапсуляции."
+  },
+  {
+    "slug": "observer",
+    "title": "Observer (Наблюдатель)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 7,
+    "level": "Базовый",
+    "focus": "Создание заказа напрямую вызывает email, push и статистику; события Spring и @TransactionalEventListener."
+  },
+  {
+    "slug": "state",
+    "title": "State (Состояние)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 8,
+    "level": "Средний",
+    "focus": "Статус заказа обрабатывается через switch; состояния как бины Spring и запрет недопустимых переходов."
+  },
+  {
+    "slug": "strategy",
+    "title": "Strategy (Стратегия)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 9,
+    "level": "Базовый",
+    "focus": "Расчёт стоимости доставки или скидки через switch по типу; стратегии и их выбор через Spring."
+  },
+  {
+    "slug": "template-method",
+    "title": "Template Method (Шаблонный метод)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 10,
+    "level": "Базовый",
+    "focus": "Импорт из CSV и XML с копипастой шагов; шаблонный метод с хуками и Spring-бины."
+  },
+  {
+    "slug": "visitor",
+    "title": "Visitor (Посетитель)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 11,
+    "level": "Продвинутый",
+    "focus": "Экспорт документов разного типа через instanceof; посетитель и sealed-иерархия."
+  },
+  {
+    "slug": "null-object",
+    "title": "Null Object (Нулевой объект)",
+    "category": "behavioral",
+    "subcategory": null,
+    "order": 12,
+    "level": "Средний",
+    "focus": "Проверки null для опциональных интеграций; NoOp-реализация и Spring @ConditionalOnMissingBean."
+  },
+  {
+    "slug": "layered-architecture",
+    "title": "Layered Architecture (Слоистая архитектура)",
+    "category": "architectural",
+    "subcategory": null,
+    "order": 1,
+    "level": "Базовый",
+    "focus": "Классические слои controller → service → repository, границы и DTO; контроллер не ходит в БД напрямую."
+  },
+  {
+    "slug": "mvc",
+    "title": "MVC (Model-View-Controller)",
+    "category": "architectural",
+    "subcategory": null,
+    "order": 2,
+    "level": "Базовый",
+    "focus": "Spring MVC: модель, контроллер, представление; перегруженный контроллер и разделение ответственности."
+  },
+  {
+    "slug": "repository",
+    "title": "Repository (Репозиторий)",
+    "category": "architectural",
+    "subcategory": null,
+    "order": 3,
+    "level": "Средний",
+    "focus": "Абстракция коллекции доменных объектов; Spring Data JPA и собственный адаптер, возвращающий домен."
+  },
+  {
+    "slug": "unit-of-work",
+    "title": "Unit of Work (Единица работы)",
+    "category": "architectural",
+    "subcategory": null,
+    "order": 4,
+    "level": "Продвинутый",
+    "focus": "Несколько изменений должны сохраниться атомарно; @Transactional как единица работы, dirty checking и границы транзакций."
+  },
+  {
+    "slug": "hexagonal-architecture",
+    "title": "Hexagonal Architecture (Гексагональная архитектура)",
+    "category": "architectural",
+    "subcategory": null,
+    "order": 5,
+    "level": "Средний",
+    "focus": "Порты и адаптеры; домен без Spring-зависимостей, инфраструктура на периферии."
+  },
+  {
+    "slug": "clean-architecture",
+    "title": "Clean Architecture (Чистая архитектура)",
+    "category": "architectural",
+    "subcategory": null,
+    "order": 6,
+    "level": "Продвинутый",
+    "focus": "Сценарии использования, сущности и интерфейсные адаптеры; зависимости направлены внутрь."
+  },
+  {
+    "slug": "api-gateway",
+    "title": "API Gateway",
+    "category": "microservices",
+    "subcategory": "integration",
+    "order": 1,
+    "level": "Средний",
+    "focus": "Единая точка входа, маршрутизация, аутентификация и лимиты на Spring Cloud Gateway."
+  },
+  {
+    "slug": "bff",
+    "title": "Backend for Frontend (BFF)",
+    "category": "microservices",
+    "subcategory": "integration",
+    "order": 2,
+    "level": "Средний",
+    "focus": "Отдельный backend для web и mobile; агрегация под клиента и проблема универсального API."
+  },
+  {
+    "slug": "service-discovery",
+    "title": "Service Discovery (Обнаружение сервисов)",
+    "category": "microservices",
+    "subcategory": "integration",
+    "order": 3,
+    "level": "Средний",
+    "focus": "Жёстко прописанные URL сервисов; реестр Eureka, Spring Cloud LoadBalancer и OpenFeign."
+  },
+  {
+    "slug": "api-composition",
+    "title": "API Composition (Композиция API)",
+    "category": "microservices",
+    "subcategory": "integration",
+    "order": 4,
+    "level": "Средний",
+    "focus": "Агрегация данных из нескольких сервисов: клиентская композиция, API Composition и асинхронный агрегатор."
+  },
+  {
+    "slug": "consumer-driven-contracts",
+    "title": "Consumer-Driven Contracts (Контракты потребителя)",
+    "category": "microservices",
+    "subcategory": "integration",
+    "order": 5,
+    "level": "Продвинутый",
+    "focus": "Контракт между потребителем и поставщиком, Spring Cloud Contract; поставщик ломает API незаметно."
+  },
+  {
+    "slug": "circuit-breaker",
+    "title": "Circuit Breaker (Предохранитель)",
+    "category": "microservices",
+    "subcategory": "reliability",
+    "order": 6,
+    "level": "Средний",
+    "focus": "Каскадные сбои и повторные вызовы упавшей зависимости; Resilience4j CircuitBreaker, fallback и состояния."
+  },
+  {
+    "slug": "retry-backoff",
+    "title": "Retry with Backoff (Повтор с задержкой)",
+    "category": "microservices",
+    "subcategory": "reliability",
+    "order": 7,
+    "level": "Средний",
+    "focus": "Мгновенные повторы только усиливают перегрузку; exponential backoff с jitter и Spring Retry или Resilience4j."
+  },
+  {
+    "slug": "bulkhead",
+    "title": "Bulkhead (Изоляция отсеков)",
+    "category": "microservices",
+    "subcategory": "reliability",
+    "order": 8,
+    "level": "Средний",
+    "focus": "Один медленный вызов занимает все потоки; изоляция пулов и семафоры Resilience4j."
+  },
+  {
+    "slug": "rate-limiter",
+    "title": "Rate Limiter (Ограничитель запросов)",
+    "category": "microservices",
+    "subcategory": "reliability",
+    "order": 9,
+    "level": "Средний",
+    "focus": "Защита API от перегрузки; лимиты в Spring Cloud Gateway и Resilience4j, ответ 429 и заголовки."
+  },
+  {
+    "slug": "idempotency",
+    "title": "Idempotency (Идемпотентность)",
+    "category": "microservices",
+    "subcategory": "reliability",
+    "order": 10,
+    "level": "Средний",
+    "focus": "Повторная доставка сообщений и повторные HTTP-запросы; Idempotency-Key, уникальные ключи и обработка дублей."
+  },
+  {
+    "slug": "database-per-service",
+    "title": "Database per Service (Своя база у сервиса)",
+    "category": "microservices",
+    "subcategory": "data",
+    "order": 11,
+    "level": "Средний",
+    "focus": "Общая база как скрытая связанность; отдельная схема на сервис, владение данными и обмен через API или события."
+  },
+  {
+    "slug": "saga",
+    "title": "Saga (Сага)",
+    "category": "microservices",
+    "subcategory": "data",
+    "order": 12,
+    "level": "Продвинутый",
+    "focus": "Распределённая транзакция без 2PC; оркестрация саги с компенсирующими действиями на Spring."
+  },
+  {
+    "slug": "transactional-outbox",
+    "title": "Transactional Outbox (Транзакционный outbox)",
+    "category": "microservices",
+    "subcategory": "data",
+    "order": 13,
+    "level": "Продвинутый",
+    "focus": "Атомарность записи в БД и публикации события; outbox-таблица и публикатор без dual-write."
+  },
+  {
+    "slug": "cqrs",
+    "title": "CQRS (Command Query Responsibility Segregation)",
+    "category": "microservices",
+    "subcategory": "data",
+    "order": 14,
+    "level": "Продвинутый",
+    "focus": "Разделение команд и запросов, проекции для чтения; когда это оправдано и чем платим."
+  },
+  {
+    "slug": "event-sourcing",
+    "title": "Event Sourcing (Событийное хранение)",
+    "category": "microservices",
+    "subcategory": "data",
+    "order": 15,
+    "level": "Продвинутый",
+    "focus": "Состояние как последовательность событий; event store, восстановление агрегата и проекции."
+  },
+  {
+    "slug": "config-server",
+    "title": "Config Server (Сервер конфигурации)",
+    "category": "microservices",
+    "subcategory": "ops",
+    "order": 16,
+    "level": "Средний",
+    "focus": "Внешняя конфигурация и секреты; Spring Cloud Config Server и клиент с @RefreshScope."
+  },
+  {
+    "slug": "sidecar",
+    "title": "Sidecar (Боковой прокси)",
+    "category": "microservices",
+    "subcategory": "ops",
+    "order": 17,
+    "level": "Средний",
+    "focus": "Вынесение сквозных задач (TLS, метрики, ретраи) в companion-процесс; Spring Boot sidecar или прокси и Kubernetes."
+  },
+  {
+    "slug": "strangler-fig",
+    "title": "Strangler Fig (Душитель)",
+    "category": "microservices",
+    "subcategory": "ops",
+    "order": 18,
+    "level": "Средний",
+    "focus": "Постепенная миграция с монолита; фасад и маршрутизация, перенос функциональности по частям."
+  },
+  {
+    "slug": "feature-toggle",
+    "title": "Feature Toggle (Переключатель функций)",
+    "category": "microservices",
+    "subcategory": "ops",
+    "order": 19,
+    "level": "Средний",
+    "focus": "Постепенное включение функциональности и kill switch; FeatureFlagService, конфигурация и чистка флагов."
+  },
+  {
+    "slug": "distributed-tracing",
+    "title": "Distributed Tracing (Распределённая трассировка)",
+    "category": "microservices",
+    "subcategory": "ops",
+    "order": 20,
+    "level": "Средний",
+    "focus": "Сквозной traceId через сервисы; Micrometer Tracing и OpenTelemetry, W3C-контекст и логи."
+  },
+  {
+    "slug": "teamlead-role",
+    "title": "Роль тимлида: что требуется и как это делать",
+    "category": "teamlead",
+    "subcategory": "role",
+    "kind": "guide",
+    "order": 1,
+    "level": "Базовый",
+    "focus": "Четыре контура ответственности тимлида: результат, люди, техническое здоровье и стейкхолдеры; границы роли и рабочий ритм."
+  },
+  {
+    "slug": "teamlead-glossary",
+    "title": "Словарь тимлида: термины и процессы",
+    "category": "teamlead",
+    "subcategory": "role",
+    "kind": "guide",
+    "order": 2,
+    "level": "Базовый",
+    "focus": "DoR и DoD, WIP, lead time, cycle time, DORA, SLO, on-call, postmortem, ADR, RACI, 1-on-1, PIP и другие термины простыми словами."
+  },
+  {
+    "slug": "teamlead-process",
+    "title": "Процесс работы бэкенд-команды: от идеи до релиза",
+    "category": "teamlead",
+    "subcategory": "process",
+    "kind": "guide",
+    "order": 3,
+    "level": "Средний",
+    "focus": "Поток создания ценности, роли, артефакты, ритм встреч, узкие места и как менять процесс без революции."
+  },
+  {
+    "slug": "teamlead-planning",
+    "title": "Планирование и декомпозиция: от цели к задачам",
+    "category": "teamlead",
+    "subcategory": "process",
+    "kind": "guide",
+    "order": 4,
+    "level": "Средний",
+    "focus": "Входы планирования, вертикальная нарезка, оценка, ёмкость, зависимости, риски и повестка planning-встречи."
+  },
+  {
+    "slug": "teamlead-code-review",
+    "title": "Code review и инженерные стандарты",
+    "category": "teamlead",
+    "subcategory": "process",
+    "kind": "guide",
+    "order": 5,
+    "level": "Средний",
+    "focus": "Зачем ревью, размер PR, целевое время первого ответа, чек-лист проверки, культура комментариев и метрики ревью."
+  },
+  {
+    "slug": "teamlead-incidents",
+    "title": "Инциденты, дежурства и postmortem",
+    "category": "teamlead",
+    "subcategory": "process",
+    "kind": "guide",
+    "order": 6,
+    "level": "Продвинутый",
+    "focus": "Подготовка к сбою, severity и эскалация, роли в инциденте, blameless postmortem и дежурства без выгорания."
+  },
+  {
+    "slug": "teamlead-architecture",
+    "title": "Технические решения и техдолг",
+    "category": "teamlead",
+    "subcategory": "process",
+    "kind": "guide",
+    "order": 7,
+    "level": "Продвинутый",
+    "focus": "ADR и RFC, принятие решений, реестр техдолга, архитектурное ревью и как растить технических лидов."
+  },
+  {
+    "slug": "teamlead-checklist",
+    "title": "Чек-листы тимлида: день, неделя, месяц, квартал",
+    "category": "teamlead",
+    "subcategory": "process",
+    "kind": "guide",
+    "order": 8,
+    "level": "Базовый",
+    "focus": "Практический ритм: что проверять каждый день, что раз в неделю, что ежемесячно и что раз в квартал."
+  },
+  {
+    "slug": "teamlead-hiring",
+    "title": "Найм бэкенд-разработчиков",
+    "category": "teamlead",
+    "subcategory": "people",
+    "kind": "guide",
+    "order": 9,
+    "level": "Средний",
+    "focus": "Профиль вакансии, этапы интервью, сигналы на технических секциях, scorecard, обратная связь и оффер."
+  },
+  {
+    "slug": "teamlead-onboarding",
+    "title": "Онбординг: как разработчик выходит на результат",
+    "category": "teamlead",
+    "subcategory": "people",
+    "kind": "guide",
+    "order": 10,
+    "level": "Средний",
+    "focus": "До старта, первая неделя, план 30–60–90, buddy, ранняя обратная связь и удалённый онбординг."
+  },
+  {
+    "slug": "teamlead-one-on-ones",
+    "title": "1-on-1 с разработчиками: как разговаривать, а не отчитывать",
+    "category": "teamlead",
+    "subcategory": "people",
+    "kind": "guide",
+    "order": 11,
+    "level": "Базовый",
+    "focus": "Цели встречи, ритм, повестка, вопросы, обратная связь, договорённости и границы конфиденциальности."
+  },
+  {
+    "slug": "teamlead-feedback",
+    "title": "Обратная связь и performance review",
+    "category": "teamlead",
+    "subcategory": "people",
+    "kind": "guide",
+    "order": 12,
+    "level": "Средний",
+    "focus": "SBI, регулярная обратная связь, подготовка к review, калибровка, сложные разговоры и PIP с участием HR."
+  },
+  {
+    "slug": "teamlead-growth",
+    "title": "Развитие и карьера разработчиков",
+    "category": "teamlead",
+    "subcategory": "people",
+    "kind": "guide",
+    "order": 13,
+    "level": "Средний",
+    "focus": "Карьерные треки, индивидуальный план развития, делегирование, менторинг, удержание и рост будущих лидов."
+  },
+  {
+    "slug": "teamlead-metrics",
+    "title": "Метрики команды: результат, а не суета",
+    "category": "teamlead",
+    "subcategory": "delivery",
+    "kind": "guide",
+    "order": 14,
+    "level": "Средний",
+    "focus": "DORA, lead time, cycle time, WIP, SLO, error budget, качество, здоровье команды и ловушки метрик."
+  },
+  {
+    "slug": "teamlead-stakeholders",
+    "title": "Стейкхолдеры и ожидания: как договариваться о результате",
+    "category": "teamlead",
+    "subcategory": "delivery",
+    "kind": "guide",
+    "order": 15,
+    "level": "Средний",
+    "focus": "Карта стейкхолдеров, договорённости о результате, статус, эскалации, умение говорить «нет» и RACI."
+  },
+  {
+    "slug": "teamlead-meeting-templates",
+    "title": "Шаблоны созвонов: 1-on-1, daily, planning, ретро и другие",
+    "category": "teamlead",
+    "subcategory": "toolkit",
+    "kind": "guide",
+    "order": 16,
+    "level": "Базовый",
+    "focus": "14 шаблонов встреч: 1-on-1, daily, weekly sync, planning, grooming, demo, retro, postmortem, on-call handover, architecture review, stakeholder sync, escalation, hiring debrief и калибровка."
+  },
+  {
+    "slug": "teamlead-metric-templates",
+    "title": "Шаблоны метрик и дашбордов: как считать и настраивать",
+    "category": "teamlead",
+    "subcategory": "toolkit",
+    "kind": "guide",
+    "order": 17,
+    "level": "Средний",
+    "focus": "Карточка метрики, DORA и поток, SLO и error budget, здоровье команды, источники данных, дашборд и регламент отчётности."
+  },
+  {
+    "slug": "teamlead-notes",
+    "title": "Записи тимлида: инструменты, шаблоны и ритуалы",
+    "category": "teamlead",
+    "subcategory": "toolkit",
+    "kind": "guide",
+    "order": 18,
+    "level": "Средний",
+    "focus": "Что записывать и где хранить: бумажные блокноты, Obsidian, Notion, Confluence, Google Docs, Jira, Linear, YouTrack, Trello, GitHub Projects, AI-транскрибация, шаблоны и приватность."
+  }
+]

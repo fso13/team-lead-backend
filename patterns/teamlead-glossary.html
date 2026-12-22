@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Словарь тимлида: термины и процессы — Атлас паттернов</title>
+  <meta name="description" content="Короткие определения терминов планирования, качества, работы с людьми и стейкхолдерами — с оговорками там, где практика зависит от компании.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Словарь тимлида: термины и процессы — Атлас паттернов">
+  <meta property="og:description" content="Короткие определения терминов планирования, качества, работы с людьми и стейкхолдерами — с оговорками там, где практика зависит от компании.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Словарь тимлида: термины и процессы — Атлас паттернов">
+  <meta name="twitter:description" content="Короткие определения терминов планирования, качества, работы с людьми и стейкхолдерами — с оговорками там, где практика зависит от компании.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-guide theme-teamlead">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html" aria-current="page">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/teamlead.html" aria-current="page">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article guide-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/teamlead.html">Тимлиду</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Словарь тимлида: термины и процессы</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/teamlead.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Тимлиду</span>
+            </a>
+            <span class="article-hero__group">Роль и термины</span>
+            <span class="level-pill level-pill--basic">Базовый</span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>11 мин чтения</span></span>
+          </div>
+          <h1>Словарь тимлида: термины и процессы</h1>
+          <p class="article-hero__lede">Короткие определения терминов планирования, качества, работы с людьми и стейкхолдерами — с оговорками там, где практика зависит от компании.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">тимлид</span><span class="tag-chip">глоссарий</span><span class="tag-chip">термины</span><span class="tag-chip">процессы</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="teamlead-glossary" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#delivery" data-toc-link="delivery">Планирование и поставка</a></li><li><a href="#quality" data-toc-link="quality">Качество и эксплуатация</a></li><li><a href="#people" data-toc-link="people">Люди и команда</a></li><li><a href="#stakeholders" data-toc-link="stakeholders">Стейкхолдеры и коммуникации</a></li><li><a href="#how-to-use" data-toc-link="how-to-use">Как пользоваться словарём</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/teamlead.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">11 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#delivery" data-toc-link="delivery">Планирование и поставка</a></li><li><a href="#quality" data-toc-link="quality">Качество и эксплуатация</a></li><li><a href="#people" data-toc-link="people">Люди и команда</a></li><li><a href="#stakeholders" data-toc-link="stakeholders">Стейкхолдеры и коммуникации</a></li><li><a href="#how-to-use" data-toc-link="how-to-use">Как пользоваться словарём</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Словарь собирает термины, которые тимлид бэкенд-команды слышит каждый день: от DoR и WIP до SLO, on-call и RACI. Определения даны по-русски и намеренно коротко, чтобы ими можно было пользоваться на планировании, в ревью и в разговоре о развитии.</p><p>Это не нормативный стандарт: в разных компаниях одни и те же слова означают разное, а некоторые практики — velocity, PIP, calibration, eNPS, 9-box — спорны. У таких терминов есть оговорки, а сам словарь предлагает сначала договориться о значении, а потом ссылаться на него.</p>
+          </div>
+
+          <section class="article-section article-section--guide" id="delivery" aria-labelledby="delivery-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="delivery-title">Планирование и поставка</h2>
+  </div>
+        <p class="article-section__lede">Термины о том, какую работу команда берёт, как делит её и как доводит до пользователя. Договорённость о значении этих слов важнее самих слов.</p>
+        <div class="guide-terms">
+        
+        <dl class="guide-terms__list"><div class="guide-term">
+              <dt>Roadmap</dt>
+              <dd>Дорожная карта: последовательность крупных целей и результатов на горизонте 3–12 месяцев. Ориентир для приоритетов, а не список задач с жёсткими датами.</dd>
+            </div><div class="guide-term">
+              <dt>OKR</dt>
+              <dd>Objectives and Key Results — цели и измеримые результаты на квартал. Помогают выбрать фокус и проверить, что работа ведёт к результату; не заменяют бэклог и не должны быть KPI для оценки людей.</dd>
+            </div><div class="guide-term">
+              <dt>Backlog</dt>
+              <dd>Упорядоченный список задач, идей и дефектов, из которого команда берёт работу. Важен порядок: верхние элементы должны быть достаточно ясными, чтобы начать работу.</dd>
+            </div><div class="guide-term">
+              <dt>DoR</dt>
+              <dd>Definition of Ready — критерии готовности задачи к работе: понятная цель, критерии приёмки, описанные зависимости и способ проверить результат. Для бэкенда часто включают контракт API и план миграции.</dd>
+            </div><div class="guide-term">
+              <dt>DoD</dt>
+              <dd>Definition of Done — критерии готовности результата: код в ревью и принят, тесты проходят, изменения выложены и наблюдаемы, документация обновлена. Позволяет отличать «сделано» от «работает в продакшене».</dd>
+            </div><div class="guide-term">
+              <dt>WIP</dt>
+              <dd>Work in Progress — число задач, над которыми команда работает одновременно. Ограничение WIP снижает переключения и ускоряет поток, но его вводят вместе с разгрузкой очереди, а не вместо неё.</dd>
+            </div><div class="guide-term">
+              <dt>Lead time</dt>
+              <dd>Время от появления запроса до доставки результата пользователю. Включает ожидание в очереди, поэтому показывает, как долго ждут стейкхолдеры.</dd>
+            </div><div class="guide-term">
+              <dt>Cycle time</dt>
+              <dd>Время с начала работы над задачей до её завершения. Вместе с lead time показывает, где теряется время: на ожидании или в самой работе.</dd>
+            </div><div class="guide-term">
+              <dt>Velocity vs capacity</dt>
+              <dd>Velocity — исторический объём сделанной работы за итерацию, capacity — доступная ёмкость команды (люди, часы, отсутствия, встречи). Velocity помогает прогнозировать в стабильной команде, но зависит от способа оценки и состава; сравнивать команды по ней нельзя.</dd>
+            </div><div class="guide-term">
+              <dt>Dependency</dt>
+              <dd>Зависимость от другой команды, сервиса или решения. Влияет на сроки и риски, поэтому её фиксируют заранее, назначают владельца и договариваются о сроке снятия.</dd>
+            </div><div class="guide-term">
+              <dt>Risk</dt>
+              <dd>Неопределённое событие, которое может повлиять на сроки, качество или результат. В отличие от уже случившейся проблемы, для риска нужен владелец и план снижения или план Б.</dd>
+            </div><div class="guide-term">
+              <dt>Release</dt>
+              <dd>Выпуск версии в продакшен. Для бэкенда обычно включает миграции БД, обратную совместимость API, проверку конфигурации и план отката.</dd>
+            </div><div class="guide-term">
+              <dt>Feature flag</dt>
+              <dd>Флаг функциональности — переключатель, который включает или выключает поведение без нового релиза. Позволяет выпускать код раньше пользователей, но флаги нужно чистить, иначе они становятся техдолгом.</dd>
+            </div></dl>
+      </div>
+      </section><section class="article-section article-section--guide" id="quality" aria-labelledby="quality-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="quality-title">Качество и эксплуатация</h2>
+  </div>
+        <p class="article-section__lede">Слова о надёжности, изменениях и цене ошибок. Для бэкенда они связаны с контрактами, миграциями, дежурствами и наблюдаемостью.</p>
+        <div class="guide-terms">
+        
+        <dl class="guide-terms__list"><div class="guide-term">
+              <dt>SLO/SLI/SLA</dt>
+              <dd>SLI (Service Level Indicator) — измеряемый показатель, например доля успешных запросов или задержка. SLO (Service Level Objective) — внутренняя цель по этому показателю. SLA (Service Level Agreement) — соглашение об уровне обслуживания с заказчиком: обязательства, метрики и последствия. SLO обычно строже внешнего SLA. Внутренний срок команды, например первый ответ на ревью, лучше называть целевым временем или внутренним SLO, а не SLA.</dd>
+            </div><div class="guide-term">
+              <dt>Error budget</dt>
+              <dd>Допустимый объём недоступности или ошибок в рамках SLO. Бюджет помогает договориться, когда можно рисковать релизом, а когда пора чинить надёжность.</dd>
+            </div><div class="guide-term">
+              <dt>Incident</dt>
+              <dd>Событие, из-за которого сервис работает хуже ожидаемого или пользователи теряют возможность работать. Инцидентом управляют: обнаруживают, назначают координатора, восстанавливают сервис и фиксируют таймлайн.</dd>
+            </div><div class="guide-term">
+              <dt>Severity</dt>
+              <dd>Степень серьёзности инцидента: влияние на пользователей, данные и бизнес. Уровни (например, SEV1–SEV3) задают скорость реакции, масштаб привлечения и порядок коммуникаций; шкала и её критерии — внутренние договорённости.</dd>
+            </div><div class="guide-term">
+              <dt>On-call</dt>
+              <dd>Дежурство, во время которого инженер обязан реагировать на алерты и инциденты. Работает только вместе с понятными алертами, runbook, бэкапом дежурств и компенсацией ночных вызовов.</dd>
+            </div><div class="guide-term">
+              <dt>Runbook</dt>
+              <dd>Пошаговая инструкция по диагностике и восстановлению для конкретного сервиса или алерта. Хороший runbook проверяют на учениях и обновляют после каждого инцидента.</dd>
+            </div><div class="guide-term">
+              <dt>Postmortem</dt>
+              <dd>Разбор инцидента после восстановления сервиса: что произошло, почему, что помогло и какие действия предотвратят повтор. Цель — найти причины в системе и процессе, а не наказать человека.</dd>
+            </div><div class="guide-term">
+              <dt>MTTR (Mean Time to Restore)</dt>
+              <dd>Mean Time to Restore — среднее время восстановления после сбоя. В разных компаниях аббревиатуру расшифровывают и как Mean Time to Recovery, поэтому зафиксируйте определение в команде. Полезен как тренд, но среднее скрывает редкие долгие инциденты; важнее понимать, где именно терялось время.</dd>
+            </div><div class="guide-term">
+              <dt>DORA</dt>
+              <dd>Набор из четырёх метрик доставки: частота деплоев, lead time изменений, доля неуспешных изменений и время восстановления. Это ориентиры для улучшения потока и надёжности, а не норматив и не основа для сравнения отдельных инженеров.</dd>
+            </div><div class="guide-term">
+              <dt>CI/CD</dt>
+              <dd>Continuous Integration и Continuous Delivery (или Deployment) — автоматические проверки, сборка и доставка изменений. Для бэкенда включают тесты, миграции, контрактные проверки и контролируемый выкат.</dd>
+            </div><div class="guide-term">
+              <dt>Canary</dt>
+              <dd>Канареечный релиз: новая версия сначала получает малую долю трафика, за которой следят по метрикам и ошибкам. Позволяет ограничить ущерб и быстро откатиться, но требует наблюдаемости и сравнимых метрик.</dd>
+            </div><div class="guide-term">
+              <dt>Observability</dt>
+              <dd>Наблюдаемость — способность по внешним сигналам понять, что происходит внутри системы. Опирается на логи, метрики и трассы; проверяется вопросами вроде «почему выросли задержки у одного тенанта».</dd>
+            </div><div class="guide-term">
+              <dt>Tech debt</dt>
+              <dd>Технический долг — отложенные компромиссы, которые замедляют разработку или повышают риск: ручные шаги, устаревшие зависимости, слабые тесты, дублирование логики. Долг фиксируют, приоритизируют вместе с продуктом и гасят небольшими изменениями.</dd>
+            </div><div class="guide-term">
+              <dt>ADR</dt>
+              <dd>Architecture Decision Record — короткий документ, фиксирующий архитектурное решение, контекст, рассмотренные варианты и последствия. Позволяет спустя время понять, почему система устроена так.</dd>
+            </div><div class="guide-term">
+              <dt>RFC</dt>
+              <dd>Request for Comments — документ с предложением, альтернативами и вопросами для комментариев. В одних командах это формальное согласование, в других — открытое обсуждение до принятия решения; уточняйте принятый порядок.</dd>
+            </div></dl>
+      </div>
+      </section><section class="article-section article-section--guide" id="people" aria-labelledby="people-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="people-title">Люди и команда</h2>
+  </div>
+        <p class="article-section__lede">Термины о развитии, оценке и устойчивости команды. Часть из них — HR-инструменты, и их применение зависит от локальных политик.</p>
+        <div class="guide-terms">
+        <h3 class="guide-block__title">Люди и развитие</h3>
+        <dl class="guide-terms__list"><div class="guide-term">
+              <dt>1-on-1</dt>
+              <dd>Регулярная личная встреча тимлида и разработчика: про цели, прогресс, препятствия, обратную связь и развитие. Это не отчёт о статусе задач и не место для сюрпризов в оценке.</dd>
+            </div><div class="guide-term">
+              <dt>Feedback</dt>
+              <dd>Обратная связь — конкретное наблюдение о поведении и его эффекте, высказанное вовремя и с уважением. Хорошая обратная связь опирается на факты, а не на оценки личности.</dd>
+            </div><div class="guide-term">
+              <dt>SBI</dt>
+              <dd>Situation — Behavior — Impact: структура сообщения. Сначала описать ситуацию, затем конкретное поведение и его влияние, чтобы разговор был про факты, а не про характер.</dd>
+            </div><div class="guide-term">
+              <dt>IDP</dt>
+              <dd>Individual Development Plan — индивидуальный план развития: цели, навыки, действия и сроки, согласованные с сотрудником. Полезен, когда он небольшой и пересматривается на 1-on-1, а не лежит до оценки.</dd>
+            </div><div class="guide-term">
+              <dt>Career ladder</dt>
+              <dd>Карьерная лестница — описание уровней и ожиданий от них: что инженер делает самостоятельно, какие решения принимает, как влияет на других. Помогает обсуждать рост в терминах поведения и результата.</dd>
+            </div><div class="guide-term">
+              <dt>Performance review</dt>
+              <dd>Периодическая оценка результатов и компетенций сотрудника. Основана на фактах за период и обратной связи; порядок, форма и юридические последствия определяются локальными HR-политиками.</dd>
+            </div><div class="guide-term">
+              <dt>Calibration</dt>
+              <dd>Калибровка — согласование оценок между руководителями, чтобы похожие результаты получали похожие оценки. В разных компаниях процедура разная; она не должна подменяться распределением людей по рейтингам.</dd>
+            </div><div class="guide-term">
+              <dt>PIP</dt>
+              <dd>Performance Improvement Plan — согласованный план улучшения с ясными целями, сроками и поддержкой. Юридически чувствительный инструмент: применяется вместе с HR, по локальной политике и без обещаний и угроз.</dd>
+            </div><div class="guide-term">
+              <dt>Retention</dt>
+              <dd>Удержание сотрудников — меры, чтобы люди оставались и были вовлечены: условия, развитие, честные ожидания, работа с причинами ухода. Удержание не сводится к контрпредложениям в последний момент.</dd>
+            </div></dl>
+      </div><div class="guide-terms">
+        <h3 class="guide-block__title">Команда и устойчивость</h3>
+        <dl class="guide-terms__list"><div class="guide-term">
+              <dt>eNPS</dt>
+              <dd>Employee Net Promoter Score — индекс лояльности по одному вопросу «порекомендовали бы вы компанию как место работы». Метрика шумная и зависит от размера выборки и формулировок, не объясняет причин и не заменяет разговоры с людьми; сравнивать значения между компаниями нельзя.</dd>
+            </div><div class="guide-term">
+              <dt>Team health</dt>
+              <dd>Здоровье команды — накопленное состояние процессов, коммуникации, нагрузки и доверия. Оценивается регулярно по нескольким измерениям (ясность целей, темп, качество, признаки выгорания) и обсуждается на ретро.</dd>
+            </div><div class="guide-term">
+              <dt>Psychological safety</dt>
+              <dd>Психологическая безопасность — уверенность, что можно задать вопрос, признать ошибку или возразить без страха наказания. Измеряется опросами и наблюдением; без неё команда поздно сообщает о проблемах.</dd>
+            </div><div class="guide-term">
+              <dt>Bus factor</dt>
+              <dd>Фактор автобуса — минимальное число людей, за которыми «остановится» работа, если они уйдут или заболеют. Снижается парным программированием, документацией, ротацией дежурств и общим доступом к знаниям.</dd>
+            </div><div class="guide-term">
+              <dt>Delegation</dt>
+              <dd>Делегирование — передача задачи вместе с полномочиями и ответственностью за результат. Это не «сбросить»: нужны контекст, критерии готовности и точка проверки.</dd>
+            </div><div class="guide-term">
+              <dt>Coaching</dt>
+              <dd>Коучинг — помощь сотруднику прийти к решению через вопросы и размышление, а не через готовый ответ. Уместен, когда человек уже компетентен; для срочной задачи нужен прямой совет или действие.</dd>
+            </div><div class="guide-term">
+              <dt>Succession</dt>
+              <dd>Преемственность — подготовка людей, которые смогут заменить ключевые роли, включая тимлида. Практикуется через стажировку, передачу контекста и постепенное расширение зоны ответственности.</dd>
+            </div><div class="guide-term">
+              <dt>9-box</dt>
+              <dd>Nine-box grid — матрица 3×3 для сравнения результатов и потенциала сотрудников. Спорная практика: упрощает людей до ярлыков и подвержена субъективности; если применяется, то с HR, прозрачными критериями и без автоматических решений о карьере.</dd>
+            </div></dl>
+      </div>
+      </section><section class="article-section article-section--guide" id="stakeholders" aria-labelledby="stakeholders-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="stakeholders-title">Стейкхолдеры и коммуникации</h2>
+  </div>
+        <p class="article-section__lede">Термины о том, как команда договаривается с внешним миром: кто за что отвечает, как сообщать о рисках и решать разногласия.</p>
+        <div class="guide-terms">
+        
+        <dl class="guide-terms__list"><div class="guide-term">
+              <dt>Stakeholder</dt>
+              <dd>Стейкхолдер — человек или группа, на которых влияет работа команды или которые влияют на неё: продукт, бизнес, смежные команды, поддержка, безопасность. Список стейкхолдеров и их интересов фиксируют, чтобы не выяснять это в конце квартала.</dd>
+            </div><div class="guide-term">
+              <dt>RACI</dt>
+              <dd>Responsible, Accountable, Consulted, Informed — модель распределения ролей: исполнитель, ответственный за результат, консультирующие, информируемые. Матрица полезна для спорных решений и проектов, но не должна дублировать обычные договорённости.</dd>
+            </div><div class="guide-term">
+              <dt>RAID</dt>
+              <dd>Risks, Assumptions, Issues, Dependencies — реестр рисков, допущений, проблем и зависимостей. Его ведут и пересматривают регулярно, а не создают один раз для отчёта.</dd>
+            </div><div class="guide-term">
+              <dt>Decision log</dt>
+              <dd>Журнал решений — список принятых решений с датой, владельцем, аргументами и последствиями. Для архитектуры дополняет ADR и помогает не открывать заново уже закрытые вопросы.</dd>
+            </div><div class="guide-term">
+              <dt>Escalation</dt>
+              <dd>Эскалация — перевод вопроса на уровень, который может принять решение или устранить препятствие: к тимлиду, руководителю направления, владельцу продукта. Хорошая эскалация приходит с фактами, вариантами и рекомендацией, а не с одной проблемой.</dd>
+            </div><div class="guide-term">
+              <dt>Status report</dt>
+              <dd>Отчёт о статусе — короткая сводка состояния работ: что сделано, что дальше, где риски и нужна ли помощь. Содержит факты и ожидания, а не перечень активностей.</dd>
+            </div><div class="guide-term">
+              <dt>Expectation management</dt>
+              <dd>Управление ожиданиями — согласование сроков, объёма и рисков со стейкхолдерами на ранних этапах и при изменениях. Включает регулярные обновления и явное проговаривание компромиссов.</dd>
+            </div><div class="guide-term">
+              <dt>Conflict</dt>
+              <dd>Конфликт — столкновение интересов, целей или способов работы. Различают конфликт задач, отношений и процесса; задача тимлида — сделать разногласия видимыми и решать их по существу, а не замалчивать.</dd>
+            </div><div class="guide-term">
+              <dt>Negotiation</dt>
+              <dd>Переговоры — поиск договорённости при разных интересах: о сроках, объёме, ресурсах или приоритетах. Полезно готовить альтернативы, критерии и границы, а не начинать с ультиматума.</dd>
+            </div></dl>
+      </div>
+      </section><section class="article-section article-section--guide" id="how-to-use" aria-labelledby="how-to-use-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="how-to-use-title">Как пользоваться словарём</h2>
+  </div>
+        <p class="article-section__lede">Словарь помогает говорить на одном языке, но не заменяет договорённости. Вот как им пользоваться.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Ищите термин в том разделе, где он обычно возникает, но не считайте деление жёстким: DoR всплывает и на планировании, и в ревью, а feature flag — и в релизе, и в инциденте. Определения короткие: их смысл — дать общую отправную точку для разговора, а не исчерпывающе описать практику.</p><p>Если слово звучит впервые или спорно, уточните, что оно значит именно в вашей команде, до обсуждения. Одни и те же термины в разных компаниях означают разное: velocity считают по-разному, PIP оформляют по разным HR-политикам, калибровка может быть как согласованием оценок, так и ранжированием. Не переносите чужую трактовку на локальный контекст.</p><p>Жаргон не должен заменять договорённости. «Разберёмся после ретро» или «это техдолг» — ещё не решение; фиксируйте, кто делает, к какому сроку и как мы поймём, что сделано. Если термин начинает работать как оценка человека или как давление, остановитесь и переведите разговор в конкретные факты и договорённости.</p>
+      </div><div class="guide-checklist">
+        <h3 class="guide-block__title">Перед использованием термина</h3>
+        <ul class="guide-checklist__items"><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Уточнить, совпадает ли значение термина у собеседников.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Проверить, не подменяет ли термин конкретную договорённость.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Для спорных практик (PIP, calibration, eNPS, 9-box) свериться с HR и локальными политиками.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Зафиксировать решение, владельца и срок в общем месте.</span></li></ul>
+      </div><aside class="guide-callout guide-callout--warning" role="note">
+        <strong class="guide-callout__title">Помните о контексте</strong>
+        <p>Словарь описывает распространённые значения, а не единый стандарт. Размер команды, зрелость процессов и политики компании меняют смысл и применимость практик. Прежде чем ссылаться на термин как на аргумент, договоритесь, что вы оба имеете в виду.</p>
+      </aside>
+      </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-teamlead" data-slug="teamlead-role" data-category="teamlead" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/teamlead-role.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Роль тимлида: что требуется и как это делать</h3>
+      <p class="pattern-card__tagline">Тимлид отвечает за результат команды, условия работы, техническое здоровье системы и договорённости со стейкхолдерами.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-process" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-process.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Процесс работы бэкенд-команды: от идеи до релиза</h3>
+      <p class="pattern-card__tagline">Поток работы бэкенд-команды от идеи до релиза: роли, артефакты, ритуалы, типичные узкие места и безопасное изменение процесса.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-metrics" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-metrics.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Метрики команды: результат, а не суета</h3>
+      <p class="pattern-card__tagline">Метрики нужны, чтобы раньше замечать проблемы и принимать решения, а не чтобы оценивать людей по числу коммитов и закрытых задач.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-code-review" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-code-review.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Code review и инженерные стандарты</h3>
+      <p class="pattern-card__tagline">Договорённости и практика code review в бэкенд-команде: размер PR, целевое время первого ответа, чек-лист, культура комментариев и метрики без культа цифр.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/teamlead-role.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий материал</span>
+      <strong>Роль тимлида: что требуется и как это делать</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/teamlead-process.html">
+      <span class="prev-next__label">Следующий материал <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Процесс работы бэкенд-команды: от идеи до релиза</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

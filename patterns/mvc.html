@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MVC (Model-View-Controller) — Атлас паттернов</title>
+  <meta name="description" content="MVC разводит модель, контроллер и представление: контроллер выбирает данные и шаблон, но не форматирует записи и не пишет SQL для страницы.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="MVC (Model-View-Controller) — Атлас паттернов">
+  <meta property="og:description" content="MVC разводит модель, контроллер и представление: контроллер выбирает данные и шаблон, но не форматирует записи и не пишет SQL для страницы.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MVC (Model-View-Controller) — Атлас паттернов">
+  <meta name="twitter:description" content="MVC разводит модель, контроллер и представление: контроллер выбирает данные и шаблон, но не форматирует записи и не пишет SQL для страницы.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-architectural">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html" aria-current="page">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/architectural.html" aria-current="page">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/architectural.html">Архитектурные паттерны</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">MVC (Model-View-Controller)</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/architectural.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 21h16M6 21V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V21"/><path d="M9 8h1.5M13.5 8H15M9 12h1.5M13.5 12H15M9 16h1.5M13.5 16H15"/></svg>
+              <span>Архитектурные паттерны</span>
+            </a>
+            
+            <span class="level-pill level-pill--basic">Базовый</span>
+            <span class="article-hero__variants"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>2 варианта кода</span></span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин чтения</span></span>
+          </div>
+          <h1>MVC (Model-View-Controller)</h1>
+          <p class="article-hero__lede">MVC разводит модель, контроллер и представление: контроллер выбирает данные и шаблон, но не форматирует записи и не пишет SQL для страницы.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">Архитектура</span><span class="tag-chip">Spring MVC</span><span class="tag-chip">Thymeleaf</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="mvc" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/architectural.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">8 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#diagram" data-toc-link="diagram">Схема</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Spring MVC уже разделяет <code>Model</code>, контроллер и <code>View</code>, но это разделение исчезает, как только контроллер начинает сам писать SQL, складывать строки в <code>Map</code> и форматировать даты. Страница становится привязанной к именам колонок, а её тест — к базе данных.</p><p>В MVC-странице контроллер обрабатывает HTTP и выбирает представление, модель поставляет типизированные данные, а шаблон отвечает только за отображение. Thymeleaf получает view-модель вместо сырых строк результата запроса, поэтому вёрстка не знает о схеме хранения.</p>
+          </div>
+
+          <figure class="pattern-diagram" id="diagram" aria-labelledby="diagram-title">
+    <div class="pattern-diagram__head">
+      <div>
+        <p class="pattern-diagram__eyebrow"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Схема</span></p>
+        <h2 class="pattern-diagram__title" id="diagram-title">Контроллер, модель и представление</h2>
+      </div>
+      <span class="pattern-diagram__category">Архитектурные</span>
+    </div>
+    <div class="pattern-diagram__canvas"><svg class="pattern-diagram__svg" viewBox="0 0 820 432" role="img" aria-labelledby="svg-title-mvc svg-desc-mvc" preserveAspectRatio="xMidYMid meet">
+    <title id="svg-title-mvc">Контроллер, модель и представление</title>
+    <desc id="svg-desc-mvc">Контроллер принимает HTTP, складывает типизированные данные в модель и выбирает представление. `View` только отображает модель, а SQL и форматирование остаются за его пределами.</desc>
+    <defs><marker id="arrow-mvc-ink" class="diagram-marker diagram-marker--ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-mvc-accent" class="diagram-marker diagram-marker--accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-mvc-muted" class="diagram-marker diagram-marker--muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-mvc-good" class="diagram-marker diagram-marker--good" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-mvc-warn" class="diagram-marker diagram-marker--warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker><marker id="arrow-mvc-danger" class="diagram-marker diagram-marker--danger" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 9 5 L 0 9 z"/></marker></defs>
+    <g class="diagram-panels"></g>
+    <g class="diagram-edges"><path class="diagram-edge diagram-edge--ink" d="M 178 194 L 242 109" marker-end="url(#arrow-mvc-ink)"/><path class="diagram-edge diagram-edge--accent" d="M 472 109 L 558 81" marker-end="url(#arrow-mvc-accent)"/><path class="diagram-edge diagram-edge--muted" d="M 472 109 L 558 237" marker-end="url(#arrow-mvc-muted)"/><path class="diagram-edge diagram-edge--ink" d="M 670 124 L 670 194" marker-end="url(#arrow-mvc-ink)"/><path class="diagram-edge diagram-edge--good diagram-edge--dashed" d="M 670 280 L 670 370 L 103 370 L 103 226" marker-end="url(#arrow-mvc-good)"/></g>
+    <g class="diagram-nodes"><g class="diagram-node diagram-node--muted">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="28" y="162" width="150" height="64" rx="14"/>
+    
+    <text class="diagram-node__tag" x="103" y="187.6" text-anchor="middle">БРАУЗЕР</text><text class="diagram-node__title" x="103" y="205.3" text-anchor="middle" font-size="14.2">Клиент</text>
+  </g><g class="diagram-node diagram-node--accent">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="242" y="66" width="230" height="86" rx="14"/>
+    
+    <text class="diagram-node__tag" x="357" y="93.9" text-anchor="middle">HTTP</text><text class="diagram-node__title" x="357" y="111.6" text-anchor="middle" font-size="14.2">Контроллер</text><text class="diagram-node__subtitle" x="357" y="129.1" text-anchor="middle" font-size="10.9">данные + выбор view</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="558" y="38" width="224" height="86" rx="14"/>
+    
+    <text class="diagram-node__tag" x="670" y="65.9" text-anchor="middle">MODEL</text><text class="diagram-node__title" x="670" y="83.6" text-anchor="middle" font-size="14.2">Модель</text><text class="diagram-node__subtitle" x="670" y="101.1" text-anchor="middle" font-size="10.9">типизированные данные</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--box" x="558" y="194" width="224" height="86" rx="14"/>
+    
+    <text class="diagram-node__tag" x="670" y="221.9" text-anchor="middle">VIEW</text><text class="diagram-node__title" x="670" y="239.6" text-anchor="middle" font-size="14.2">Представление</text><text class="diagram-node__subtitle" x="670" y="257.1" text-anchor="middle" font-size="10.9">Thymeleaf · только рендер</text>
+  </g><g class="diagram-node diagram-node--paper">
+    <rect class="diagram-node__shape diagram-node__shape--note" x="242" y="282" width="256" height="54" rx="10"/>
+    
+    <text class="diagram-node__title" x="370" y="305.1" text-anchor="middle" font-size="14.2">Граница</text><text class="diagram-node__subtitle" x="370" y="322.6" text-anchor="middle" font-size="10.9">без SQL и HTML в контроллере</text>
+  </g></g>
+    <g class="diagram-edge-labels"><text class="diagram-edge-label" x="192" y="131.5" text-anchor="middle"><tspan x="192" dy="0">HTTP-запрос</tspan></text><text class="diagram-edge-label" x="515" y="95" text-anchor="middle"><tspan x="515" dy="0">кладёт данные</tspan></text><text class="diagram-edge-label" x="515" y="173" text-anchor="middle"><tspan x="515" dy="0">выбор шаблона</tspan></text><text class="diagram-edge-label" x="670" y="159" text-anchor="middle"><tspan x="670" dy="0">данные</tspan></text><text class="diagram-edge-label" x="359.5" y="370" text-anchor="middle"><tspan x="359.5" dy="0">HTML-ответ</tspan></text></g>
+    <g class="diagram-texts"></g>
+  </svg></div>
+    <figcaption class="pattern-diagram__caption">Контроллер принимает HTTP, складывает типизированные данные в модель и выбирает представление. <code>View</code> только отображает модель, а SQL и форматирование остаются за его пределами.</figcaption>
+  </figure>
+
+          
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>Страница расписания читает записи прямо в контроллере, кладёт <code>List&lt;Map&lt;String, Object&gt;&gt;</code> в модель и передаёт в шаблон имена колонок. Достаточно переименовать поле в БД или изменить формат даты, чтобы пришлось править и обработчик, и разметку.</p><p>Классическая ошибка — считать контроллер «моделью»: он владеет запросом, правилами отображения и доступом к данным, поэтому перестаёт быть тонким адаптером.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>Шаблон использует имена колонок вроде <code>starts_at</code> и <code>full_name</code> вместо доменных полей.</li><li>Фильтрация и форматирование выполняются в контроллере до выбора view.</li><li>Отменить приём можно только через ту же страницу; другого входа для сценария нет.</li><li>Чтобы проверить HTML, приходится поднимать базу данных.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Контроллер, который рисует страницу сам</h3>
+            <p class="article-section__lede">Один метод читает записи, фильтрует их по врачу, форматирует дату и складывает в <code>Map</code>. Шаблон получает сырой результат запроса и становится продолжением контроллера.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">AppointmentController.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-mvc-bad" aria-label="Копировать код из файла AppointmentController.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: AppointmentController.java"><code id="code-mvc-bad" class="language-java">@Controller
+public class AppointmentController {
+
+    private final JdbcTemplate jdbc;
+
+    public AppointmentController(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @GetMapping(&quot;/appointments&quot;)
+    public String list(Model model, @RequestParam(required = false) String doctor) {
+        List&lt;Map&lt;String, Object&gt;&gt; rows = jdbc.queryForList(&quot;&quot;&quot;
+                select a.id, p.full_name, a.starts_at, a.status, d.full_name as doctor
+                from appointments a
+                join patients p on p.id = a.patient_id
+                join doctors d on d.id = a.doctor_id
+                order by a.starts_at&quot;&quot;&quot;);
+        List&lt;Map&lt;String, Object&gt;&gt; filtered = new ArrayList&lt;&gt;();
+        for (Map&lt;String, Object&gt; row : rows) {
+            if (doctor == null || String.valueOf(row.get(&quot;doctor&quot;)).equals(doctor)) {
+                row.put(&quot;startsAt&quot;, ((Timestamp) row.get(&quot;starts_at&quot;)).toLocalDateTime()
+                        .format(DateTimeFormatter.ofPattern(&quot;dd.MM.yyyy HH:mm&quot;)));
+                filtered.add(row);
+            }
+        }
+        model.addAttribute(&quot;appointments&quot;, filtered);
+        return &quot;appointments&quot;;
+    }
+
+    @PostMapping(&quot;/appointments/{id}/cancel&quot;)
+    public String cancel(@PathVariable long id) {
+        jdbc.update(&quot;update appointments set status = &#39;CANCELLED&#39; where id = ?&quot;, id);
+        return &quot;redirect:/appointments&quot;;
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Карта вместо модели</strong>
+          <p>Шаблон знает имена SQL-колонок; переименование поля в БД ломает представление.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Логика в обработчике</strong>
+          <p>Фильтрация и форматирование не переиспользуются и не тестируются отдельно от HTTP.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Нет правила отмены</strong>
+          <p>Обработчик просто выполняет UPDATE: уже отменённую запись можно отменить повторно, а правила сценария нигде не выражены.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Формат привязан к контроллеру</strong>
+          <p>Тот же <code>Map</code> нельзя отдать JSON-клиенту без копирования логики форматирования.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <p class="article-section__lede solution-intro">Один и тот же приём — в двух исполнениях: сначала на чистой Java, затем в Spring Boot.</p>
+            <div class="solution-variants" data-variants>
+              <div class="variant-tabs" role="tablist" aria-label="Варианты реализации">
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-plain" aria-selected="true" aria-controls="variant-panel-plain" tabindex="0" data-variant-tab="plain">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Без Spring</span>
+                </button>
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-spring" aria-selected="false" aria-controls="variant-panel-spring" tabindex="-1" data-variant-tab="spring">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot</span>
+                </button>
+              </div>
+              <div class="variant-panel" id="variant-panel-plain" role="tabpanel" aria-labelledby="variant-tab-plain" data-variant-panel="plain">
+                <h3 class="case-title">MVC на HttpServer: модель, представление и контроллер по отдельности</h3>
+    <div class="article-prose">
+      <p><code>ScheduleModel</code> хранит приёмы, фильтрует их по врачу и разрешает отмену только запланированных записей. <code>ScheduleView</code> отвечает исключительно за HTML и формат даты, а <code>AppointmentController</code> связывает запрос с моделью и представлением; разбор HTTP-запроса вынесен в <code>ClinicApp</code>.</p><p><code>ClinicApp.main</code> вручную собирает модель, вид и контроллер и поднимает минимальный сервер на <code>com.sun.net.httpserver</code>. Ни Spring MVC, ни шаблонизатора здесь нет: маршруты и параметры разбираются вручную, зато поток «запрос → контроллер → модель → вид → HTML» виден целиком.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Java 21 · без Spring</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">ScheduleModel.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-mvc-plain-0" aria-label="Копировать код из файла ScheduleModel.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): ScheduleModel.java"><code id="code-mvc-plain-0" class="language-java">package clinic.model;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class ScheduleModel {
+
+    public enum Status { SCHEDULED, CANCELLED, COMPLETED }
+
+    public record Appointment(long id, String patient, String doctor,
+                              LocalDateTime startsAt, Status status) {
+    }
+
+    private final List&lt;Appointment&gt; appointments = new ArrayList&lt;&gt;();
+    private long nextId = 1;
+
+    public Appointment add(String patient, String doctor, LocalDateTime startsAt) {
+        Appointment appointment = new Appointment(nextId++, patient, doctor, startsAt, Status.SCHEDULED);
+        appointments.add(appointment);
+        return appointment;
+    }
+
+    public List&lt;Appointment&gt; byDoctor(String doctor) {
+        return appointments.stream()
+                .filter(appointment -&gt; doctor == null || doctor.isBlank()
+                        || appointment.doctor().equalsIgnoreCase(doctor))
+                .toList();
+    }
+
+    public boolean cancel(long id) {
+        for (int index = 0; index &lt; appointments.size(); index++) {
+            Appointment appointment = appointments.get(index);
+            if (appointment.id() == id &amp;&amp; appointment.status() == Status.SCHEDULED) {
+                appointments.set(index, new Appointment(appointment.id(), appointment.patient(),
+                        appointment.doctor(), appointment.startsAt(), Status.CANCELLED));
+                return true;
+            }
+        }
+        return false;
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">ScheduleView.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-mvc-plain-1" aria-label="Копировать код из файла ScheduleView.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): ScheduleView.java"><code id="code-mvc-plain-1" class="language-java">package clinic.view;
+
+import clinic.model.ScheduleModel;
+import clinic.model.ScheduleModel.Appointment;
+
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+public final class ScheduleView {
+
+    private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern(&quot;dd.MM.yyyy HH:mm&quot;);
+
+    public String render(List&lt;Appointment&gt; appointments, String doctor) {
+        StringBuilder html = new StringBuilder(&quot;&lt;html&gt;&lt;body&gt;&lt;h1&gt;Расписание приёмов&lt;/h1&gt;&quot;);
+        html.append(&quot;&lt;form method=\&quot;get\&quot;&gt;&lt;input name=\&quot;doctor\&quot; value=\&quot;&quot;)
+                .append(escape(doctor))
+                .append(&quot;\&quot;&gt;&lt;button&gt;Показать&lt;/button&gt;&lt;/form&gt;&lt;table&gt;&quot;);
+        for (Appointment appointment : appointments) {
+            html.append(&quot;&lt;tr&gt;&lt;td&gt;&quot;).append(escape(appointment.patient()))
+                    .append(&quot;&lt;/td&gt;&lt;td&gt;&quot;).append(escape(appointment.doctor()))
+                    .append(&quot;&lt;/td&gt;&lt;td&gt;&quot;).append(appointment.startsAt().format(FORMAT))
+                    .append(&quot;&lt;/td&gt;&lt;td&gt;&quot;).append(appointment.status()).append(&quot;&lt;/td&gt;&quot;);
+            if (appointment.status() == ScheduleModel.Status.SCHEDULED) {
+                html.append(&quot;&lt;td&gt;&lt;form method=\&quot;post\&quot; action=\&quot;/appointments/&quot;)
+                        .append(appointment.id())
+                        .append(&quot;/cancel\&quot;&gt;&lt;button&gt;Отменить&lt;/button&gt;&lt;/form&gt;&lt;/td&gt;&quot;);
+            }
+            html.append(&quot;&lt;/tr&gt;&quot;);
+        }
+        return html.append(&quot;&lt;/table&gt;&lt;/body&gt;&lt;/html&gt;&quot;).toString();
+    }
+
+    private static String escape(String value) {
+        if (value == null) {
+            return &quot;&quot;;
+        }
+        return value.replace(&quot;&amp;&quot;, &quot;&amp;amp;&quot;).replace(&quot;&lt;&quot;, &quot;&amp;lt;&quot;)
+                .replace(&quot;&gt;&quot;, &quot;&amp;gt;&quot;).replace(&quot;\&quot;&quot;, &quot;&amp;quot;&quot;);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">AppointmentController.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-mvc-plain-2" aria-label="Копировать код из файла AppointmentController.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): AppointmentController.java"><code id="code-mvc-plain-2" class="language-java">package clinic.web;
+
+import clinic.model.ScheduleModel;
+import clinic.view.ScheduleView;
+
+public final class AppointmentController {
+
+    private final ScheduleModel model;
+    private final ScheduleView view;
+
+    public AppointmentController(ScheduleModel model, ScheduleView view) {
+        this.model = model;
+        this.view = view;
+    }
+
+    public String schedule(String doctor) {
+        return view.render(model.byDoctor(doctor), doctor);
+    }
+
+    public boolean cancel(long id) {
+        return model.cancel(id);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">ClinicApp.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-mvc-plain-3" aria-label="Копировать код из файла ClinicApp.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): ClinicApp.java"><code id="code-mvc-plain-3" class="language-java">package clinic;
+
+import clinic.model.ScheduleModel;
+import clinic.view.ScheduleView;
+import clinic.web.AppointmentController;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class ClinicApp {
+
+    private static final Pattern CANCEL = Pattern.compile(&quot;/appointments/(\\d+)/cancel&quot;);
+
+    public static void main(String[] args) throws IOException {
+        ScheduleModel model = new ScheduleModel();
+        model.add(&quot;Иван Петров&quot;, &quot;Смирнова&quot;, LocalDateTime.of(2026, 1, 12, 9, 0));
+        model.add(&quot;Анна Орлова&quot;, &quot;Кузнецов&quot;, LocalDateTime.of(2026, 1, 12, 10, 30));
+
+        ScheduleView view = new ScheduleView();
+        AppointmentController controller = new AppointmentController(model, view);
+
+        HttpServer server = HttpServer.create(new InetSocketAddress(&quot;127.0.0.1&quot;, 8080), 0);
+        server.createContext(&quot;/appointments&quot;, exchange -&gt; handle(exchange, controller));
+        server.start();
+        System.out.println(&quot;Расписание: http://127.0.0.1:8080/appointments&quot;);
+    }
+
+    private static void handle(HttpExchange exchange, AppointmentController controller) throws IOException {
+        try {
+            String path = exchange.getRequestURI().getPath();
+            Matcher cancelMatcher = CANCEL.matcher(path);
+            if (&quot;POST&quot;.equals(exchange.getRequestMethod()) &amp;&amp; cancelMatcher.matches()) {
+                boolean cancelled = controller.cancel(Long.parseLong(cancelMatcher.group(1)));
+                exchange.getResponseHeaders().add(&quot;Location&quot;, &quot;/appointments&quot;);
+                exchange.sendResponseHeaders(cancelled ? 303 : 409, -1);
+            } else if (&quot;GET&quot;.equals(exchange.getRequestMethod())) {
+                String doctor = queryParam(exchange.getRequestURI().getRawQuery(), &quot;doctor&quot;);
+                byte[] body = controller.schedule(doctor).getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().add(&quot;Content-Type&quot;, &quot;text/html; charset=utf-8&quot;);
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            } else {
+                exchange.sendResponseHeaders(405, -1);
+            }
+        } finally {
+            exchange.close();
+        }
+    }
+
+    private static String queryParam(String rawQuery, String name) {
+        if (rawQuery == null) {
+            return null;
+        }
+        for (String pair : rawQuery.split(&quot;&amp;&quot;)) {
+            String[] parts = pair.split(&quot;=&quot;, 2);
+            if (parts[0].equals(name)) {
+                return URLDecoder.decode(parts.length &gt; 1 ? parts[1] : &quot;&quot;, StandardCharsets.UTF_8);
+            }
+        }
+        return null;
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Разделение ролей</strong>
+          <p>Модель хранит данные и правила, вид — форматирование и HTML, контроллер — сценарий запроса; <code>ClinicApp</code> только разбирает HTTP и маршрутизирует вызовы.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Минимальный HTTP</strong>
+          <p><code>com.sun.net.httpserver</code> даёт маршруты и query-параметры без Spring MVC; GET и POST обрабатываются явно.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Форматирование во view</strong>
+          <p>Дата и HTML собраны в <code>ScheduleView</code>; изменение разметки не требует правок модели или контроллера.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Что платим</strong>
+          <p>Нет шаблонизатора, биндинга параметров и готовой обработки ошибок; разбор запроса и HTTP-статусы пишутся вручную.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+              <div class="variant-panel" id="variant-panel-spring" role="tabpanel" aria-labelledby="variant-tab-spring" data-variant-panel="spring" hidden>
+                <h3 class="case-title">Тонкий контроллер, модель и шаблон</h3>
+    <div class="article-prose">
+      <p>Контроллер принимает параметр фильтра, просит сервис собрать <code>AppointmentView</code>, кладёт список в модель и возвращает имя шаблона. Вся работа с данными остаётся в сервисе, а форматирование даты для экрана сосредоточено в view-модели.</p><p>Thymeleaf перечисляет типизированные записи и формирует ссылки и формы; SQL и бизнес-правила в шаблон не попадают. Такой контроллер проверяется <code>MockMvc</code>, а логика отмены — без HTTP.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.2+ · Thymeleaf</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">AppointmentController.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-mvc-spring-0" aria-label="Копировать код из файла AppointmentController.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): AppointmentController.java"><code id="code-mvc-spring-0" class="language-java">@Controller
+@RequestMapping(&quot;/appointments&quot;)
+public class AppointmentController {
+
+    private final AppointmentService service;
+
+    public AppointmentController(AppointmentService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public String schedule(@RequestParam(required = false) String doctor, Model model) {
+        model.addAttribute(&quot;appointments&quot;, service.findSchedule(doctor));
+        model.addAttribute(&quot;doctor&quot;, doctor);
+        return &quot;appointments/schedule&quot;;
+    }
+
+    @PostMapping(&quot;/{id}/cancel&quot;)
+    public String cancel(@PathVariable long id) {
+        service.cancel(id);
+        return &quot;redirect:/appointments&quot;;
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">AppointmentService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-mvc-spring-1" aria-label="Копировать код из файла AppointmentService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): AppointmentService.java"><code id="code-mvc-spring-1" class="language-java">@Service
+public class AppointmentService {
+
+    private final JdbcClient jdbc;
+
+    public AppointmentService(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List&lt;AppointmentView&gt; findSchedule(String doctor) {
+        List&lt;AppointmentView&gt; all = jdbc.sql(&quot;&quot;&quot;
+                select a.id, p.full_name as patient, d.full_name as doctor,
+                       a.starts_at, a.status
+                from appointments a
+                join patients p on p.id = a.patient_id
+                join doctors d on d.id = a.doctor_id
+                order by a.starts_at&quot;&quot;&quot;)
+                .query((rs, rowNum) -&gt; new AppointmentView(
+                        rs.getLong(&quot;id&quot;),
+                        rs.getString(&quot;patient&quot;),
+                        rs.getString(&quot;doctor&quot;),
+                        rs.getObject(&quot;starts_at&quot;, LocalDateTime.class),
+                        Status.valueOf(rs.getString(&quot;status&quot;))))
+                .list();
+        return all.stream().filter(view -&gt; doctor == null || view.doctor().equalsIgnoreCase(doctor)).toList();
+    }
+
+    @Transactional
+    public void cancel(long id) {
+        int updated = jdbc.sql(&quot;&quot;&quot;
+                update appointments set status = &#39;CANCELLED&#39;
+                where id = ? and status = &#39;SCHEDULED&#39;&quot;&quot;&quot;)
+                .param(id).update();
+        if (updated == 0) {
+            throw new IllegalStateException(&quot;Запись не найдена или уже отменена: &quot; + id);
+        }
+    }
+
+    public enum Status { SCHEDULED, CANCELLED, COMPLETED }
+
+    public record AppointmentView(Long id, String patient, String doctor,
+                                  LocalDateTime startsAt, Status status) {
+        public String startsAtText() { return startsAt.format(DateTimeFormatter.ofPattern(&quot;dd.MM.yyyy HH:mm&quot;)); }
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">schedule.html</span>
+      <span class="code-card__lang">HTML</span>
+      <button class="copy-button" type="button" data-copy="code-mvc-spring-2" aria-label="Копировать код из файла schedule.html">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-html line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): schedule.html"><code id="code-mvc-spring-2" class="language-html">&lt;!DOCTYPE html&gt;
+&lt;html xmlns:th=&quot;http://www.thymeleaf.org&quot;&gt;
+&lt;head&gt;&lt;title&gt;Расписание&lt;/title&gt;&lt;/head&gt;
+&lt;body&gt;
+&lt;h1&gt;Расписание приёмов&lt;/h1&gt;
+&lt;form method=&quot;get&quot; th:action=&quot;@{/appointments}&quot;&gt;
+    &lt;input name=&quot;doctor&quot; th:value=&quot;${doctor}&quot;&gt;
+    &lt;button&gt;Показать&lt;/button&gt;
+&lt;/form&gt;
+&lt;table&gt;
+    &lt;tr th:each=&quot;a : ${appointments}&quot;&gt;
+        &lt;td th:text=&quot;${a.patient()}&quot;&gt;Пациент&lt;/td&gt;
+        &lt;td th:text=&quot;${a.doctor()}&quot;&gt;Врач&lt;/td&gt;
+        &lt;td th:text=&quot;${a.startsAtText()}&quot;&gt;01.01.2026 09:00&lt;/td&gt;
+        &lt;td th:text=&quot;${a.status()}&quot;&gt;SCHEDULED&lt;/td&gt;
+        &lt;td th:if=&quot;${a.status().name() == &#39;SCHEDULED&#39;}&quot;&gt;
+            &lt;form method=&quot;post&quot; th:action=&quot;@{/appointments/{id}/cancel(id=${a.id()})}&quot;&gt;
+                &lt;button&gt;Отменить&lt;/button&gt;
+            &lt;/form&gt;
+        &lt;/td&gt;
+    &lt;/tr&gt;
+&lt;/table&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Контроллер — адаптер HTTP</strong>
+          <p>Он преобразует запрос в вызов сервиса и кладёт результат в <code>Model</code>, но не занимается сбором данных.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>View-модель вместо `Map`</strong>
+          <p><code>AppointmentView</code> фиксирует поля страницы; шаблон обращается к методам, а не к колонкам.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Представление отвечает за разметку</strong>
+          <p>Thymeleaf перебирает список и строит ссылки и формы; SQL и бизнес-правила туда не попадают.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Отмена как отдельный сценарий</strong>
+          <p>Сервис проверяет статус условием <code>status = &#39;SCHEDULED&#39;</code> и не выполняет отмену повторно.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Серверный рендеринг HTML: админки, кабинеты и отчёты, где страница — первичный интерфейс.</li><li>Нужны SEO, сессионная авторизация и минимум клиентского JavaScript.</li><li>Ответственность делят верстальщик и Java-разработчик: шаблон должен оставаться выразительным.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>API для SPA или мобильного клиента: там нужен REST/GraphQL, а не шаблонизатор; MVC может остаться, но view будет JSON.</li><li>Сложная интерактивность и независимые состояния экрана — лучше клиентский фреймворк и BFF.</li><li>Когда ввод минимален и полноценная view-модель не нужна: не стоит раздувать код ради формальности.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Предсказуемая точка входа и простой тест через <code>MockMvc</code>.</li><li>Шаблоны переиспользуют общий layout и получают типизированную модель.</li><li>HTTP-разбор не дублируется в сервисах.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Смешение логики в контроллере и шаблоне — частая болезнь; границы нужно дисциплинировать.</li><li>View-модели и маппинг добавляют классы.</li><li>Серверный рендеринг хуже подходит для сложных интерфейсов и требует перезагрузки страницы.</li><li>Ошибки в шаблоне проявляются только при рендеринге.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-principles" data-slug="separation-of-concerns" data-category="principles" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/separation-of-concerns.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Separation of Concerns</h3>
+      <p class="pattern-card__tagline">Контроллер не должен знать, как хранятся данные и начисляется пеня: у каждого слоя своя причина изменения.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-architectural" data-slug="layered-architecture" data-category="architectural" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/layered-architecture.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Архитектурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Layered Architecture (Слоистая архитектура)</h3>
+      <p class="pattern-card__tagline">Слоистая архитектура разводит HTTP, бизнес-правила и доступ к данным, чтобы изменения не расползались по всему приложению.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-structural" data-slug="facade" data-category="structural" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/facade.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Структурные</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Facade (Фасад)</h3>
+      <p class="pattern-card__tagline">Фасад собирает оформление заказа в один вызов, скрывая от контроллера порядок работы корзины, склада, оплаты и доставки.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        <span class="pattern-card__diagram"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>схема</span></span>
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/layered-architecture.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий разбор</span>
+      <strong>Layered Architecture (Слоистая архитектура)</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/repository.html">
+      <span class="prev-next__label">Следующий разбор <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Repository (Репозиторий)</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

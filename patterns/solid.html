@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SOLID — Атлас паттернов</title>
+  <meta name="description" content="Пять принципов, которые превращают монолитный сервис в набор ролей с понятными причинами изменения.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="SOLID — Атлас паттернов">
+  <meta property="og:description" content="Пять принципов, которые превращают монолитный сервис в набор ролей с понятными причинами изменения.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SOLID — Атлас паттернов">
+  <meta name="twitter:description" content="Пять принципов, которые превращают монолитный сервис в набор ролей с понятными причинами изменения.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-pattern theme-principles">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html" aria-current="page">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link is-active" href="../categories/principles.html" aria-current="page">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/principles.html">Принципы и подходы</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">SOLID</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/principles.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg>
+              <span>Принципы и подходы</span>
+            </a>
+            <span class="article-hero__group">SOLID</span>
+            <span class="level-pill level-pill--basic">Базовый</span>
+            <span class="article-hero__variants"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>2 варианта кода</span></span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин чтения</span></span>
+          </div>
+          <h1>SOLID</h1>
+          <p class="article-hero__lede">Пять принципов, которые превращают монолитный сервис в набор ролей с понятными причинами изменения.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">SOLID</span><span class="tag-chip">Архитектура</span><span class="tag-chip">Spring Boot</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="solid" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#principles" data-toc-link="principles">Пять принципов</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/principles.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">9 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#principles" data-toc-link="principles">Пять принципов</a></li><li><a href="#problem" data-toc-link="problem">Проблема</a></li><li><a href="#antipattern" data-toc-link="antipattern">Антипаттерн</a></li><li><a href="#solution" data-toc-link="solution">Решение</a></li><li><a href="#when" data-toc-link="when">Когда применять</a></li><li><a href="#tradeoffs" data-toc-link="tradeoffs">Компромиссы</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>SOLID — это не библиотека и не набор шаблонов, а пять ограничений, которые сдерживают разрастание класса и фиксируют границы ответственности. Принципы отвечают на разные вопросы: почему класс меняется, как добавлять поведение без правки существующего кода, можно ли подставить наследника, какие методы обязан видеть клиент и куда должны смотреть зависимости.</p><p>В Spring Boot эти идеи проявляются через конструкторное внедрение, небольшие порты и наборы бинов, которые контейнер собирает по ролям. Ниже — обзор пяти принципов, монолитный <code>OrderService</code> с несколькими нарушениями и его разложение на независимые компоненты.</p>
+          </div>
+
+          
+
+          <section class="article-section article-section--pillars" id="principles" aria-labelledby="principles-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">SOLID</span>
+    <h2 class="article-section__title" id="principles-title">Пять принципов</h2>
+  </div>
+        <p class="article-section__lede">SOLID — это не список заклинаний, а пять вопросов, которые помогают заметить хрупкость кода до того, как она станет болью. Начните с обзора, затем разберите каждый принцип отдельно.</p>
+        <div class="pillars-grid">
+          <a class="pillar theme-principles" href="../patterns/single-responsibility.html">
+                <span class="pillar__letter">S</span>
+                <span class="pillar__copy">
+                  <strong class="pillar__title">Single Responsibility</strong>
+                  <span class="pillar__desc">У класса должна быть одна причина изменения: расчёт скидки, сохранение заказа и отправка письма разъезжаются по разным ролям.</span>
+                </span>
+                <span class="pillar__open"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+              </a><a class="pillar theme-principles" href="../patterns/open-closed.html">
+                <span class="pillar__letter">O</span>
+                <span class="pillar__copy">
+                  <strong class="pillar__title">Open/Closed</strong>
+                  <span class="pillar__desc">Новое поведение добавляется новым бином-реализацией, а не очередной веткой <code>if/else</code> в уже работающем сервисе.</span>
+                </span>
+                <span class="pillar__open"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+              </a><a class="pillar theme-principles" href="../patterns/liskov-substitution.html">
+                <span class="pillar__letter">L</span>
+                <span class="pillar__copy">
+                  <strong class="pillar__title">Liskov Substitution</strong>
+                  <span class="pillar__desc">Наследник обязан выполнять контракт базового типа, а не запрещать его операции и не ужесточать предусловия.</span>
+                </span>
+                <span class="pillar__open"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+              </a><a class="pillar theme-principles" href="../patterns/interface-segregation.html">
+                <span class="pillar__letter">I</span>
+                <span class="pillar__copy">
+                  <strong class="pillar__title">Interface Segregation</strong>
+                  <span class="pillar__desc">Клиент зависит только от используемых методов, поэтому толстый интерфейс распадается на узкие порты.</span>
+                </span>
+                <span class="pillar__open"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+              </a><a class="pillar theme-principles" href="../patterns/dependency-inversion.html">
+                <span class="pillar__letter">D</span>
+                <span class="pillar__copy">
+                  <strong class="pillar__title">Dependency Inversion</strong>
+                  <span class="pillar__desc">Бизнес-логика зависит от абстракций, а детали вроде JDBC и почты реализуют порты и внедряются контейнером.</span>
+                </span>
+                <span class="pillar__open"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+              </a>
+        </div>
+      </section>
+
+          <section class="article-section" id="problem" aria-labelledby="problem-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="problem-title">Проблема</h2>
+  </div>
+            <div class="article-prose">
+              <p>Класс, который одновременно считает стоимость, выбирает скидку, пишет в базу и отправляет письмо, кажется удобным до первого изменения. Новый тип клиента, смена хранилища или шаблона письма задевают один и тот же файл, а тесты приходится переписывать целиком.</p><p>SOLID не требует плодить абстракции на каждый чих: он помогает назвать роли и зависимости так, чтобы изменение одного правила не ломало остальные. Каждый из пяти принципов ограничивает свой способ связности, и только вместе они дают предсказуемую структуру.</p>
+            </div>
+            <div class="symptom-box">
+              <h3>Как это проявляется</h3>
+              <ul class="symptom-list"><li>Добавление типа скидки ведёт в тот же класс, где хранится работа с базой и почтой.</li><li>Юнит-тест расчёта запускает подключение к БД и SMTP-клиент.</li><li>Смена хранилища или почтового провайдера затрагивает бизнес-логику заказа.</li><li>Чтобы понять сценарий, приходится читать класс целиком, включая SQL и текст письма.</li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="antipattern" aria-labelledby="antipattern-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="antipattern-title">Антипаттерн</h2>
+  </div>
+            <h3 class="case-title">Монолитный <code>OrderService</code></h3>
+            <p class="article-section__lede">Один класс считает стоимость, выбирает скидку, сохраняет заказ и отправляет письмо, а инфраструктурные объекты создаёт сам.</p>
+            <div class="code-card code-card--bad">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Плохо</span>
+      <span class="code-card__file">OrderService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-solid-bad" aria-label="Копировать код из файла OrderService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Антипаттерн: OrderService.java"><code id="code-solid-bad" class="language-java">public class OrderService {
+    private final MySqlOrderRepository repository = new MySqlOrderRepository();
+    private final SmtpEmailSender emailSender = new SmtpEmailSender(&quot;smtp.shop.local&quot;);
+
+    public void placeOrder(Order order) {
+        BigDecimal total = order.items().stream()
+                .map(item -&gt; item.price().multiply(BigDecimal.valueOf(item.quantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (order.customerType() == CustomerType.VIP) {
+            total = total.multiply(new BigDecimal(&quot;0.85&quot;));
+        } else if (order.customerType() == CustomerType.WHOLESALE) {
+            total = total.multiply(new BigDecimal(&quot;0.80&quot;));
+        } else if (order.promoCode() != null) {
+            total = total.subtract(new BigDecimal(&quot;500&quot;));
+        }
+
+        repository.save(order.withTotal(total));
+        emailSender.send(order.customerEmail(), &quot;Заказ &quot; + order.id(), &quot;Сумма: &quot; + total);
+    }
+}</code></pre>
+  </div>
+            <div class="issue-block">
+              <h4>Что здесь не так</h4>
+              <ul class="issue-list"><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Три причины изменения</strong>
+          <p>Расчёт скидки, сохранение и уведомление живут в одном классе; правка шаблона письма задевает расчёт заказа.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Ветвления по типам клиентов</strong>
+          <p>Новый тип клиента или новая акция требуют ещё одной ветки <code>if/else</code>, и каждая правка рискует сломать работающие сценарии.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Создание инфраструктуры вручную</strong>
+          <p>Сервис создаёт <code>MySqlOrderRepository</code> и <code>SmtpEmailSender</code> через <code>new</code>, поэтому зависит от деталей и не тестируется без базы и почты.</p>
+        </div>
+      </li><li class="issue">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></span>
+        <div class="issue__body">
+          <strong>Внешний эффект вне границы</strong>
+          <p>Письмо уходит сразу после сохранения, поэтому при сбое или повторе клиент может получить уведомление о заказе, которого нет. SMTP-вызов нельзя включить в транзакцию БД: нужен outbox или событие, отправляемое после коммита.</p>
+        </div>
+      </li></ul>
+            </div>
+          </section>
+
+          <section class="article-section" id="solution" aria-labelledby="solution-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="solution-title">Решение</h2>
+  </div>
+            <p class="article-section__lede solution-intro">Один и тот же приём — в двух исполнениях: сначала на чистой Java, затем в Spring Boot.</p>
+            <div class="solution-variants" data-variants>
+              <div class="variant-tabs" role="tablist" aria-label="Варианты реализации">
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-plain" aria-selected="true" aria-controls="variant-panel-plain" tabindex="0" data-variant-tab="plain">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Без Spring</span>
+                </button>
+                <button class="variant-tab" type="button" role="tab" id="variant-tab-spring" aria-selected="false" aria-controls="variant-panel-spring" tabindex="-1" data-variant-tab="spring">
+                  <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot</span>
+                </button>
+              </div>
+              <div class="variant-panel" id="variant-panel-plain" role="tabpanel" aria-labelledby="variant-tab-plain" data-variant-panel="plain">
+                <h3 class="case-title">SOLID без контейнера: роли и ручная сборка</h3>
+    <div class="article-prose">
+      <p>Монолитный <code>OrderService</code> разложен на роли: <code>OrderService</code> ведёт сценарий, <code>PricingService</code> применяет правила скидок, <code>OrderRepository</code> сохраняет заказ, а <code>OrderNotifier</code> отправляет уведомление. Все зависимости создаются в <code>ShopMain</code> через <code>new</code> и передаются в конструкторы; контейнера, сканирования и прокси здесь нет.</p><p>Порядок правил задаёт список, переданный в <code>PricingService</code>, поэтому новая скидка — это новый <code>DiscountRule</code> и одна строка в composition root. Уведомление вызывается после сохранения; для гарантированной доставки при падении процесса понадобится outbox, но граница «заказ сохранён — письмо отправлено» уже видна в коде.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg><span>Java 21 · без Spring</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">Order.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-solid-plain-0" aria-label="Копировать код из файла Order.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): Order.java"><code id="code-solid-plain-0" class="language-java">import java.math.BigDecimal;
+import java.util.List;
+
+public record Order(String id, String customerEmail, CustomerType customerType,
+                    String promoCode, List&lt;Item&gt; items, BigDecimal total) {
+    public Order {
+        items = List.copyOf(items);
+    }
+
+    public Order withTotal(BigDecimal newTotal) {
+        return new Order(id, customerEmail, customerType, promoCode, items, newTotal);
+    }
+
+    public record Item(String name, BigDecimal price, int quantity) {
+        public BigDecimal subtotal() {
+            return price.multiply(BigDecimal.valueOf(quantity));
+        }
+    }
+}
+
+enum CustomerType {
+    REGULAR, VIP, WHOLESALE
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">PricingService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-solid-plain-1" aria-label="Копировать код из файла PricingService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): PricingService.java"><code id="code-solid-plain-1" class="language-java">import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+
+public class PricingService {
+    private final List&lt;DiscountRule&gt; rules;
+
+    public PricingService(List&lt;DiscountRule&gt; rules) {
+        this.rules = List.copyOf(rules);
+    }
+
+    public BigDecimal total(Order order) {
+        var base = order.items().stream()
+                .map(Order.Item::subtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        for (var rule : rules) {
+            if (rule.supports(order)) {
+                return rule.apply(order, base).setScale(2, RoundingMode.HALF_UP);
+            }
+        }
+        return base.setScale(2, RoundingMode.HALF_UP);
+    }
+}
+
+interface DiscountRule {
+    boolean supports(Order order);
+
+    BigDecimal apply(Order order, BigDecimal total);
+}
+
+record VipDiscount() implements DiscountRule {
+    @Override
+    public boolean supports(Order order) {
+        return order.customerType() == CustomerType.VIP;
+    }
+
+    @Override
+    public BigDecimal apply(Order order, BigDecimal total) {
+        return total.multiply(new BigDecimal(&quot;0.85&quot;));
+    }
+}
+
+record WholesaleDiscount() implements DiscountRule {
+    @Override
+    public boolean supports(Order order) {
+        return order.customerType() == CustomerType.WHOLESALE;
+    }
+
+    @Override
+    public BigDecimal apply(Order order, BigDecimal total) {
+        return total.multiply(new BigDecimal(&quot;0.80&quot;));
+    }
+}
+
+record PromoDiscount() implements DiscountRule {
+    @Override
+    public boolean supports(Order order) {
+        return order.promoCode() != null;
+    }
+
+    @Override
+    public BigDecimal apply(Order order, BigDecimal total) {
+        return total.subtract(new BigDecimal(&quot;500&quot;)).max(BigDecimal.ZERO);
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">OrderService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-solid-plain-2" aria-label="Копировать код из файла OrderService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): OrderService.java"><code id="code-solid-plain-2" class="language-java">public class OrderService {
+    private final OrderRepository orders;
+    private final PricingService pricing;
+    private final OrderNotifier notifier;
+
+    public OrderService(OrderRepository orders, PricingService pricing, OrderNotifier notifier) {
+        this.orders = orders;
+        this.pricing = pricing;
+        this.notifier = notifier;
+    }
+
+    public Order place(Order order) {
+        var saved = orders.save(order.withTotal(pricing.total(order)));
+        notifier.orderPlaced(saved);
+        return saved;
+    }
+}
+
+interface OrderRepository {
+    Order save(Order order);
+}
+
+interface OrderNotifier {
+    void orderPlaced(Order order);
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">ShopMain.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-solid-plain-3" aria-label="Копировать код из файла ShopMain.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Без Spring): ShopMain.java"><code id="code-solid-plain-3" class="language-java">import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class ShopMain {
+    public static void main(String[] args) {
+        OrderRepository orders = new InMemoryOrderRepository();
+        OrderNotifier notifier = order -&gt;
+                System.out.println(&quot;Письмо для &quot; + order.customerEmail()
+                        + &quot;: заказ &quot; + order.id() + &quot; на сумму &quot; + order.total());
+
+        var pricing = new PricingService(List.of(
+                new VipDiscount(),
+                new WholesaleDiscount(),
+                new PromoDiscount()));
+        var service = new OrderService(orders, pricing, notifier);
+
+        var order = new Order(&quot;A-100&quot;, &quot;vip@shop.local&quot;, CustomerType.VIP, null,
+                List.of(new Order.Item(&quot;Куртка&quot;, new BigDecimal(&quot;4000.00&quot;), 2)),
+                BigDecimal.ZERO);
+        System.out.println(&quot;Сохранён заказ: &quot; + service.place(order));
+    }
+}
+
+final class InMemoryOrderRepository implements OrderRepository {
+    private final Map&lt;String, Order&gt; storage = new ConcurrentHashMap&lt;&gt;();
+
+    @Override
+    public Order save(Order order) {
+        storage.put(order.id(), order);
+        return order;
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Роли и причины изменения</strong>
+          <p><code>OrderService</code> координирует сценарий, <code>PricingService</code> считает сумму, <code>InMemoryOrderRepository</code> хранит заказ, а <code>OrderNotifier</code> отвечает за письмо. Каждая часть меняется по своему поводу и тестируется отдельно.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Ручная сборка</strong>
+          <p><code>ShopMain</code> — единственное место, где известны конкретные классы; зависимости передаются через конструкторы. В тесте достаточно подставить свои <code>OrderRepository</code> и <code>OrderNotifier</code>, не поднимая контейнер.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Расширение без правки</strong>
+          <p>Новая скидка — отдельная реализация <code>DiscountRule</code> и запись в списке <code>ShopMain</code>; <code>PricingService</code> не меняется. Приоритет правил задаёт порядок списка, а не аннотации.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Компромисс</strong>
+          <p>Нет автоматического поиска бинов и управления жизненным циклом: wiring виден в коде, но его нужно поддерживать вручную. Уведомление синхронно вызывается после <code>save</code>; сбой между шагами требует повтора или outbox.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+              <div class="variant-panel" id="variant-panel-spring" role="tabpanel" aria-labelledby="variant-tab-spring" data-variant-panel="spring" hidden>
+                <h3 class="case-title">Разложение на роли</h3>
+    <div class="article-prose">
+      <p><code>OrderService</code> остаётся координатором сценария: просит цену у <code>PricingService</code>, сохраняет заказ через порт <code>OrderRepository</code> и публикует событие <code>OrderPlaced</code>; уведомление отправляется после коммита, а не внутри транзакции. Ценовая политика вынесена в набор <code>DiscountRule</code>, а инфраструктурные адаптеры знают про JDBC и почту только сами.</p><p>У каждой роли своя причина изменения и свой набор тестов; Spring собирает связи через конструкторы, а порт <code>OrderRepository</code> объявлен рядом с потребителем. Уведомление вынесено в обработчик события: сбой почты не откатывает заказ, а для гарантированной доставки за пределы процесса понадобится outbox.</p>
+    </div>
+    <div class="framework-row">
+      <span class="framework-chip"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Spring Boot 3.x · Spring JDBC · Spring Mail · Spring Events</span></span>
+    </div>
+    <div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">OrderService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-solid-spring-0" aria-label="Копировать код из файла OrderService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): OrderService.java"><code id="code-solid-spring-0" class="language-java">@Service
+public class OrderService {
+    private final OrderRepository orders;
+    private final PricingService pricing;
+    private final ApplicationEventPublisher events;
+
+    public OrderService(OrderRepository orders, PricingService pricing,
+                        ApplicationEventPublisher events) {
+        this.orders = orders;
+        this.pricing = pricing;
+        this.events = events;
+    }
+
+    @Transactional
+    public Order place(Order order) {
+        var saved = orders.save(order.withTotal(pricing.total(order)));
+        events.publishEvent(new OrderPlaced(saved));
+        return saved;
+    }
+}
+
+interface OrderRepository {
+    Order save(Order order);
+}
+
+record OrderPlaced(Order order) {
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">PricingService.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-solid-spring-1" aria-label="Копировать код из файла PricingService.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): PricingService.java"><code id="code-solid-spring-1" class="language-java">@Service
+public class PricingService {
+    private final List&lt;DiscountRule&gt; rules;
+
+    public PricingService(List&lt;DiscountRule&gt; rules) {
+        this.rules = List.copyOf(rules);
+    }
+
+    public BigDecimal total(Order order) {
+        BigDecimal total = order.items().stream()
+                .map(item -&gt; item.price().multiply(BigDecimal.valueOf(item.quantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        for (var rule : rules) {
+            if (rule.supports(order)) {
+                return rule.apply(order, total);
+            }
+        }
+        return total;
+    }
+}
+
+interface DiscountRule {
+    boolean supports(Order order);
+
+    BigDecimal apply(Order order, BigDecimal total);
+}
+
+@Component
+@Order(10)
+class VipDiscount implements DiscountRule {
+    @Override
+    public boolean supports(Order order) {
+        return order.customerType() == CustomerType.VIP;
+    }
+
+    @Override
+    public BigDecimal apply(Order order, BigDecimal total) {
+        return total.multiply(new BigDecimal(&quot;0.85&quot;));
+    }
+}
+
+@Component
+@Order(20)
+class WholesaleDiscount implements DiscountRule {
+    @Override
+    public boolean supports(Order order) {
+        return order.customerType() == CustomerType.WHOLESALE;
+    }
+
+    @Override
+    public BigDecimal apply(Order order, BigDecimal total) {
+        return total.multiply(new BigDecimal(&quot;0.80&quot;));
+    }
+}
+
+@Component
+@Order(30)
+class PromoDiscount implements DiscountRule {
+    @Override
+    public boolean supports(Order order) {
+        return order.promoCode() != null;
+    }
+
+    @Override
+    public BigDecimal apply(Order order, BigDecimal total) {
+        return total.subtract(new BigDecimal(&quot;500&quot;));
+    }
+}</code></pre>
+  </div><div class="code-card code-card--good">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Хорошо</span>
+      <span class="code-card__file">JdbcOrderRepository.java</span>
+      <span class="code-card__lang">Java</span>
+      <button class="copy-button" type="button" data-copy="code-solid-spring-2" aria-label="Копировать код из файла JdbcOrderRepository.java">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-java line-numbers" tabindex="0" aria-label="Пример решения (Spring Boot): JdbcOrderRepository.java"><code id="code-solid-spring-2" class="language-java">@Repository
+public class JdbcOrderRepository implements OrderRepository {
+    private final JdbcTemplate jdbc;
+
+    public JdbcOrderRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public Order save(Order order) {
+        jdbc.update(&quot;insert into orders (id, customer_id, total) values (?, ?, ?)&quot;,
+                order.id(), order.customerId(), order.total());
+        return order;
+    }
+}
+@Component
+class EmailOrderNotifier {
+    private final JavaMailSender mailSender;
+
+    public EmailOrderNotifier(JavaMailSender mailSender) {
+        this.mailSender = mailSender;
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void orderPlaced(OrderPlaced event) {
+        var order = event.order();
+        var message = new SimpleMailMessage();
+        message.setTo(order.customerEmail());
+        message.setSubject(&quot;Заказ &quot; + order.id() + &quot; оформлен&quot;);
+        message.setText(&quot;Сумма заказа: &quot; + order.total());
+        mailSender.send(message);
+    }
+}</code></pre>
+  </div>
+    <div class="issue-block">
+      <h4>Почему это работает</h4>
+      <ul class="issue-list"><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Роли вместо одной ответственности</strong>
+          <p><code>OrderService</code> координирует сценарий, <code>PricingService</code> считает сумму, <code>JdbcOrderRepository</code> пишет в БД, а <code>EmailOrderNotifier</code> отправляет письмо; у каждой части своя причина изменения.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Расширение без правки</strong>
+          <p>Новая скидка — это ещё один бин <code>DiscountRule</code>; Spring внедряет все реализации в список, <code>@Order</code> задаёт приоритет, а <code>PricingService</code> выбирает первое подходящее правило и не меняется.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Зависимости направлены к портам</strong>
+          <p><code>OrderRepository</code> объявлен рядом с потребителем, а <code>JdbcOrderRepository</code> — деталь инфраструктуры, которую Spring подставляет через конструктор. Уведомление подписано на событие после коммита и не удлиняет транзакцию сохранения заказа.</p>
+        </div>
+      </li><li class="issue issue--good">
+        <span class="issue__icon"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span>
+        <div class="issue__body">
+          <strong>Компромисс</strong>
+          <p>Больше типов и файлов; для простого CRUD-сценария с одним правилом такое разложение может быть излишним.</p>
+        </div>
+      </li></ul>
+    </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="when" aria-labelledby="when-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="when-title">Когда применять</h2>
+  </div>
+            <div class="when-grid">
+              <div class="when-card when-card--do">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg> Применяйте, когда</h3>
+                <ul><li>Сервис уже смешивает бизнес-правила, хранение и интеграции, и правка одной части регулярно задевает другие.</li><li>Нужно регулярно добавлять варианты поведения: скидки, каналы уведомлений, хранилища.</li><li>Команда растёт, и границы ответственности нужно зафиксировать до превращения класса в <code>God object</code>.</li></ul>
+              </div>
+              <div class="when-card when-card--dont">
+                <h3><svg class="icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"/></svg> Не стоит, когда</h3>
+                <ul><li>Простой сценарий из одного запроса и одного вызова репозитория: абстракции добавят шум без выигрыша.</li><li>Прототип или одноразовый скрипт, который не будет развиваться.</li><li>Принципы применяются дословно к каждой функции; важнее реальные причины изменения, а не число интерфейсов.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section" id="tradeoffs" aria-labelledby="tradeoffs-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="tradeoffs-title">Компромиссы</h2>
+  </div>
+            <div class="tradeoff-grid">
+              <div class="tradeoff-card tradeoff-card--plus">
+                <h3>Плюсы</h3>
+                <ul><li>Класс проще тестировать: расчёт скидки проверяется без базы и почты.</li><li>Новое поведение добавляется новым кодом, а не правкой работающего.</li><li>Зависимости видны в конструкторе, поэтому лишнюю связь замечаешь до запуска.</li></ul>
+              </div>
+              <div class="tradeoff-card tradeoff-card--minus">
+                <h3>Минусы</h3>
+                <ul><li>Сценарий читается через несколько файлов.</li><li>Абстракции могут стать преждевременными, если у роли одна реализация и она не меняется.</li><li>Неверно выбранные границы превращают логику в россыпь мелких сервисов.</li></ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-principles" data-slug="single-responsibility" data-category="principles" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/single-responsibility.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Single Responsibility (SRP)</h3>
+      <p class="pattern-card__tagline">Класс должен меняться по одной причине: расчёт цены, сохранение зачисления и письмо студенту — разные поводы для правки.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-principles" data-slug="open-closed" data-category="principles" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/open-closed.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Open/Closed (OCP)</h3>
+      <p class="pattern-card__tagline">Новый тариф должен появляться новым бином, а не очередной веткой в сервисе, который уже работает в продакшене.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-principles" data-slug="liskov-substitution" data-category="principles" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/liskov-substitution.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Liskov Substitution (LSP)</h3>
+      <p class="pattern-card__tagline">Если наследник запрещает операцию, которую обещал базовый тип, клиент ломается на данных, а не на компиляции.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-principles" data-slug="interface-segregation" data-category="principles" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/interface-segregation.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Interface Segregation (ISP)</h3>
+      <p class="pattern-card__tagline">Клиенту нужны только запись и отмена, а интерфейс навязывает ещё рецепты и счета: узкие порты избавляют реализации от пустых заглушек.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-principles" data-slug="dependency-inversion" data-category="principles" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/dependency-inversion.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Принципы</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Dependency Inversion (DIP)</h3>
+      <p class="pattern-card__tagline">Бизнес-логика не должна знать, что под ней MySQL: пусть склад зависит от собственного порта, а адаптер — от него.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <span></span>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/single-responsibility.html">
+      <span class="prev-next__label">Следующий разбор <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Single Responsibility (SRP)</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

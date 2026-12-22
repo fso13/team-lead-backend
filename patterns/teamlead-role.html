@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Роль тимлида: что требуется и как это делать — Атлас паттернов</title>
+  <meta name="description" content="Тимлид отвечает за результат команды, условия работы, техническое здоровье системы и договорённости со стейкхолдерами.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Роль тимлида: что требуется и как это делать — Атлас паттернов">
+  <meta property="og:description" content="Тимлид отвечает за результат команды, условия работы, техническое здоровье системы и договорённости со стейкхолдерами.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Роль тимлида: что требуется и как это делать — Атлас паттернов">
+  <meta name="twitter:description" content="Тимлид отвечает за результат команды, условия работы, техническое здоровье системы и договорённости со стейкхолдерами.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-guide theme-teamlead">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html" aria-current="page">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/teamlead.html" aria-current="page">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article guide-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/teamlead.html">Тимлиду</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Роль тимлида: что требуется и как это делать</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/teamlead.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Тимлиду</span>
+            </a>
+            <span class="article-hero__group">Роль и термины</span>
+            <span class="level-pill level-pill--basic">Базовый</span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин чтения</span></span>
+          </div>
+          <h1>Роль тимлида: что требуется и как это делать</h1>
+          <p class="article-hero__lede">Тимлид отвечает за результат команды, условия работы, техническое здоровье системы и договорённости со стейкхолдерами.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">тимлид</span><span class="tag-chip">роль</span><span class="tag-chip">ответственность</span><span class="tag-chip">процессы</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="teamlead-role" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#what-required" data-toc-link="what-required">Что требуется от тимлида</a></li><li><a href="#boundaries" data-toc-link="boundaries">Границы роли: кто за что отвечает</a></li><li><a href="#rhythm" data-toc-link="rhythm">Операционный ритм: как это выполнять</a></li><li><a href="#decisions" data-toc-link="decisions">Как принимать решения и когда эскалировать</a></li><li><a href="#first-90-days" data-toc-link="first-90-days">Первые 90 дней: план действий</a></li><li><a href="#anti-patterns" data-toc-link="anti-patterns">Антипаттерны роли и что делать вместо</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/teamlead.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">9 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#what-required" data-toc-link="what-required">Что требуется от тимлида</a></li><li><a href="#boundaries" data-toc-link="boundaries">Границы роли: кто за что отвечает</a></li><li><a href="#rhythm" data-toc-link="rhythm">Операционный ритм: как это выполнять</a></li><li><a href="#decisions" data-toc-link="decisions">Как принимать решения и когда эскалировать</a></li><li><a href="#first-90-days" data-toc-link="first-90-days">Первые 90 дней: план действий</a></li><li><a href="#anti-patterns" data-toc-link="anti-patterns">Антипаттерны роли и что делать вместо</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Тимлид — это роль, а не должность «старший разработчик, которому добавили планёрки». Его работа складывается из четырёх контуров: команда доводит задачи до результата, люди растут и не выгорают, система и процессы остаются здоровыми, стейкхолдеры понимают, что происходит.</p><p>Ниже — как выглядит эта ответственность в бэкенд-команде, где проходят границы между тимлидом, техлидом, инженерным менеджером и продактом, какой ритм помогает не утонуть в операционке и что делать в первые 90 дней. Конкретные договорённости зависят от размера команды, зрелости процессов и политик компании.</p>
+          </div>
+
+          <section class="article-section article-section--guide" id="what-required" aria-labelledby="what-required-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="what-required-title">Что требуется от тимлида</h2>
+  </div>
+        <p class="article-section__lede">Работа тимлида измеряется не количеством встреч и закрытых тикетов, а тем, насколько предсказуемо команда выдаёт результат и в каком состоянии остаётся после этого.</p>
+        <div class="article-prose guide-prose">
+        <h3 class="guide-block__title">Четыре контура ответственности</h3>
+        <p><strong>Результат команды.</strong> Команда доводит задачи до продакшена: API выкатывается, миграция БД проходит без простоя, релиз не блокируется на одном человеке. Тимлид отвечает за видимый поток работы, снятые зависимости и реалистичные обязательства.</p><p><strong>Люди.</strong> В базовой модели раздела — найм, онбординг, обратная связь, развитие, удержание; формальные кадровые решения — с HR и, если есть, engineering manager.</p><p><strong>Техническое здоровье и процессы.</strong> Состояние кодовой базы, долг, надёжность, качество ревью, предсказуемость релизов, инциденты. Тимлид не пишет весь код, но знает, где система деградирует, и добивается, чтобы долг оплачивался.</p><p><strong>Стейкхолдеры.</strong> Продукт, соседние команды, поддержка, платформа. Тимлид переводит ограничения команды на язык сроков и рисков, договаривается о приоритетах и сообщает о проблемах раньше, чем они станут сюрпризом.</p>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Что это значит на практике</h3>
+        <ul class="guide-list"><li>Тимлид видит поток работ, а не только свои задачи: где застряло, у кого очередь ревью, какие PR ждут первого ответа дольше рабочего дня.</li><li>Он планирует по ёмкости: отпуска, on-call, дежурства и инциденты съедают часть времени.</li><li>Он делегирует не задачи, а области ответственности, и проверяет результат, а не процесс.</li></ul>
+      </div><aside class="guide-callout guide-callout--tip" role="note">
+        <strong class="guide-callout__title">Главное отличие</strong>
+        <p>Старший разработчик может быть лучшим в команде по коду и при этом не быть тимлидом. Тимлид отвечает за то, чтобы результат получился у других, а его личная производительность перестаёт быть главным показателем.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="boundaries" aria-labelledby="boundaries-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="boundaries-title">Границы роли: кто за что отвечает</h2>
+  </div>
+        <p class="article-section__lede">Названия ролей в разных компаниях значат разное. В разделе базовая модель — тимлид небольшой команды, который отвечает за людей, результат и процессы. Таблица показывает, что меняется, если в компании выделены tech lead и engineering manager.</p>
+        <div class="guide-table-block">
+        <h3 class="guide-block__title">Кто за что отвечает</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Кто за что отвечает" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Роль</th><th scope="col">За что отвечает</th><th scope="col">Что не входит</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Team Lead</td><td>Результат команды, люди в ежедневной работе, процессы, техническое здоровье, связь со стейкхолдерами</td><td>Продуктовая стратегия, бюджет, окончательные кадровые решения вне согласованных политик</td></tr><tr><td>Tech Lead</td><td>Архитектура, технические стандарты, качество решений, технический менторинг</td><td>Личные цели и performance review, приоритеты продукта, переговоры о сроках</td></tr><tr><td>Engineering Manager</td><td>Люди и команды в масштабе: карьера, формальный performance, найм, увольнения, несколько команд</td><td>Ежедневное техническое направление, архитектурные решения, приоритизация бэклога</td></tr><tr><td>Product Manager</td><td>Ценность, приоритеты, бэклог, ожидаемый эффект и сроки</td><td>Оценка технической реализуемости, качество кода, состав и загрузка команды</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><aside class="guide-callout guide-callout--note" role="note">
+        <strong class="guide-callout__title">Базовая модель раздела</strong>
+        <p>Здесь тимлид — руководитель небольшой бэкенд-команды: он отвечает за результат, людей в ежедневной работе, процессы и техническое здоровье. Технические решения он делит с tech lead или принимает сам, если роли совмещены. В крупной организации формальный performance, найм, увольнения и карьерные решения могут быть зоной engineering manager и HR: тогда тимлид ведёт ежедневное развитие и даёт вход, а не подменяет кадровый процесс.</p>
+      </aside><div class="article-prose guide-prose">
+        
+        <p><strong>Роли часто смешиваются.</strong> В маленькой команде тимлид и техлид могут быть одним человеком, в матричной организации тимлид отвечает за результат, а менеджер — за людей. Важна не вывеска, а письменная договорённость: тимлид владеет процессом и приоритетами внутри команды, техлид — техническими подходами, продакт — ценностью, а при пересечении заранее назначается владелец темы и срок решения.</p>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Практическая проверка границ</h3>
+        <ul class="guide-list"><li>Выпишите свои регулярные задачи и владельца напротив каждой. Если владелец не вы, делегируйте или явно договоритесь, почему делаете это сами.</li><li>Согласуйте с техлидом формат технических решений: где живут ADR, кто ревьюит RFC, кто принимает решения в инциденте.</li><li>Проверьте, какие решения по людям требуют HR: найм, PIP, грейд, компенсация. Не берите на себя то, что вне полномочий.</li></ul>
+      </div>
+      </section><section class="article-section article-section--guide" id="rhythm" aria-labelledby="rhythm-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="rhythm-title">Операционный ритм: как это выполнять</h2>
+  </div>
+        <p class="article-section__lede">Тимлидская работа не помещается в промежутки между задачами. Ей нужны закреплённые слоты, иначе она вытесняется срочным кодом и тушением пожаров.</p>
+        <div class="guide-list-block">
+        <h3 class="guide-block__title">Что входит в ритм</h3>
+        <ul class="guide-list"><li><strong>1-on-1</strong> — разговор о человеке: рост, загрузка, блокеры, отношения в команде.</li><li><strong>Планирование</strong> — ёмкость, приоритеты, зависимости, DoR и риски для релиза.</li><li><strong>Обзор доски</strong> — ежедневно, 10–15 минут: что зависло, где очередь ревью, есть ли блокеры по миграциям.</li><li><strong>Code review</strong> — целевое время первого ответа и ответственность: кто ревьюит, кто мержит, что считается блокером.</li><li><strong>Инциденты и on-call</strong> — роли, эскалация, разбор без поиска виноватых и действия с владельцами.</li><li><strong>Статус для стейкхолдеров</strong> — короткое сообщение по календарю; риски видны до наступления срока.</li><li><strong>Ретро</strong> — раз в 1–2 недели, 45–60 минут; для месячных циклов — раз в месяц. Максимум две-три проверяемые договорённости.</li></ul>
+      </div><div class="guide-table-block">
+        <h3 class="guide-block__title">Пример ритма для команды 5–7 человек</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Пример ритма для команды 5–7 человек" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Когда</th><th scope="col">Что</th><th scope="col">Результат</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Ежедневно, 10–15 минут</td><td>Обзор доски и очередь ревью</td><td>Убраны блокеры, первый ответ на PR — в течение рабочего дня</td></tr><tr><td>Раз в 1–2 недели, 30–45 минут</td><td>1-on-1 с каждым разработчиком</td><td>Зафиксированы договорённости и темы роста</td></tr><tr><td>Раз в 1–2 недели, 60–90 минут</td><td>Планирование и оценка следующего среза</td><td>Согласованный план, ёмкость с учётом on-call</td></tr><tr><td>Раз в 1–2 недели, 45–60 минут</td><td>Ретро и обзор инцидентов</td><td>1–2 действия с владельцами и сроком</td></tr><tr><td>Еженедельно, 15 минут</td><td>Синк с продактом и статус</td><td>Актуальные приоритеты и известные риски</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><div class="article-prose guide-prose">
+        
+        <p><strong>Исключения из ритма.</strong> Новичок или человек в сложный период — 1-on-1 еженедельно; опытный самостоятельный разработчик — раз в 2–3 недели. Если команда работает месячными циклами, ретро можно проводить раз в месяц; остальной ритм лучше сохранить.</p>
+      </div><aside class="guide-callout guide-callout--warning" role="note">
+        <strong class="guide-callout__title">Не путайте ритм с отчётностью</strong>
+        <p>Встреча, которая не меняет ни одного решения и не порождает действий, — первый кандидат на отмену. Если доска и статус дают ответ, отдельный статус-митинг не нужен.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="decisions" aria-labelledby="decisions-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="decisions-title">Как принимать решения и когда эскалировать</h2>
+  </div>
+        <p class="article-section__lede">Большая часть провалов тимлида — не неверные решения, а решения без владельца, без срока или без записи.</p>
+        <div class="guide-steps-block">
+        <h3 class="guide-block__title">Процесс принятия решения</h3>
+        <ol class="guide-steps"><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">01</span>
+              <div class="guide-step__body">
+                <strong>Назвать владельца</strong>
+                <p>До обсуждения назовите, кто принимает решение и по какому критерию: срок, стоимость, риск. Без владельца решение будет переобсуждаться.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">02</span>
+              <div class="guide-step__body">
+                <strong>Собрать варианты</strong>
+                <p>Два-три варианта с ценой и рисками: что ломается без изменения, как откатиться, нужна ли миграция и <code>feature flag</code>. «Оставить как есть» — тоже вариант.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">03</span>
+              <div class="guide-step__body">
+                <strong>Оценить обратимость</strong>
+                <p>Изменение контракта API, выбор очереди или способ миграции схемы — дорогая обратимость и повод для письменного решения. Переименование ручки можно решить быстро.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">04</span>
+              <div class="guide-step__body">
+                <strong>Записать решение</strong>
+                <p>Контекст, варианты, выбранный вариант, последствия и дата пересмотра: ADR для технических решений, decision log для организационных.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">05</span>
+              <div class="guide-step__body">
+                <strong>Закрыть петлю</strong>
+                <p>Назначьте людей и сроки, свяжите решение с задачами и убедитесь, что его увидели затронутые.</p>
+              </div>
+            </li></ol>
+      </div><aside class="guide-callout guide-callout--note" role="note">
+        <strong class="guide-callout__title">Disagree and commit</strong>
+        <p>Если вы не согласны с решением, но не его владелец, обозначьте риск один раз, зафиксируйте и работайте на результат. Возвращайтесь к спору только при новых фактах.</p>
+      </aside><div class="guide-list-block">
+        <h3 class="guide-block__title">Когда эскалировать</h3>
+        <ul class="guide-list"><li>Решение выходит за рамки полномочий: бюджет, найм, доступы к контурам.</li><li>Оно ставит на кон обязательства перед клиентами или необратимые изменения в продакшене.</li><li>Стороны не договорились за назначенный срок, а промедление стоит денег или доверия.</li><li>Повторяется инцидент с безопасностью или деградацией, которую команда не может остановить.</li><li>Есть риск для людей: перегруз, переработки, выгорание.</li></ul>
+      </div><div class="article-prose guide-prose">
+        
+        <p><strong>Эскалировать — не значит снимать с себя ответственность.</strong> Хорошая эскалация содержит факт, принятые решения и вопрос, на который нужен ответ. «Не успеваем из-за задач» — слабая; «Команда закроет X к 15 числу, если отложить Y; нужен ваш выбор приоритета» — рабочая.</p>
+      </div>
+      </section><section class="article-section article-section--guide" id="first-90-days" aria-labelledby="first-90-days-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="first-90-days-title">Первые 90 дней: план действий</h2>
+  </div>
+        <p class="article-section__lede">План ниже — ориентир для входа в роль, а не жёсткий график. Если вы уже работали в команде, часть работы — про то, чтобы перестать делать за других; если пришли снаружи — сначала слушать, затем менять.</p>
+        <div class="guide-steps-block">
+        <h3 class="guide-block__title">30 / 60 / 90</h3>
+        <ol class="guide-steps"><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">01</span>
+              <div class="guide-step__body">
+                <strong>Дни 1–30: понять команду и систему</strong>
+                <p>Проведите 1-on-1 со всеми, просмотрите доску, историю инцидентов и список долгов. Соберите карту стейкхолдеров и их ожиданий. Познакомьтесь с релизами, on-call и ревью. Не меняйте процесс в первый месяц — фиксируйте наблюдения.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">02</span>
+              <div class="guide-step__body">
+                <strong>Дни 31–60: договориться о базе</strong>
+                <p>Сформулируйте два-три ограничения, которые нужно снять, и согласуйте их с руководителем и продактом. Закрепите базовый ритм: 1-on-1, обзор доски, целевой срок ревью. Разберите роли с техлидом. Используйте существующие метрики, не вводите новые без нужды.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">03</span>
+              <div class="guide-step__body">
+                <strong>Дни 61–90: изменить одно и закрепить</strong>
+                <p>Выберите один процесс с измеримым эффектом: время до ревью, размер PR, регулярность ретро. Проверьте результат. Обсудите с каждым в 1-on-1 цели на три месяца. Подготовьте руководителю короткий отчёт: что увидели, что изменили, что не сработало.</p>
+              </div>
+            </li></ol>
+      </div><div class="guide-checklist">
+        <h3 class="guide-block__title">Чек-лист первых 90 дней</h3>
+        <ul class="guide-checklist__items"><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Провёл 1-on-1 с каждым и записал ожидания.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Знаю, как выкатывается релиз, кто в on-call и как эскалируется инцидент.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Вижу очередь ревью и знаю, кто может ревьюить в моё отсутствие.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Согласовал с техлидом, кто владеет техническими решениями, а кто — людьми и процессом.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span>Собрал список техдолга с оценкой влияния и договорился с продактом о статусе.</span></li></ul>
+      </div><aside class="guide-callout guide-callout--warning" role="note">
+        <strong class="guide-callout__title">Частая ошибка новичка</strong>
+        <p>Начинать с реорганизации. Первые недели дают контекст, без которого изменение процесса ломает то, что работало, и теряет доверие команды.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="anti-patterns" aria-labelledby="anti-patterns-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="anti-patterns-title">Антипаттерны роли и что делать вместо</h2>
+  </div>
+        <p class="article-section__lede">Антипаттерны тимлида обычно выглядят как добросовестное поведение: «я быстрее сделаю сам», «я всё контролирую», «я всем друг».</p>
+        <div class="guide-table-block">
+        <h3 class="guide-block__title">Типичные ловушки</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Типичные ловушки" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Антипаттерн</th><th scope="col">Как выглядит</th><th scope="col">Что делать вместо</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Герой-разработчик</td><td>Берёт сложные задачи сам, спасает релизы, команда ждёт его ревью</td><td>Делегировать область и сопровождать: парное проектирование, ротация сложных задач</td></tr><tr><td>Менеджер-диспетчер</td><td>Раздаёт задачи и собирает статусы, сам не участвует в технических обсуждениях</td><td>Оставлять решения о приоритетах и рисках; раз в неделю разбирать технический вопрос с инженерами</td></tr><tr><td>Ручное управление каждой задачей</td><td>Проверяет каждый шаг, требует отчётов, влезает в реализацию</td><td>Договориться о результате и точке проверки; контролировать по доске и критериям готовности</td></tr><tr><td>Отсутствие обратной связи</td><td>Наблюдения копятся до performance review, хорошая работа не замечается</td><td>Давать обратную связь в течение 24–48 часов после события, по фактам и с примером ожидаемого поведения</td></tr><tr><td>«Друг всем»</td><td>Боится ставить границы, согласует невыполнимые сроки, избегает сложных разговоров</td><td>Разделять поддержку и ответственность: сочувствовать человеку и требовать результат; сроки обсуждать с продактом до обещания</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Как ловить антипаттерн раньше</h3>
+        <ul class="guide-list"><li>Раз в месяц спрашивайте команду: «Что я делаю, что вам мешает?» — и примите хотя бы один ответ без защиты.</li><li>Если больше половины критичного кода проходит через вас, вы узкое место.</li><li>Если все решения вы принимаете единолично, команда не растёт.</li></ul>
+      </div><aside class="guide-callout guide-callout--note" role="note">
+        <strong class="guide-callout__title">Нормальный признак</strong>
+        <p>Если в ваше отсутствие команда выкатывает релиз, разбирает инцидент и договаривается со смежниками без вас, роль работает. Это не потеря контроля, а результат.</p>
+      </aside>
+      </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">07</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-teamlead" data-slug="teamlead-glossary" data-category="teamlead" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/teamlead-glossary.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Словарь тимлида: термины и процессы</h3>
+      <p class="pattern-card__tagline">Короткие определения терминов планирования, качества, работы с людьми и стейкхолдерами — с оговорками там, где практика зависит от компании.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>11 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-process" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-process.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Процесс работы бэкенд-команды: от идеи до релиза</h3>
+      <p class="pattern-card__tagline">Поток работы бэкенд-команды от идеи до релиза: роли, артефакты, ритуалы, типичные узкие места и безопасное изменение процесса.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-metrics" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-metrics.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Метрики команды: результат, а не суета</h3>
+      <p class="pattern-card__tagline">Метрики нужны, чтобы раньше замечать проблемы и принимать решения, а не чтобы оценивать людей по числу коммитов и закрытых задач.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-one-on-ones" data-category="teamlead" data-level="Базовый">
+    <a class="pattern-card__link" href="../patterns/teamlead-one-on-ones.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">1-on-1 с разработчиками: как разговаривать, а не отчитывать</h3>
+      <p class="pattern-card__tagline">1-on-1 — регулярный разговор о работе и росте, а не отчёт о задачах: как его готовить, вести и доводить договорённости до результата.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--basic">Базовый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>8 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-notes" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-notes.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Записи тимлида: инструменты, шаблоны и ритуалы</h3>
+      <p class="pattern-card__tagline">Где и как вести записи тимлида: обзор носителей и инструментов, готовые шаблоны, ритуалы обзора и правила приватности.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>14 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <span></span>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/teamlead-glossary.html">
+      <span class="prev-next__label">Следующий материал <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Словарь тимлида: термины и процессы</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,1022 @@
+[
+  {
+    "slug": "layered-architecture",
+    "tagline": "Слоистая архитектура разводит HTTP, бизнес-правила и доступ к данным, чтобы изменения не расползались по всему приложению.",
+    "summary": [
+      "Когда контроллер сам составляет SQL и проверяет бизнес-условия, любая новая точка входа вынуждена повторять этот код, а тестирование превращается в проверку базы. Слоистая архитектура вводит явные границы: контроллер принимает HTTP, сервис выполняет сценарий, репозиторий говорит с хранилищем.",
+      "В Spring Boot роли слоёв подчёркивают аннотации `@RestController`, `@Service`, `@Repository` и транзакционная граница на сервисе. Важно не только разложить классы по пакетам, но и не пустить `JdbcClient` в контроллер, а сущность — в HTTP-ответ."
+    ],
+    "tags": [
+      "Архитектура",
+      "Слои",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Сначала контроллер просто принимает данные, но затем в нём появляются проверка пересечения бронирований, SQL для связанных таблиц и форматирование ответа. Код работает, пока сценарий один; второй вход, фоновая задача или тест вынуждены копировать ту же логику, а изменение схемы БД задевает API.",
+        "Слои без правил зависимостей быстро превращаются в набор пакетов: контроллер всё ещё знает имена колонок, а сервис возвращает сущность, которую потом сериализует веб-слой."
+      ],
+      "symptoms": [
+        "Обработчику нужны `JdbcTemplate` или репозиторий, чтобы вернуть простое поле.",
+        "Одно бизнес-правило проверяется в нескольких обработчиках и по-разному.",
+        "Тест сервиса вынужден поднимать Spring-контекст и базу данных.",
+        "Ответ API меняется вместе с названиями колонок в таблице."
+      ]
+    },
+    "bad": {
+      "title": "Контроллер вместо трёх слоёв",
+      "description": "Обработчик бронирования сам читает и пишет в базу, проверяет даты и собирает ответ из `Map`. Задача решена, но HTTP, правила и схема БД оказались в одном месте.",
+      "filename": "BookingController.java",
+      "code": "@RestController\n@RequestMapping(\"/api/bookings\")\npublic class BookingController {\n\n    private final JdbcTemplate jdbc;\n\n    public BookingController(JdbcTemplate jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    @PostMapping\n    public Map<String, Object> create(@RequestBody Map<String, Object> request) {\n        Long roomId = ((Number) request.get(\"roomId\")).longValue();\n        String guestName = (String) request.get(\"guestName\");\n        LocalDate checkIn = LocalDate.parse((String) request.get(\"checkIn\"));\n        LocalDate checkOut = LocalDate.parse((String) request.get(\"checkOut\"));\n\n        if (guestName == null || guestName.isBlank() || !checkOut.isAfter(checkIn)) {\n            throw new IllegalArgumentException(\"Некорректные данные брони\");\n        }\n        Integer occupied = jdbc.queryForObject(\"\"\"\n                select count(*) from bookings\n                where room_id = ? and check_in < ? and check_out > ?\"\"\",\n                Integer.class, roomId, checkOut, checkIn);\n        if (occupied != null && occupied > 0) {\n            throw new IllegalStateException(\"Номер уже занят\");\n        }\n        jdbc.update(\"insert into bookings(room_id, guest_name, check_in, check_out) values (?, ?, ?, ?)\",\n                roomId, guestName, checkIn, checkOut);\n        Map<String, Object> response = new HashMap<>();\n        response.put(\"roomId\", roomId);\n        response.put(\"guestName\", guestName);\n        response.put(\"checkIn\", checkIn);\n        response.put(\"checkOut\", checkOut);\n        return response;\n    }\n}",
+      "problems": [
+        {
+          "title": "SQL в веб-слое",
+          "text": "Второй сценарий бронирования должен повторить запрос; переход на другую БД задевает контроллер."
+        },
+        {
+          "title": "Проверки в контроллере",
+          "text": "Валидация формата смешана с бизнес-правилом, и другой вход в систему не получит эту проверку."
+        },
+        {
+          "title": "Нет транзакции",
+          "text": "Проверка занятости и вставка выполняются отдельными авто-коммит операциями; два одновременных запроса видят номер свободным."
+        },
+        {
+          "title": "Сырой `Map` как контракт",
+          "text": "Ключи ответа не типизированы, а созданная бронь не имеет идентификатора, который можно вернуть клиенту."
+        }
+      ],
+      "language": "java"
+    },
+    "solution": {
+      "title": "Три слоя и две границы",
+      "description": [
+        "Контроллер теперь только преобразует HTTP-запрос в вызов сервиса и обратно; вся логика бронирования находится в сервисе, а SQL — в репозитории. Транзакция на сервисе охватывает блокировку номера, проверку пересечения и вставку строки.",
+        "DTO запроса и ответа не дают веб-слою зависеть от модели хранения. Репозиторий — обычный интерфейс, реализация использует `JdbcClient`; сервис не знает, какая база под ним."
+      ],
+      "framework": "Spring Boot 3.2+ · Spring JDBC",
+      "files": [
+        {
+          "filename": "BookingController.java",
+          "language": "java",
+          "code": "@RestController\n@RequestMapping(\"/api/bookings\")\npublic class BookingController {\n\n    private final BookingService service;\n\n    public BookingController(BookingService service) {\n        this.service = service;\n    }\n\n    @PostMapping\n    public BookingResponse create(@Valid @RequestBody CreateBookingRequest request) {\n        Booking booking = service.book(request.roomId(), request.guestName(),\n                request.checkIn(), request.checkOut());\n        return new BookingResponse(booking.id(), booking.roomId(), booking.guestName(),\n                booking.checkIn(), booking.checkOut());\n    }\n\n    public record CreateBookingRequest(@NotNull Long roomId, @NotBlank String guestName,\n                                       @NotNull LocalDate checkIn, @NotNull LocalDate checkOut) {\n    }\n\n    public record BookingResponse(Long id, Long roomId, String guestName,\n                                  LocalDate checkIn, LocalDate checkOut) {\n    }\n}"
+        },
+        {
+          "filename": "BookingService.java",
+          "language": "java",
+          "code": "@Service\npublic class BookingService {\n\n    private final BookingRepository repository;\n\n    public BookingService(BookingRepository repository) {\n        this.repository = repository;\n    }\n\n    @Transactional\n    public Booking book(Long roomId, String guestName, LocalDate checkIn, LocalDate checkOut) {\n        if (!checkOut.isAfter(checkIn)) {\n            throw new IllegalArgumentException(\"Дата выезда должна быть позже даты заезда\");\n        }\n        repository.lockRoom(roomId);\n        if (repository.existsOverlapping(roomId, checkIn, checkOut)) {\n            throw new RoomAlreadyBookedException(roomId, checkIn, checkOut);\n        }\n        return repository.save(roomId, guestName, checkIn, checkOut);\n    }\n}\n\nrecord Booking(Long id, Long roomId, String guestName, LocalDate checkIn, LocalDate checkOut) {\n}"
+        },
+        {
+          "filename": "BookingRepository.java",
+          "language": "java",
+          "code": "public interface BookingRepository {\n    void lockRoom(Long roomId);\n    boolean existsOverlapping(Long roomId, LocalDate checkIn, LocalDate checkOut);\n    Booking save(Long roomId, String guestName, LocalDate checkIn, LocalDate checkOut);\n}\n\n@Repository\nclass JdbcBookingRepository implements BookingRepository {\n\n    private final JdbcClient jdbc;\n\n    JdbcBookingRepository(JdbcClient jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    @Override\n    public void lockRoom(Long roomId) {\n        jdbc.sql(\"select id from rooms where id = ? for update\")\n                .param(roomId).query(Long.class).single();\n    }\n\n    @Override\n    public boolean existsOverlapping(Long roomId, LocalDate checkIn, LocalDate checkOut) {\n        return jdbc.sql(\"\"\"\n                select count(*) from bookings\n                where room_id = ? and check_in < ? and check_out > ?\"\"\")\n                .param(roomId).param(checkOut).param(checkIn)\n                .query(Integer.class).single() > 0;\n    }\n\n    @Override\n    public Booking save(Long roomId, String guestName, LocalDate checkIn, LocalDate checkOut) {\n        GeneratedKeyHolder keys = new GeneratedKeyHolder();\n        jdbc.sql(\"insert into bookings(room_id, guest_name, check_in, check_out) values (?, ?, ?, ?)\")\n                .param(roomId).param(guestName).param(checkIn).param(checkOut)\n                .update(keys);\n        return new Booking(keys.getKey().longValue(), roomId, guestName, checkIn, checkOut);\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Направление зависимостей",
+          "text": "Контроллер ссылается на сервис, сервис — на интерфейс репозитория; сервис не импортирует веб-классы, а репозиторий не знает о DTO."
+        },
+        {
+          "title": "Транзакция как граница сценария",
+          "text": "`@Transactional` на сервисе откатывает изменения при ошибке, а блокировка строки номера сериализует конкурирующие бронирования."
+        },
+        {
+          "title": "DTO на входе и выходе",
+          "text": "`@Valid` на record-запросе отсекает битые данные до бизнес-логики; ответ не раскрывает структуру таблиц."
+        },
+        {
+          "title": "Тестируемость",
+          "text": "Сервис проверяется с фейковым репозиторием, а SQL-адаптер — отдельным интеграционным тестом."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Небольшое или среднее приложение с явными сценариями и одной основной БД, где команда уже понимает разделение по слоям.",
+      "Нужны понятные точки для транзакций, валидации и тестов без отдельного модуля на каждую фичу.",
+      "Веб-слой и хранилище могут меняться независимо, а сценарии остаются прежними."
+    ],
+    "whenNotToUse": [
+      "Домен сложен, а изменения постоянно затрагивают несколько слоёв; тогда слоистая организация даёт лишние DTO и церемонии — присмотритесь к гексагональной архитектуре.",
+      "Сценарии сильно различаются для разных клиентов и требуют собственных ответов; один сервисный слой часто превращается в универсальный.",
+      "Команда не договорилась о правилах зависимостей: папки controller, service и repository сами по себе ничего не гарантируют."
+    ],
+    "pros": [
+      "Понятное направление вызовов и предсказуемое место для новой логики.",
+      "Транзакции и валидация сосредоточены на сервисном слое.",
+      "Веб-технологии и БД можно менять по отдельности.",
+      "Проще обучить новых разработчиков и найти, где что происходит."
+    ],
+    "cons": [
+      "DTO и маппинг добавляют код, особенно в простых CRUD-сценариях.",
+      "Слоистая структура не защищает от анемичной модели: логика может остаться в сервисах.",
+      "Изменение бизнес-правила может потребовать правок в контроллере, сервисе и репозитории, если границы размыты.",
+      "Пакеты по слоям иногда скрывают связность сценариев."
+    ],
+    "related": [
+      "mvc",
+      "separation-of-concerns",
+      "hexagonal-architecture"
+    ],
+    "plainSolution": {
+      "title": "Слои без контейнера: зависимости собирает main",
+      "description": [
+        "Доменная запись `Booking` хранит инвариант брони, `BookingService` передаёт проверку пересечения и вставку в одну операцию порта `BookingRepository`, а `InMemoryBookingRepository` реализует порт в инфраструктуре. Контроллер не знает о хранилище, а сервис — о деталях ввода; роль веб-слоя в этом примере выполняет тонкая обёртка над сценарием.",
+        "Пакеты `booking.domain`, `booking.application` и `booking.infrastructure` задают границы, а `BookingApp.main` собирает репозиторий, сервис и контроллер вручную через `new`. Без контейнера нет автосканирования и декларативных транзакций, зато область жизни зависимостей видна в одном месте. Атомарность проверки и вставки в in-memory адаптере обеспечивает `synchronized`-метод; в БД для этого понадобятся транзакция и блокировка."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "Booking.java",
+          "language": "java",
+          "code": "package booking.domain;\n\nimport java.time.LocalDate;\n\npublic record Booking(long id, long roomId, String guestName, LocalDate checkIn, LocalDate checkOut) {\n\n    public Booking {\n        if (roomId <= 0) {\n            throw new IllegalArgumentException(\"Номер должен быть указан\");\n        }\n        if (guestName == null || guestName.isBlank()) {\n            throw new IllegalArgumentException(\"Имя гостя обязательно\");\n        }\n        if (checkIn == null || checkOut == null || !checkOut.isAfter(checkIn)) {\n            throw new IllegalArgumentException(\"Дата выезда должна быть позже даты заезда\");\n        }\n    }\n}"
+        },
+        {
+          "filename": "BookingService.java",
+          "language": "java",
+          "code": "package booking.application;\n\nimport booking.domain.Booking;\nimport java.time.LocalDate;\nimport java.util.Optional;\n\npublic final class BookingService {\n\n    private final BookingRepository repository;\n\n    public BookingService(BookingRepository repository) {\n        this.repository = repository;\n    }\n\n    public Booking book(long roomId, String guestName, LocalDate checkIn, LocalDate checkOut) {\n        Booking requested = new Booking(0L, roomId, guestName, checkIn, checkOut);\n        return repository.saveIfAvailable(requested)\n                .orElseThrow(() -> new IllegalStateException(\n                        \"Номер \" + roomId + \" уже занят на эти даты\"));\n    }\n\n    public interface BookingRepository {\n        Optional<Booking> saveIfAvailable(Booking booking);\n    }\n}"
+        },
+        {
+          "filename": "InMemoryBookingRepository.java",
+          "language": "java",
+          "code": "package booking.infrastructure;\n\nimport booking.application.BookingService.BookingRepository;\nimport booking.domain.Booking;\n\nimport java.util.ArrayList;\nimport java.util.List;\nimport java.util.Optional;\n\npublic final class InMemoryBookingRepository implements BookingRepository {\n\n    private final List<Booking> bookings = new ArrayList<>();\n    private long nextId = 1;\n\n    @Override\n    public synchronized Optional<Booking> saveIfAvailable(Booking booking) {\n        boolean occupied = bookings.stream().anyMatch(existing ->\n                existing.roomId() == booking.roomId()\n                        && existing.checkIn().isBefore(booking.checkOut())\n                        && existing.checkOut().isAfter(booking.checkIn()));\n        if (occupied) {\n            return Optional.empty();\n        }\n        Booking stored = new Booking(nextId++, booking.roomId(), booking.guestName(),\n                booking.checkIn(), booking.checkOut());\n        bookings.add(stored);\n        return Optional.of(stored);\n    }\n}"
+        },
+        {
+          "filename": "BookingApp.java",
+          "language": "java",
+          "code": "package booking;\n\nimport booking.application.BookingService;\nimport booking.domain.Booking;\nimport booking.infrastructure.InMemoryBookingRepository;\n\nimport java.time.LocalDate;\n\npublic final class BookingApp {\n\n    public static void main(String[] args) {\n        InMemoryBookingRepository repository = new InMemoryBookingRepository();\n        BookingService service = new BookingService(repository);\n        BookingController controller = new BookingController(service);\n\n        Booking first = controller.book(101L, \"Анна Орлова\", \"2026-02-10\", \"2026-02-12\");\n        System.out.println(\"Бронирование №\" + first.id() + \" создано\");\n\n        try {\n            controller.book(101L, \"Иван Петров\", \"2026-02-11\", \"2026-02-14\");\n        } catch (IllegalStateException conflict) {\n            System.out.println(\"Отказ: \" + conflict.getMessage());\n        }\n    }\n\n    static final class BookingController {\n        private final BookingService service;\n\n        BookingController(BookingService service) {\n            this.service = service;\n        }\n\n        Booking book(long roomId, String guestName, String checkIn, String checkOut) {\n            return service.book(roomId, guestName,\n                    LocalDate.parse(checkIn), LocalDate.parse(checkOut));\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Границы через импорты",
+          "text": "Домен не импортирует приложение, сервис — инфраструктуру, а контроллер — репозиторий: направление зависимостей задаётся пакетами и конструкторами."
+        },
+        {
+          "title": "Сборка в одном месте",
+          "text": "`BookingApp.main` создаёт репозиторий, сервис и контроллер через `new`; порядок и область жизни зависимостей видны без контейнера."
+        },
+        {
+          "title": "Замена адаптера",
+          "text": "JDBC-репозиторий или заглушка для теста подставляются в composition root одной строкой; сервис и контроллер не меняются."
+        },
+        {
+          "title": "Что платим",
+          "text": "Нет сканирования компонентов, декларативных транзакций и AOP; атомарность операции в адаптере приходится обеспечивать вручную (`synchronized`, транзакция БД), а забытую регистрацию зависимости обнаружит только запуск."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "mvc",
+    "tagline": "MVC разводит модель, контроллер и представление: контроллер выбирает данные и шаблон, но не форматирует записи и не пишет SQL для страницы.",
+    "summary": [
+      "Spring MVC уже разделяет `Model`, контроллер и `View`, но это разделение исчезает, как только контроллер начинает сам писать SQL, складывать строки в `Map` и форматировать даты. Страница становится привязанной к именам колонок, а её тест — к базе данных.",
+      "В MVC-странице контроллер обрабатывает HTTP и выбирает представление, модель поставляет типизированные данные, а шаблон отвечает только за отображение. Thymeleaf получает view-модель вместо сырых строк результата запроса, поэтому вёрстка не знает о схеме хранения."
+    ],
+    "tags": [
+      "Архитектура",
+      "Spring MVC",
+      "Thymeleaf"
+    ],
+    "problem": {
+      "text": [
+        "Страница расписания читает записи прямо в контроллере, кладёт `List<Map<String, Object>>` в модель и передаёт в шаблон имена колонок. Достаточно переименовать поле в БД или изменить формат даты, чтобы пришлось править и обработчик, и разметку.",
+        "Классическая ошибка — считать контроллер «моделью»: он владеет запросом, правилами отображения и доступом к данным, поэтому перестаёт быть тонким адаптером."
+      ],
+      "symptoms": [
+        "Шаблон использует имена колонок вроде `starts_at` и `full_name` вместо доменных полей.",
+        "Фильтрация и форматирование выполняются в контроллере до выбора view.",
+        "Отменить приём можно только через ту же страницу; другого входа для сценария нет.",
+        "Чтобы проверить HTML, приходится поднимать базу данных."
+      ]
+    },
+    "bad": {
+      "title": "Контроллер, который рисует страницу сам",
+      "description": "Один метод читает записи, фильтрует их по врачу, форматирует дату и складывает в `Map`. Шаблон получает сырой результат запроса и становится продолжением контроллера.",
+      "filename": "AppointmentController.java",
+      "code": "@Controller\npublic class AppointmentController {\n\n    private final JdbcTemplate jdbc;\n\n    public AppointmentController(JdbcTemplate jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    @GetMapping(\"/appointments\")\n    public String list(Model model, @RequestParam(required = false) String doctor) {\n        List<Map<String, Object>> rows = jdbc.queryForList(\"\"\"\n                select a.id, p.full_name, a.starts_at, a.status, d.full_name as doctor\n                from appointments a\n                join patients p on p.id = a.patient_id\n                join doctors d on d.id = a.doctor_id\n                order by a.starts_at\"\"\");\n        List<Map<String, Object>> filtered = new ArrayList<>();\n        for (Map<String, Object> row : rows) {\n            if (doctor == null || String.valueOf(row.get(\"doctor\")).equals(doctor)) {\n                row.put(\"startsAt\", ((Timestamp) row.get(\"starts_at\")).toLocalDateTime()\n                        .format(DateTimeFormatter.ofPattern(\"dd.MM.yyyy HH:mm\")));\n                filtered.add(row);\n            }\n        }\n        model.addAttribute(\"appointments\", filtered);\n        return \"appointments\";\n    }\n\n    @PostMapping(\"/appointments/{id}/cancel\")\n    public String cancel(@PathVariable long id) {\n        jdbc.update(\"update appointments set status = 'CANCELLED' where id = ?\", id);\n        return \"redirect:/appointments\";\n    }\n}",
+      "problems": [
+        {
+          "title": "Карта вместо модели",
+          "text": "Шаблон знает имена SQL-колонок; переименование поля в БД ломает представление."
+        },
+        {
+          "title": "Логика в обработчике",
+          "text": "Фильтрация и форматирование не переиспользуются и не тестируются отдельно от HTTP."
+        },
+        {
+          "title": "Нет правила отмены",
+          "text": "Обработчик просто выполняет UPDATE: уже отменённую запись можно отменить повторно, а правила сценария нигде не выражены."
+        },
+        {
+          "title": "Формат привязан к контроллеру",
+          "text": "Тот же `Map` нельзя отдать JSON-клиенту без копирования логики форматирования."
+        }
+      ],
+      "language": "java"
+    },
+    "solution": {
+      "title": "Тонкий контроллер, модель и шаблон",
+      "description": [
+        "Контроллер принимает параметр фильтра, просит сервис собрать `AppointmentView`, кладёт список в модель и возвращает имя шаблона. Вся работа с данными остаётся в сервисе, а форматирование даты для экрана сосредоточено в view-модели.",
+        "Thymeleaf перечисляет типизированные записи и формирует ссылки и формы; SQL и бизнес-правила в шаблон не попадают. Такой контроллер проверяется `MockMvc`, а логика отмены — без HTTP."
+      ],
+      "framework": "Spring Boot 3.2+ · Thymeleaf",
+      "files": [
+        {
+          "filename": "AppointmentController.java",
+          "language": "java",
+          "code": "@Controller\n@RequestMapping(\"/appointments\")\npublic class AppointmentController {\n\n    private final AppointmentService service;\n\n    public AppointmentController(AppointmentService service) {\n        this.service = service;\n    }\n\n    @GetMapping\n    public String schedule(@RequestParam(required = false) String doctor, Model model) {\n        model.addAttribute(\"appointments\", service.findSchedule(doctor));\n        model.addAttribute(\"doctor\", doctor);\n        return \"appointments/schedule\";\n    }\n\n    @PostMapping(\"/{id}/cancel\")\n    public String cancel(@PathVariable long id) {\n        service.cancel(id);\n        return \"redirect:/appointments\";\n    }\n}"
+        },
+        {
+          "filename": "AppointmentService.java",
+          "language": "java",
+          "code": "@Service\npublic class AppointmentService {\n\n    private final JdbcClient jdbc;\n\n    public AppointmentService(JdbcClient jdbc) {\n        this.jdbc = jdbc;\n    }\n\n    public List<AppointmentView> findSchedule(String doctor) {\n        List<AppointmentView> all = jdbc.sql(\"\"\"\n                select a.id, p.full_name as patient, d.full_name as doctor,\n                       a.starts_at, a.status\n                from appointments a\n                join patients p on p.id = a.patient_id\n                join doctors d on d.id = a.doctor_id\n                order by a.starts_at\"\"\")\n                .query((rs, rowNum) -> new AppointmentView(\n                        rs.getLong(\"id\"),\n                        rs.getString(\"patient\"),\n                        rs.getString(\"doctor\"),\n                        rs.getObject(\"starts_at\", LocalDateTime.class),\n                        Status.valueOf(rs.getString(\"status\"))))\n                .list();\n        return all.stream().filter(view -> doctor == null || view.doctor().equalsIgnoreCase(doctor)).toList();\n    }\n\n    @Transactional\n    public void cancel(long id) {\n        int updated = jdbc.sql(\"\"\"\n                update appointments set status = 'CANCELLED'\n                where id = ? and status = 'SCHEDULED'\"\"\")\n                .param(id).update();\n        if (updated == 0) {\n            throw new IllegalStateException(\"Запись не найдена или уже отменена: \" + id);\n        }\n    }\n\n    public enum Status { SCHEDULED, CANCELLED, COMPLETED }\n\n    public record AppointmentView(Long id, String patient, String doctor,\n                                  LocalDateTime startsAt, Status status) {\n        public String startsAtText() { return startsAt.format(DateTimeFormatter.ofPattern(\"dd.MM.yyyy HH:mm\")); }\n    }\n}"
+        },
+        {
+          "filename": "schedule.html",
+          "language": "html",
+          "code": "<!DOCTYPE html>\n<html xmlns:th=\"http://www.thymeleaf.org\">\n<head><title>Расписание</title></head>\n<body>\n<h1>Расписание приёмов</h1>\n<form method=\"get\" th:action=\"@{/appointments}\">\n    <input name=\"doctor\" th:value=\"${doctor}\">\n    <button>Показать</button>\n</form>\n<table>\n    <tr th:each=\"a : ${appointments}\">\n        <td th:text=\"${a.patient()}\">Пациент</td>\n        <td th:text=\"${a.doctor()}\">Врач</td>\n        <td th:text=\"${a.startsAtText()}\">01.01.2026 09:00</td>\n        <td th:text=\"${a.status()}\">SCHEDULED</td>\n        <td th:if=\"${a.status().name() == 'SCHEDULED'}\">\n            <form method=\"post\" th:action=\"@{/appointments/{id}/cancel(id=${a.id()})}\">\n                <button>Отменить</button>\n            </form>\n        </td>\n    </tr>\n</table>\n</body>\n</html>"
+        }
+      ],
+      "points": [
+        {
+          "title": "Контроллер — адаптер HTTP",
+          "text": "Он преобразует запрос в вызов сервиса и кладёт результат в `Model`, но не занимается сбором данных."
+        },
+        {
+          "title": "View-модель вместо `Map`",
+          "text": "`AppointmentView` фиксирует поля страницы; шаблон обращается к методам, а не к колонкам."
+        },
+        {
+          "title": "Представление отвечает за разметку",
+          "text": "Thymeleaf перебирает список и строит ссылки и формы; SQL и бизнес-правила туда не попадают."
+        },
+        {
+          "title": "Отмена как отдельный сценарий",
+          "text": "Сервис проверяет статус условием `status = 'SCHEDULED'` и не выполняет отмену повторно."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Серверный рендеринг HTML: админки, кабинеты и отчёты, где страница — первичный интерфейс.",
+      "Нужны SEO, сессионная авторизация и минимум клиентского JavaScript.",
+      "Ответственность делят верстальщик и Java-разработчик: шаблон должен оставаться выразительным."
+    ],
+    "whenNotToUse": [
+      "API для SPA или мобильного клиента: там нужен REST/GraphQL, а не шаблонизатор; MVC может остаться, но view будет JSON.",
+      "Сложная интерактивность и независимые состояния экрана — лучше клиентский фреймворк и BFF.",
+      "Когда ввод минимален и полноценная view-модель не нужна: не стоит раздувать код ради формальности."
+    ],
+    "pros": [
+      "Предсказуемая точка входа и простой тест через `MockMvc`.",
+      "Шаблоны переиспользуют общий layout и получают типизированную модель.",
+      "HTTP-разбор не дублируется в сервисах."
+    ],
+    "cons": [
+      "Смешение логики в контроллере и шаблоне — частая болезнь; границы нужно дисциплинировать.",
+      "View-модели и маппинг добавляют классы.",
+      "Серверный рендеринг хуже подходит для сложных интерфейсов и требует перезагрузки страницы.",
+      "Ошибки в шаблоне проявляются только при рендеринге."
+    ],
+    "related": [
+      "separation-of-concerns",
+      "layered-architecture",
+      "facade"
+    ],
+    "plainSolution": {
+      "title": "MVC на HttpServer: модель, представление и контроллер по отдельности",
+      "description": [
+        "`ScheduleModel` хранит приёмы, фильтрует их по врачу и разрешает отмену только запланированных записей. `ScheduleView` отвечает исключительно за HTML и формат даты, а `AppointmentController` связывает запрос с моделью и представлением; разбор HTTP-запроса вынесен в `ClinicApp`.",
+        "`ClinicApp.main` вручную собирает модель, вид и контроллер и поднимает минимальный сервер на `com.sun.net.httpserver`. Ни Spring MVC, ни шаблонизатора здесь нет: маршруты и параметры разбираются вручную, зато поток «запрос → контроллер → модель → вид → HTML» виден целиком."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "ScheduleModel.java",
+          "language": "java",
+          "code": "package clinic.model;\n\nimport java.time.LocalDateTime;\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic final class ScheduleModel {\n\n    public enum Status { SCHEDULED, CANCELLED, COMPLETED }\n\n    public record Appointment(long id, String patient, String doctor,\n                              LocalDateTime startsAt, Status status) {\n    }\n\n    private final List<Appointment> appointments = new ArrayList<>();\n    private long nextId = 1;\n\n    public Appointment add(String patient, String doctor, LocalDateTime startsAt) {\n        Appointment appointment = new Appointment(nextId++, patient, doctor, startsAt, Status.SCHEDULED);\n        appointments.add(appointment);\n        return appointment;\n    }\n\n    public List<Appointment> byDoctor(String doctor) {\n        return appointments.stream()\n                .filter(appointment -> doctor == null || doctor.isBlank()\n                        || appointment.doctor().equalsIgnoreCase(doctor))\n                .toList();\n    }\n\n    public boolean cancel(long id) {\n        for (int index = 0; index < appointments.size(); index++) {\n            Appointment appointment = appointments.get(index);\n            if (appointment.id() == id && appointment.status() == Status.SCHEDULED) {\n                appointments.set(index, new Appointment(appointment.id(), appointment.patient(),\n                        appointment.doctor(), appointment.startsAt(), Status.CANCELLED));\n                return true;\n            }\n        }\n        return false;\n    }\n}"
+        },
+        {
+          "filename": "ScheduleView.java",
+          "language": "java",
+          "code": "package clinic.view;\n\nimport clinic.model.ScheduleModel;\nimport clinic.model.ScheduleModel.Appointment;\n\nimport java.time.format.DateTimeFormatter;\nimport java.util.List;\n\npublic final class ScheduleView {\n\n    private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern(\"dd.MM.yyyy HH:mm\");\n\n    public String render(List<Appointment> appointments, String doctor) {\n        StringBuilder html = new StringBuilder(\"<html><body><h1>Расписание приёмов</h1>\");\n        html.append(\"<form method=\\\"get\\\"><input name=\\\"doctor\\\" value=\\\"\")\n                .append(escape(doctor))\n                .append(\"\\\"><button>Показать</button></form><table>\");\n        for (Appointment appointment : appointments) {\n            html.append(\"<tr><td>\").append(escape(appointment.patient()))\n                    .append(\"</td><td>\").append(escape(appointment.doctor()))\n                    .append(\"</td><td>\").append(appointment.startsAt().format(FORMAT))\n                    .append(\"</td><td>\").append(appointment.status()).append(\"</td>\");\n            if (appointment.status() == ScheduleModel.Status.SCHEDULED) {\n                html.append(\"<td><form method=\\\"post\\\" action=\\\"/appointments/\")\n                        .append(appointment.id())\n                        .append(\"/cancel\\\"><button>Отменить</button></form></td>\");\n            }\n            html.append(\"</tr>\");\n        }\n        return html.append(\"</table></body></html>\").toString();\n    }\n\n    private static String escape(String value) {\n        if (value == null) {\n            return \"\";\n        }\n        return value.replace(\"&\", \"&amp;\").replace(\"<\", \"&lt;\")\n                .replace(\">\", \"&gt;\").replace(\"\\\"\", \"&quot;\");\n    }\n}"
+        },
+        {
+          "filename": "AppointmentController.java",
+          "language": "java",
+          "code": "package clinic.web;\n\nimport clinic.model.ScheduleModel;\nimport clinic.view.ScheduleView;\n\npublic final class AppointmentController {\n\n    private final ScheduleModel model;\n    private final ScheduleView view;\n\n    public AppointmentController(ScheduleModel model, ScheduleView view) {\n        this.model = model;\n        this.view = view;\n    }\n\n    public String schedule(String doctor) {\n        return view.render(model.byDoctor(doctor), doctor);\n    }\n\n    public boolean cancel(long id) {\n        return model.cancel(id);\n    }\n}"
+        },
+        {
+          "filename": "ClinicApp.java",
+          "language": "java",
+          "code": "package clinic;\n\nimport clinic.model.ScheduleModel;\nimport clinic.view.ScheduleView;\nimport clinic.web.AppointmentController;\nimport com.sun.net.httpserver.HttpExchange;\nimport com.sun.net.httpserver.HttpServer;\n\nimport java.io.IOException;\nimport java.net.InetSocketAddress;\nimport java.net.URLDecoder;\nimport java.nio.charset.StandardCharsets;\nimport java.time.LocalDateTime;\nimport java.util.regex.Matcher;\nimport java.util.regex.Pattern;\n\npublic final class ClinicApp {\n\n    private static final Pattern CANCEL = Pattern.compile(\"/appointments/(\\\\d+)/cancel\");\n\n    public static void main(String[] args) throws IOException {\n        ScheduleModel model = new ScheduleModel();\n        model.add(\"Иван Петров\", \"Смирнова\", LocalDateTime.of(2026, 1, 12, 9, 0));\n        model.add(\"Анна Орлова\", \"Кузнецов\", LocalDateTime.of(2026, 1, 12, 10, 30));\n\n        ScheduleView view = new ScheduleView();\n        AppointmentController controller = new AppointmentController(model, view);\n\n        HttpServer server = HttpServer.create(new InetSocketAddress(\"127.0.0.1\", 8080), 0);\n        server.createContext(\"/appointments\", exchange -> handle(exchange, controller));\n        server.start();\n        System.out.println(\"Расписание: http://127.0.0.1:8080/appointments\");\n    }\n\n    private static void handle(HttpExchange exchange, AppointmentController controller) throws IOException {\n        try {\n            String path = exchange.getRequestURI().getPath();\n            Matcher cancelMatcher = CANCEL.matcher(path);\n            if (\"POST\".equals(exchange.getRequestMethod()) && cancelMatcher.matches()) {\n                boolean cancelled = controller.cancel(Long.parseLong(cancelMatcher.group(1)));\n                exchange.getResponseHeaders().add(\"Location\", \"/appointments\");\n                exchange.sendResponseHeaders(cancelled ? 303 : 409, -1);\n            } else if (\"GET\".equals(exchange.getRequestMethod())) {\n                String doctor = queryParam(exchange.getRequestURI().getRawQuery(), \"doctor\");\n                byte[] body = controller.schedule(doctor).getBytes(StandardCharsets.UTF_8);\n                exchange.getResponseHeaders().add(\"Content-Type\", \"text/html; charset=utf-8\");\n                exchange.sendResponseHeaders(200, body.length);\n                exchange.getResponseBody().write(body);\n            } else {\n                exchange.sendResponseHeaders(405, -1);\n            }\n        } finally {\n            exchange.close();\n        }\n    }\n\n    private static String queryParam(String rawQuery, String name) {\n        if (rawQuery == null) {\n            return null;\n        }\n        for (String pair : rawQuery.split(\"&\")) {\n            String[] parts = pair.split(\"=\", 2);\n            if (parts[0].equals(name)) {\n                return URLDecoder.decode(parts.length > 1 ? parts[1] : \"\", StandardCharsets.UTF_8);\n            }\n        }\n        return null;\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Разделение ролей",
+          "text": "Модель хранит данные и правила, вид — форматирование и HTML, контроллер — сценарий запроса; `ClinicApp` только разбирает HTTP и маршрутизирует вызовы."
+        },
+        {
+          "title": "Минимальный HTTP",
+          "text": "`com.sun.net.httpserver` даёт маршруты и query-параметры без Spring MVC; GET и POST обрабатываются явно."
+        },
+        {
+          "title": "Форматирование во view",
+          "text": "Дата и HTML собраны в `ScheduleView`; изменение разметки не требует правок модели или контроллера."
+        },
+        {
+          "title": "Что платим",
+          "text": "Нет шаблонизатора, биндинга параметров и готовой обработки ошибок; разбор запроса и HTTP-статусы пишутся вручную."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "repository",
+    "tagline": "Репозиторий выглядит как коллекция доменных объектов, а JPA-сущности и запросы остаются в адаптере, который возвращает домен.",
+    "summary": [
+      "Когда сервис получает из Spring Data JPA изменяемые сущности и сам мутирует поля, доменные правила расползаются по приложению, а интерфейс репозитория превращается в CRUD. Репозиторий нужен, чтобы сценарий видел коллекцию объектов с поведением, а не таблицу.",
+      "В Spring Boot удобно оставить `JpaRepository` внутри адаптера: он читает и сохраняет строки, а наружу отдаёт `StockItem` — неизменяемую модель с инвариантом. Порт остаётся небольшим и не знает об аннотациях JPA."
+    ],
+    "tags": [
+      "Spring Data JPA",
+      "DDD",
+      "Архитектура"
+    ],
+    "problem": {
+      "text": [
+        "Сервис списания сам проверяет остаток, вычитает количество и вызывает `save`; при этом `StockItemEntity` доступен любому коду, у него есть сеттер количества, а запросы к складу различаются от сценария к сценарию.",
+        "Со временем интерфейс репозитория обрастает методами под каждый экран, сущность — ленивыми связями, а доменное правило уезжает в сервис или контроллер."
+      ],
+      "symptoms": [
+        "Правило «нельзя списать больше, чем есть» проверяется в нескольких сервисах и по-разному.",
+        "Сущность с сеттерами используется в контроллерах и в отчётах.",
+        "Тест правила требует базы или подмены `JpaRepository`.",
+        "Смена ORM задевает бизнес-код."
+      ]
+    },
+    "bad": {
+      "title": "Spring Data вместо репозитория",
+      "description": "Сервис работает с JPA-сущностью напрямую: читает остаток, меняет поле через сеттер и сохраняет строку. Портабельного представления склада нет, инвариант существует только в одном методе.",
+      "filename": "StockService.java",
+      "code": "@Service\npublic class StockService {\n\n    private final StockItemRepository repository;\n\n    public StockService(StockItemRepository repository) {\n        this.repository = repository;\n    }\n\n    @Transactional\n    public void writeOff(String partNumber, int amount) {\n        StockItemEntity entity = repository.findByPartNumber(partNumber)\n                .orElseThrow(() -> new IllegalArgumentException(\"Нет артикула \" + partNumber));\n        if (entity.getQuantity() < amount) {\n            throw new IllegalStateException(\"Недостаточно на складе\");\n        }\n        entity.setQuantity(entity.getQuantity() - amount);\n        repository.save(entity);\n    }\n}\n\ninterface StockItemRepository extends JpaRepository<StockItemEntity, Long> {\n    Optional<StockItemEntity> findByPartNumber(String partNumber);\n}\n\n@Entity\n@Table(name = \"stock_items\")\nclass StockItemEntity {\n    @Id\n    @GeneratedValue(strategy = GenerationType.IDENTITY)\n    private Long id;\n    private String partNumber;\n    private int quantity;\n\n    protected StockItemEntity() {\n    }\n\n    public int getQuantity() {\n        return quantity;\n    }\n\n    public void setQuantity(int quantity) {\n        this.quantity = quantity;\n    }\n}",
+      "problems": [
+        {
+          "title": "Сущность как домен",
+          "text": "JPA-аннотации и сеттеры делают модель зависимой от ORM; любой клиент может выставить отрицательное количество."
+        },
+        {
+          "title": "Правило в сервисе",
+          "text": "Проверка остатка не переиспользуется: второй сценарий повторит её или забудет."
+        },
+        {
+          "title": "Репозиторий без абстракции",
+          "text": "`JpaRepository` раскрывает все CRUD-методы; интерфейс не выражает язык домена."
+        },
+        {
+          "title": "Тест связан с БД",
+          "text": "Проверить списание без схемы таблицы и JPA-контекста нельзя."
+        }
+      ],
+      "language": "java"
+    },
+    "solution": {
+      "title": "Порт склада и JPA-адаптер",
+      "description": [
+        "Домен `StockItem` хранит инвариант и умеет списывать количество, возвращая новое значение. Порт `StockRepository` описан в терминах домена, а адаптер внутри использует Spring Data JPA и преобразует сущности.",
+        "Сервис получает из порта доменный объект, вызывает его поведение и сохраняет результат в транзакции; JPA-сущность не покидает адаптер."
+      ],
+      "framework": "Spring Boot 3.x · Spring Data JPA",
+      "files": [
+        {
+          "filename": "StockItem.java",
+          "language": "java",
+          "code": "public record StockItem(String partNumber, int quantity) {\n\n    public StockItem {\n        if (partNumber == null || partNumber.isBlank()) {\n            throw new IllegalArgumentException(\"Артикул обязателен\");\n        }\n        if (quantity < 0) {\n            throw new IllegalArgumentException(\"Количество не может быть отрицательным\");\n        }\n    }\n\n    public StockItem writeOff(int amount) {\n        if (amount <= 0) {\n            throw new IllegalArgumentException(\"Списываемое количество должно быть положительным\");\n        }\n        if (amount > quantity) {\n            throw new InsufficientStockException(partNumber, quantity, amount);\n        }\n        return new StockItem(partNumber, quantity - amount);\n    }\n}"
+        },
+        {
+          "filename": "StockService.java",
+          "language": "java",
+          "code": "interface StockRepository {\n    Optional<StockItem> findByPartNumber(String partNumber);\n    StockItem save(StockItem item);\n}\n\n@Service\npublic class StockService {\n\n    private final StockRepository repository;\n\n    public StockService(StockRepository repository) {\n        this.repository = repository;\n    }\n\n    @Transactional\n    public StockItem writeOff(String partNumber, int amount) {\n        StockItem item = repository.findByPartNumber(partNumber)\n                .orElseThrow(() -> new PartNotFoundException(partNumber));\n        return repository.save(item.writeOff(amount));\n    }\n}"
+        },
+        {
+          "filename": "JpaStockRepository.java",
+          "language": "java",
+          "code": "@Repository\nclass JpaStockRepository implements StockRepository {\n\n    private final SpringDataStockRepository data;\n\n    JpaStockRepository(SpringDataStockRepository data) {\n        this.data = data;\n    }\n\n    @Override\n    public Optional<StockItem> findByPartNumber(String partNumber) {\n        return data.findByPartNumber(partNumber).map(this::toDomain);\n    }\n\n    @Override\n    public StockItem save(StockItem item) {\n        StockEntity entity = data.findByPartNumber(item.partNumber())\n                .map(existing -> {\n                    existing.changeQuantity(item.quantity());\n                    return existing;\n                })\n                .orElseGet(() -> new StockEntity(item.partNumber(), item.quantity()));\n        return toDomain(data.save(entity));\n    }\n\n    private StockItem toDomain(StockEntity entity) {\n        return new StockItem(entity.partNumber(), entity.quantity());\n    }\n}\n\ninterface SpringDataStockRepository extends JpaRepository<StockEntity, Long> {\n    Optional<StockEntity> findByPartNumber(String partNumber);\n}\n\n@Entity\n@Table(name = \"stock_items\")\nclass StockEntity {\n    @Id\n    @GeneratedValue(strategy = GenerationType.IDENTITY)\n    private Long id;\n    @Column(nullable = false, unique = true)\n    private String partNumber;\n    private int quantity;\n    @Version\n    private long version;\n\n    protected StockEntity() {\n    }\n\n    StockEntity(String partNumber, int quantity) {\n        this.partNumber = partNumber;\n        this.quantity = quantity;\n    }\n\n    String partNumber() {\n        return partNumber;\n    }\n\n    int quantity() {\n        return quantity;\n    }\n\n    void changeQuantity(int quantity) {\n        this.quantity = quantity;\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Инвариант в домене",
+          "text": "Проверка положительности и достатка остатка живёт в `StockItem`; сеттера количества нет."
+        },
+        {
+          "title": "Порт и адаптер",
+          "text": "`StockRepository` не наследует `JpaRepository`; адаптер реализует его и переводит `StockEntity` в `StockItem` и обратно."
+        },
+        {
+          "title": "Spring Data внутри",
+          "text": "`SpringDataStockRepository` остаётся внутри адаптера; снаружи виден только порт, а транзакцию держит сервис. У `StockEntity` есть `@Version`: при конкурентной записи проигравший писатель получит исключение оптимистической блокировки вместо молчаливой перезаписи остатка."
+        },
+        {
+          "title": "Ограничение",
+          "text": "Для сортировки, блокировок или проекций порт придётся расширять осознанно; не тащите JPA-аннотации в домен."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Доменная модель отличается от схемы БД: есть значения, агрегаты и инварианты.",
+      "Нужно тестировать правила без базы и сохранять свободу выбора хранилища.",
+      "Несколько сценариев читают склад по-разному, но говорят на одном языке домена."
+    ],
+    "whenNotToUse": [
+      "Простейший CRUD, где сущность и таблица совпадают, а правил нет: порт и маппер — лишний слой.",
+      "Команда уже построила сложные запросы на JPA-спецификациях и не готова их изолировать.",
+      "Доменная модель анемична: репозиторий не спасёт, если поведение всё равно живёт в сервисах."
+    ],
+    "pros": [
+      "Домен не зависит от ORM.",
+      "Сценарии тестируются через порт без базы.",
+      "Запросы и маппинг спрятаны в одном месте."
+    ],
+    "cons": [
+      "Дополнительный маппинг между доменом, сущностью и DTO.",
+      "Классические CRUD-запросы требуют ручной работы в адаптере.",
+      "Порт легко превратить в набор методов под каждый экран; следите за языком домена.",
+      "JPA-кэш и настройки загрузки остаются в адаптере, но их влияние на производительность всё ещё нужно понимать."
+    ],
+    "related": [
+      "unit-of-work",
+      "di-ioc",
+      "hexagonal-architecture"
+    ],
+    "plainSolution": {
+      "title": "Репозиторий без ORM: порт на домене и in-memory адаптер",
+      "description": [
+        "`StockItem` хранит инвариант остатка: списание возвращает новую запись и запрещает уйти в минус. `StockService` зависит от узкого порта `StockRepository`, объявленного в терминах домена, а `InMemoryStockRepository` реализует его без JPA и SQL. `WarehouseApp.main` вручную создаёт адаптер и сервис и наполняет склад начальной позицией.",
+        "В отличие от варианта со Spring Data, адаптер — обычный класс с `Map`, а доменная запись не имеет сеттеров и не знает об ORM. При переходе на настоящую базу меняется только адаптер, но запросы, транзакции и маппинг строк придётся писать и поддерживать самому."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "StockItem.java",
+          "language": "java",
+          "code": "package warehouse.domain;\n\npublic record StockItem(String partNumber, int quantity) {\n\n    public StockItem {\n        if (partNumber == null || partNumber.isBlank()) {\n            throw new IllegalArgumentException(\"Артикул обязателен\");\n        }\n        if (quantity < 0) {\n            throw new IllegalArgumentException(\"Количество не может быть отрицательным\");\n        }\n    }\n\n    public StockItem writeOff(int amount) {\n        if (amount <= 0) {\n            throw new IllegalArgumentException(\"Списываемое количество должно быть положительным\");\n        }\n        if (amount > quantity) {\n            throw new IllegalStateException(\"Недостаточно на складе: \" + partNumber);\n        }\n        return new StockItem(partNumber, quantity - amount);\n    }\n}"
+        },
+        {
+          "filename": "StockService.java",
+          "language": "java",
+          "code": "package warehouse.application;\n\nimport warehouse.domain.StockItem;\n\nimport java.util.Optional;\n\npublic final class StockService {\n\n    private final StockRepository repository;\n\n    public StockService(StockRepository repository) {\n        this.repository = repository;\n    }\n\n    public StockItem writeOff(String partNumber, int amount) {\n        StockItem item = repository.findByPartNumber(partNumber)\n                .orElseThrow(() -> new IllegalArgumentException(\"Нет артикула \" + partNumber));\n        return repository.save(item.writeOff(amount));\n    }\n\n    public interface StockRepository {\n        Optional<StockItem> findByPartNumber(String partNumber);\n        StockItem save(StockItem item);\n    }\n}"
+        },
+        {
+          "filename": "InMemoryStockRepository.java",
+          "language": "java",
+          "code": "package warehouse.infrastructure;\n\nimport warehouse.application.StockService.StockRepository;\nimport warehouse.domain.StockItem;\n\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.Optional;\n\npublic final class InMemoryStockRepository implements StockRepository {\n\n    private final Map<String, StockItem> items = new HashMap<>();\n\n    @Override\n    public Optional<StockItem> findByPartNumber(String partNumber) {\n        return Optional.ofNullable(items.get(partNumber));\n    }\n\n    @Override\n    public StockItem save(StockItem item) {\n        items.put(item.partNumber(), item);\n        return item;\n    }\n}"
+        },
+        {
+          "filename": "WarehouseApp.java",
+          "language": "java",
+          "code": "package warehouse;\n\nimport warehouse.application.StockService;\nimport warehouse.domain.StockItem;\nimport warehouse.infrastructure.InMemoryStockRepository;\n\npublic final class WarehouseApp {\n\n    public static void main(String[] args) {\n        InMemoryStockRepository repository = new InMemoryStockRepository();\n        repository.save(new StockItem(\"A-100\", 12));\n\n        StockService service = new StockService(repository);\n        StockItem afterWriteOff = service.writeOff(\"A-100\", 4);\n        System.out.println(\"Остаток \" + afterWriteOff.partNumber() + \": \" + afterWriteOff.quantity());\n\n        try {\n            service.writeOff(\"A-100\", 100);\n        } catch (IllegalStateException error) {\n            System.out.println(\"Отказ: \" + error.getMessage());\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Порт в терминах домена",
+          "text": "`StockRepository` принимает и возвращает `StockItem`, а не строки таблицы или ORM-сущность; сценарий не зависит от хранилища."
+        },
+        {
+          "title": "Инвариант в домене",
+          "text": "`StockItem.writeOff` проверяет остаток и возвращает новое значение, поэтому сервис не может случайно сделать количество отрицательным."
+        },
+        {
+          "title": "Смена адаптера",
+          "text": "JDBC- или in-memory-реализация подключается в composition root; `StockService` и доменная запись остаются прежними."
+        },
+        {
+          "title": "Что платим",
+          "text": "Нет генерации запросов и отслеживания изменений; маппинг, транзакции и оптимистичные блокировки нужно писать в адаптере."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "unit-of-work",
+    "tagline": "Несколько изменений сохраняются одной транзакцией: `@Transactional` открывает единицу работы, а JPA отслеживает изменения управляемых сущностей до коммита.",
+    "summary": [
+      "Один сценарий нередко меняет несколько записей: списывает средства с одного счёта и зачисляет на другой. Если каждое сохранение идёт своей транзакцией, сбой посередине оставляет систему в состоянии, которого не должно существовать. Unit of Work собирает изменения в одну единицу и фиксирует их вместе.",
+      "В Spring Boot роль единицы работы чаще всего играет `@Transactional`: прокси открывает транзакцию, `EntityManager` хранит управляемые сущности, а dirty checking переносит их изменения в БД при коммите. Отдельный класс-Unit of Work нужен для ресурсов, которые JPA не отслеживает; заворачивать в него обычные вызовы репозиториев не стоит."
+    ],
+    "tags": [
+      "Spring Boot",
+      "JPA",
+      "Транзакции",
+      "Архитектура"
+    ],
+    "problem": {
+      "text": [
+        "Сервис получает несколько сущностей, меняет их и вызывает `save` по очереди. Если между вызовами что-то падает или параллельный запрос меняет тот же баланс, в базе остаётся половина операции. Ещё неприятнее, когда `@Transactional` стоит на `private`-методе: код выглядит защищённым, а транзакционного контекста нет.",
+        "Границы транзакции определяют не только атомарность, но и длительность удержания блокировок и поведение при откате. Когда их задают не на входе в сценарий, а внутри вспомогательных методов, один сценарий может случайно собраться из нескольких независимых транзакций."
+      ],
+      "symptoms": [
+        "После ошибки в середине перевода один счёт изменён, а второй нет.",
+        "Аннотация `@Transactional` присутствует, но откат не отменяет изменения.",
+        "Два параллельных перевода читают один и тот же баланс и перезаписывают результат друг друга.",
+        "Невозможно уверенно сказать, где начинается и заканчивается транзакция сценария."
+      ]
+    },
+    "bad": {
+      "title": "Транзакция на закрытых методах",
+      "description": "Сервис переводит деньги двумя вызовами репозитория, а `@Transactional` ставит на `private`-методы, которые вызываются из того же класса. Аннотация не срабатывает, и каждое сохранение фиксируется отдельно.",
+      "filename": "TransferService.java",
+      "language": "java",
+      "code": "import java.math.BigDecimal;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class TransferService {\n\n    private final AccountRepository accounts;\n\n    public TransferService(AccountRepository accounts) {\n        this.accounts = accounts;\n    }\n\n    public void transfer(String fromId, String toId, BigDecimal amount) {\n        Account from = accounts.findById(fromId).orElseThrow();\n        Account to = accounts.findById(toId).orElseThrow();\n\n        if (amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма перевода должна быть положительной\");\n        }\n\n        debit(from, amount);\n        credit(to, amount);\n    }\n\n    @Transactional\n    private void debit(Account from, BigDecimal amount) {\n        from.withdraw(amount);\n        accounts.save(from);\n    }\n\n    @Transactional\n    private void credit(Account to, BigDecimal amount) {\n        to.deposit(amount);\n        accounts.save(to);\n    }\n}",
+      "problems": [
+        {
+          "title": "Аннотация мимо прокси",
+          "text": "Spring перехватывает вызовы через прокси, но `private`-методы не могут быть перехвачены; `@Transactional` на них игнорируется. Даже если сделать методы публичными, вызов `debit` из `transfer` внутри того же бина пойдёт мимо прокси."
+        },
+        {
+          "title": "Две независимые транзакции",
+          "text": "Каждый `save` открывает и закрывает собственную транзакцию; после успешного списания сбой при зачислении оставит первый счёт изменённым. Границы операции не существует."
+        },
+        {
+          "title": "Нет управления конкурентностью",
+          "text": "Счета читаются без блокировки, поэтому два параллельных перевода могут потерять обновление баланса. `@Version` или `PESSIMISTIC_WRITE` здесь не используются."
+        },
+        {
+          "title": "Сущности отсоединены",
+          "text": "Вне транзакции загруженные сущности не управляются `EntityManager`; изменения приходится явно передавать в `save`. В транзакции Hibernate выполнил бы `UPDATE` сам при flush."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Публичная граница и управляемые сущности",
+      "description": [
+        "Публичный метод `transfer` помечен `@Transactional`; при вызове через Spring-прокси из контроллера или другого сервиса транзакция открывается до входа в сценарий. Счета загружаются с пессимистической блокировкой в порядке id; `withdraw` и `deposit` меняют управляемые сущности, а `flush` при коммите сам выполняет `UPDATE`.",
+        "Это не самописный Unit of Work, а его декларативная реализация в Spring: транзакцией управляет `@Transactional`, отслеживанием изменений — `EntityManager`. Собственный Unit of Work имеет смысл, когда нужно накопить изменения в нескольких ресурсах или реализовать change tracking вне JPA."
+      ],
+      "framework": "Spring Boot 3.x · Spring Data JPA",
+      "files": [
+        {
+          "filename": "Account.java",
+          "language": "java",
+          "code": "import jakarta.persistence.Entity;\nimport jakarta.persistence.Id;\nimport java.math.BigDecimal;\n\n@Entity\npublic class Account {\n    @Id\n    private String id;\n    private BigDecimal balance;\n\n    protected Account() {}\n    public Account(String id, BigDecimal balance) {\n        this.id = id;\n        this.balance = balance;\n    }\n\n    public String id() { return id; }\n\n    public void withdraw(BigDecimal amount) {\n        if (amount.signum() <= 0 || balance.compareTo(amount) < 0) {\n            throw new IllegalStateException(\"Недостаточно средств\");\n        }\n        this.balance = balance.subtract(amount);\n    }\n\n    public void deposit(BigDecimal amount) {\n        this.balance = balance.add(amount);\n    }\n}"
+        },
+        {
+          "filename": "AccountRepository.java",
+          "language": "java",
+          "code": "import jakarta.persistence.LockModeType;\nimport java.util.List;\nimport java.util.Map;\nimport java.util.function.Function;\nimport java.util.stream.Collectors;\nimport org.springframework.data.jpa.repository.JpaRepository;\nimport org.springframework.data.jpa.repository.Lock;\nimport org.springframework.data.jpa.repository.Query;\nimport org.springframework.data.repository.query.Param;\n\n/**\n * Блокирует счета в порядке id: разный порядок захвата строк\n * в параллельных переводах может привести к взаимной блокировке.\n */\npublic interface AccountRepository extends JpaRepository<Account, String> {\n    @Lock(LockModeType.PESSIMISTIC_WRITE)\n    @Query(\"select a from Account a where a.id in :ids order by a.id\")\n    List<Account> findAllForUpdate(@Param(\"ids\") List<String> ids);\n\n    default Map<String, Account> lockByIds(String fromId, String toId) {\n        return findAllForUpdate(List.of(fromId, toId)).stream()\n                .collect(Collectors.toMap(Account::id, Function.identity()));\n    }\n}"
+        },
+        {
+          "filename": "TransferService.java",
+          "language": "java",
+          "code": "import java.math.BigDecimal;\nimport java.util.Map;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class TransferService {\n    private final AccountRepository accounts;\n\n    public TransferService(AccountRepository accounts) {\n        this.accounts = accounts;\n    }\n\n    @Transactional\n    public void transfer(String fromId, String toId, BigDecimal amount) {\n        if (fromId.equals(toId)) {\n            throw new IllegalArgumentException(\"Нельзя перевести средства на тот же счёт\");\n        }\n        if (amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма перевода должна быть положительной\");\n        }\n        Map<String, Account> locked = accounts.lockByIds(fromId, toId);\n        Account from = require(locked, fromId);\n        Account to = require(locked, toId);\n        from.withdraw(amount);\n        to.deposit(amount);\n    }\n\n    private Account require(Map<String, Account> locked, String id) {\n        Account account = locked.get(id);\n        if (account == null) {\n            throw new IllegalArgumentException(\"Счёт не найден: \" + id);\n        }\n        return account;\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Граница на публичном методе",
+          "text": "`@Transactional` работает через прокси Spring, поэтому метод должен быть публичным и вызываться из другого бина. Вызов `this.transfer(fromId, toId, amount)` или `@Transactional` на `private`/`final`-методе не откроет транзакцию."
+        },
+        {
+          "title": "EntityManager как единица работы",
+          "text": "Загруженные счета управляемы; вызовы `withdraw` и `deposit` меняют поля, а `flush` при коммите формирует `UPDATE`. Явный `save` внутри транзакции не нужен и мешает заметить потерю контекста."
+        },
+        {
+          "title": "Порядок блокировок",
+          "text": "`PESSIMISTIC_WRITE` удерживает строки до коммита, а запрос сортирует счета по id, чтобы параллельные переводы не захватили их в разном порядке. Долгие внешние вызовы внутри транзакции удерживают блокировки."
+        },
+        {
+          "title": "Когда писать свой Unit of Work",
+          "text": "Spring уже реализует единицу работы для JPA. Свой класс с набором изменений и `commit` оправдан для не-JPA ресурсов или явного контроля сохранения; обёртка над `@Transactional` без такой причины только усложняет код."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Один сценарий меняет несколько сущностей или агрегатов: перевод, заказ со строками, начисление и списание.",
+      "Откат при ошибке должен отменять все изменения сценария, а не только последнее.",
+      "Нужно контролировать конкурентность блокировкой или проверять инвариант на нескольких строках.",
+      "Сущности меняются в нескольких местах сценария, и dirty checking упрощает код."
+    ],
+    "whenNotToUse": [
+      "Операция сводится к одному вызову репозитория: транзакция не добавляет атомарности.",
+      "Внутри операции есть долгие внешние вызовы: транзакция удержит соединение и блокировки; для этого подходят outbox или saga.",
+      "Изменения распределены по сервисам: локальная транзакция их не объединит.",
+      "Нужен только один `SELECT`: достаточно `@Transactional(readOnly = true)` или работы без транзакции."
+    ],
+    "pros": [
+      "Атомарность нескольких изменений без ручных компенсаций.",
+      "Dirty checking автоматически сохраняет изменения управляемых сущностей.",
+      "Граница транзакции объявляется рядом со сценарием и настраивается аннотацией.",
+      "Блокировки в рамках транзакции помогают защититься от потерянных обновлений."
+    ],
+    "cons": [
+      "Прокси-механизм Spring: self-invocation, `private`- и `final`-методы ломают `@Transactional`.",
+      "Долгая транзакция держит блокировки и соединение, снижая пропускную способность.",
+      "Транзакция БД не охватывает почту, файлы и внешние API; их изменения не откатятся.",
+      "Неудачный размер границы приводит к откату слишком большого объёма работы."
+    ],
+    "related": [
+      "repository",
+      "proxy",
+      "transactional-outbox",
+      "hexagonal-architecture"
+    ],
+    "plainSolution": {
+      "title": "Единица работы вручную: одна транзакция на перевод",
+      "description": [
+        "`UnitOfWork` получает `Connection`, выключает `autoCommit`, выполняет сценарий и фиксирует результат только после успешного завершения; любое исключение приводит к `rollback`. `TransferService` задаёт границу на весь перевод, загружает оба счёта с блокировкой в порядке идентификаторов и меняет их через доменный `Account`.",
+        "В `BankApp.main` соединение, единица работы, JDBC-адаптер и сервис собираются вручную через `new`. Граница транзакции здесь не спрятана в прокси, а видна в вызове `inTransaction`; плата — самостоятельное управление соединением и отсутствие готовой поддержки вложенных транзакций и пула."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "Account.java",
+          "language": "java",
+          "code": "package bank.domain;\n\nimport java.math.BigDecimal;\n\npublic record Account(String id, BigDecimal balance) {\n\n    public Account {\n        if (id == null || id.isBlank()) {\n            throw new IllegalArgumentException(\"Идентификатор счёта обязателен\");\n        }\n        if (balance == null || balance.signum() < 0) {\n            throw new IllegalArgumentException(\"Баланс не может быть отрицательным\");\n        }\n    }\n\n    public Account withdraw(BigDecimal amount) {\n        if (amount == null || amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма должна быть положительной\");\n        }\n        if (balance.compareTo(amount) < 0) {\n            throw new IllegalStateException(\"Недостаточно средств на счёте \" + id);\n        }\n        return new Account(id, balance.subtract(amount));\n    }\n\n    public Account deposit(BigDecimal amount) {\n        if (amount == null || amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма должна быть положительной\");\n        }\n        return new Account(id, balance.add(amount));\n    }\n}"
+        },
+        {
+          "filename": "UnitOfWork.java",
+          "language": "java",
+          "code": "package bank.application;\n\nimport java.sql.Connection;\nimport java.sql.SQLException;\n\npublic final class UnitOfWork {\n\n    private final Connection connection;\n\n    public UnitOfWork(Connection connection) {\n        this.connection = connection;\n    }\n\n    public <T> T inTransaction(TransactionWork<T> work) {\n        try {\n            connection.setAutoCommit(false);\n            T result = work.run(connection);\n            connection.commit();\n            connection.setAutoCommit(true);\n            return result;\n        } catch (SQLException | RuntimeException failure) {\n            rollback(failure);\n            resetAutoCommit(failure);\n            throw new IllegalStateException(\"Транзакция перевода отменена\", failure);\n        }\n    }\n\n    private void rollback(Exception failure) {\n        try {\n            connection.rollback();\n        } catch (SQLException rollbackFailure) {\n            failure.addSuppressed(rollbackFailure);\n        }\n    }\n\n    private void resetAutoCommit(Exception failure) {\n        try {\n            connection.setAutoCommit(true);\n        } catch (SQLException resetFailure) {\n            failure.addSuppressed(resetFailure);\n        }\n    }\n\n    @FunctionalInterface\n    public interface TransactionWork<T> {\n        T run(Connection connection) throws SQLException;\n    }\n}"
+        },
+        {
+          "filename": "TransferService.java",
+          "language": "java",
+          "code": "package bank.application;\n\nimport bank.domain.Account;\n\nimport java.math.BigDecimal;\nimport java.sql.Connection;\nimport java.sql.SQLException;\nimport java.util.List;\nimport java.util.Map;\n\npublic final class TransferService {\n\n    private final UnitOfWork unitOfWork;\n    private final AccountRepository accounts;\n\n    public TransferService(UnitOfWork unitOfWork, AccountRepository accounts) {\n        this.unitOfWork = unitOfWork;\n        this.accounts = accounts;\n    }\n\n    public void transfer(String fromId, String toId, BigDecimal amount) {\n        if (fromId == null || toId == null) {\n            throw new IllegalArgumentException(\"Идентификаторы счетов обязательны\");\n        }\n        if (fromId.equals(toId)) {\n            throw new IllegalArgumentException(\"Нельзя перевести средства на тот же счёт\");\n        }\n        if (amount == null || amount.signum() <= 0) {\n            throw new IllegalArgumentException(\"Сумма перевода должна быть положительной\");\n        }\n        unitOfWork.inTransaction(connection -> {\n            Map<String, Account> locked = accounts.lockAll(connection, List.of(fromId, toId));\n            Account from = require(locked, fromId);\n            Account to = require(locked, toId);\n            accounts.save(connection, from.withdraw(amount));\n            accounts.save(connection, to.deposit(amount));\n            return null;\n        });\n    }\n\n    private Account require(Map<String, Account> locked, String id) {\n        Account account = locked.get(id);\n        if (account == null) {\n            throw new IllegalArgumentException(\"Счёт не найден: \" + id);\n        }\n        return account;\n    }\n\n    public interface AccountRepository {\n        Map<String, Account> lockAll(Connection connection, List<String> ids) throws SQLException;\n        void save(Connection connection, Account account) throws SQLException;\n    }\n}"
+        },
+        {
+          "filename": "BankApp.java",
+          "language": "java",
+          "code": "package bank;\n\nimport bank.application.TransferService;\nimport bank.application.UnitOfWork;\nimport bank.domain.Account;\n\nimport java.math.BigDecimal;\nimport java.sql.Connection;\nimport java.sql.DriverManager;\nimport java.sql.PreparedStatement;\nimport java.sql.ResultSet;\nimport java.sql.SQLException;\nimport java.util.Collections;\nimport java.util.LinkedHashMap;\nimport java.util.List;\nimport java.util.Map;\n\npublic final class BankApp {\n\n    public static void main(String[] args) throws SQLException {\n        if (args.length < 3) {\n            System.out.println(\"Использование: BankApp <jdbc-url> <user> <password>\");\n            return;\n        }\n        try (Connection connection = DriverManager.getConnection(args[0], args[1], args[2])) {\n            UnitOfWork unitOfWork = new UnitOfWork(connection);\n            TransferService service = new TransferService(unitOfWork, new JdbcAccountRepository());\n            service.transfer(\"ACC-1\", \"ACC-2\", new BigDecimal(\"100.00\"));\n            System.out.println(\"Перевод выполнен\");\n        }\n    }\n\n    static final class JdbcAccountRepository implements TransferService.AccountRepository {\n\n        @Override\n        public Map<String, Account> lockAll(Connection connection, List<String> ids) throws SQLException {\n            List<String> sortedIds = ids.stream().sorted().toList();\n            String placeholders = String.join(\", \", Collections.nCopies(sortedIds.size(), \"?\"));\n            String sql = \"select id, balance from accounts where id in (\" + placeholders\n                    + \") order by id for update\";\n            Map<String, Account> locked = new LinkedHashMap<>();\n            try (PreparedStatement statement = connection.prepareStatement(sql)) {\n                for (int index = 0; index < sortedIds.size(); index++) {\n                    statement.setString(index + 1, sortedIds.get(index));\n                }\n                try (ResultSet rows = statement.executeQuery()) {\n                    while (rows.next()) {\n                        String id = rows.getString(\"id\");\n                        locked.put(id, new Account(id, rows.getBigDecimal(\"balance\")));\n                    }\n                }\n            }\n            return locked;\n        }\n\n        @Override\n        public void save(Connection connection, Account account) throws SQLException {\n            try (PreparedStatement statement = connection.prepareStatement(\n                    \"update accounts set balance = ? where id = ?\")) {\n                statement.setBigDecimal(1, account.balance());\n                statement.setString(2, account.id());\n                statement.executeUpdate();\n            }\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Явная граница",
+          "text": "`inTransaction` выключает `autoCommit`, выполняет работу и вызывает `commit`; при исключении — `rollback` и повторный выброс."
+        },
+        {
+          "title": "Порядок блокировок",
+          "text": "`lockAll` сортирует id и запрашивает строки с `for update`, снижая риск взаимной блокировки встречных переводов."
+        },
+        {
+          "title": "Ручная сборка",
+          "text": "`BankApp` сам создаёт соединение, `UnitOfWork`, адаптер и сервис; сервис знает только порт, а не детали JDBC."
+        },
+        {
+          "title": "Что платим",
+          "text": "Нет декларативных транзакций, вложенности и управления пулом; соединение и его жизненный цикл остаются заботой приложения."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "hexagonal-architecture",
+    "tagline": "Порты и адаптеры отделяют домен от Spring и базы: ядро объявляет нужные ему интерфейсы, а инфраструктура реализует их на периферии.",
+    "summary": [
+      "Инфраструктура любит затягивать домен: `JdbcTemplate` и аннотации Spring проникают в сценарии, а смена таблицы или канала уведомлений задевает бизнес-правила. Гексагон разворачивает зависимости: ядро объявляет порты, через которые хочет общаться с внешним миром, а адаптеры переводят вызовы в SQL, HTTP или события.",
+      "Внутри гексагона доменные объекты не знают о фреймворке, а сценарии используют только порты. Spring собирает компоненты в конфигурации и держит инфраструктуру на периферии; если сценарий обращается к `JdbcTemplate` напрямую, порт превращается в декорацию."
+    ],
+    "tags": [
+      "Архитектура",
+      "Порты и адаптеры",
+      "DDD",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Когда доменный код лежит рядом с контроллерами и репозиториями, он быстро обрастает зависимостями от Spring, SQL и форматов внешних API. У сценария появляется несколько причин меняться: изменилась таблица, пришёл новый канал уведомлений, поменялся HTTP-контракт. Тесты бизнес-правил либо поднимают контекст, либо подменяют конкретные классы инфраструктуры.",
+        "Гексагон предлагает считать приложение ядром с явными портами. Домен не должен знать, кто его вызывает и где он хранится; детали переносятся в адаптеры, а ядро остаётся независимым."
+      ],
+      "symptoms": [
+        "Доменный класс импортирует аннотации Spring или классы персистентности.",
+        "Тест сценария требует базы, `JdbcTemplate` или `EntityManager`.",
+        "Смена хранилища или канала уведомлений затрагивает доменные классы.",
+        "Сценарий нельзя вызвать из другого адаптера: логика привязана к контроллеру."
+      ]
+    },
+    "bad": {
+      "title": "Сценарий, прибитый к инфраструктуре",
+      "description": "Use case сам читает и пишет строки через `JdbcTemplate`, сам отправляет письмо и проверяет код анализа посреди SQL-вызовов. Доменного объекта с инвариантом нет, а уведомление уходит до коммита транзакции.",
+      "filename": "LabOrderService.java",
+      "language": "java",
+      "code": "import java.util.UUID;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.mail.SimpleMailMessage;\nimport org.springframework.mail.javamail.JavaMailSender;\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\n\n@Service\npublic class LabOrderService {\n    private final JdbcTemplate jdbc;\n    private final JavaMailSender mailSender;\n\n    public LabOrderService(JdbcTemplate jdbc, JavaMailSender mailSender) {\n        this.jdbc = jdbc;\n        this.mailSender = mailSender;\n    }\n\n    @Transactional\n    public void register(UUID id, String patientId, String testCode) {\n        if (testCode == null || testCode.isBlank()) {\n            throw new IllegalArgumentException(\"Код анализа обязателен\");\n        }\n        jdbc.update(\"insert into lab_order (id, patient_id, test_code) values (?, ?, ?)\",\n                id, patientId, testCode);\n        SimpleMailMessage message = new SimpleMailMessage();\n        message.setTo(patientId + \"@example.com\");\n        message.setSubject(\"Анализ назначен\");\n        message.setText(\"Код анализа: \" + testCode);\n        mailSender.send(message);\n    }\n}",
+      "problems": [
+        {
+          "title": "Домен растворён в SQL",
+          "text": "Правило о коде анализа и состоянии заявки нельзя переиспользовать или проверить отдельно от `JdbcTemplate`; следующий сценарий скопирует проверку или забудет её."
+        },
+        {
+          "title": "Почта до коммита",
+          "text": "Письмо уходит до фиксации транзакции; при откате пациент получит уведомление о несуществующей заявке. Внешний эффект не откатится вместе с БД."
+        },
+        {
+          "title": "Тест требует инфраструктуру",
+          "text": "Для проверки сценария нужны база и почтовый сервер; смена хранилища или канала уведомлений меняет бизнес-код."
+        },
+        {
+          "title": "Нет входящего порта",
+          "text": "Логика живёт в одном сервисе с SQL и почтой, поэтому вызвать её из очереди или CLI без копирования нельзя."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Ядро с портами и адаптеры на периферии",
+      "description": [
+        "`LabOrder` — доменный record с инвариантом; `PlaceLabOrderUseCase` описывает сценарий и объявляет порты `LabOrderRepository` и `PatientNotifier`. В ядре нет Spring-аннотаций: его можно собрать вручную в тесте с fake-адаптерами.",
+        "Конфигурация Spring реализует порты адаптерами: JDBC-адаптер пишет заявку, адаптер уведомлений публикует событие через `ApplicationEventPublisher`. Use case получает зависимости через конструктор, а инфраструктура остаётся на периферии."
+      ],
+      "framework": "Spring Boot 3.x · Spring JDBC",
+      "files": [
+        {
+          "filename": "LabOrder.java",
+          "language": "java",
+          "code": "package lab.domain;\n\nimport java.time.Instant;\nimport java.util.UUID;\n\npublic record LabOrder(UUID id, String patientId, String testCode, Instant createdAt) {\n\n    public LabOrder {\n        if (patientId == null || patientId.isBlank()) {\n            throw new IllegalArgumentException(\"Пациент обязателен\");\n        }\n        if (testCode == null || testCode.isBlank()) {\n            throw new IllegalArgumentException(\"Код анализа обязателен\");\n        }\n    }\n\n    public static LabOrder register(String patientId, String testCode) {\n        return new LabOrder(UUID.randomUUID(), patientId, testCode, Instant.now());\n    }\n}"
+        },
+        {
+          "filename": "PlaceLabOrderUseCase.java",
+          "language": "java",
+          "code": "package lab.application;\n\nimport lab.domain.LabOrder;\n\npublic class PlaceLabOrderUseCase {\n    private final LabOrderRepository orders;\n    private final PatientNotifier notifier;\n\n    public PlaceLabOrderUseCase(LabOrderRepository orders, PatientNotifier notifier) {\n        this.orders = orders;\n        this.notifier = notifier;\n    }\n\n    public LabOrder execute(String patientId, String testCode) {\n        LabOrder saved = orders.save(LabOrder.register(patientId, testCode));\n        notifier.registered(saved);\n        return saved;\n    }\n\n    public interface LabOrderRepository {\n        LabOrder save(LabOrder order);\n    }\n\n    public interface PatientNotifier {\n        void registered(LabOrder order);\n    }\n}"
+        },
+        {
+          "filename": "LabOrderConfiguration.java",
+          "language": "java",
+          "code": "package lab.infrastructure;\n\nimport java.sql.Timestamp;\nimport lab.application.PlaceLabOrderUseCase;\nimport lab.application.PlaceLabOrderUseCase.LabOrderRepository;\nimport lab.application.PlaceLabOrderUseCase.PatientNotifier;\nimport lab.domain.LabOrder;\nimport org.springframework.context.ApplicationEventPublisher;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.jdbc.core.JdbcTemplate;\n\n@Configuration\npublic class LabOrderConfiguration {\n    @Bean\n    PlaceLabOrderUseCase placeLabOrderUseCase(LabOrderRepository orders, PatientNotifier notifier) {\n        return new PlaceLabOrderUseCase(orders, notifier);\n    }\n    @Bean\n    LabOrderRepository labOrderRepository(JdbcTemplate jdbc) {\n        return new JdbcLabOrderRepository(jdbc);\n    }\n    @Bean\n    PatientNotifier patientNotifier(ApplicationEventPublisher publisher) {\n        return order -> publisher.publishEvent(order);\n    }\n    static class JdbcLabOrderRepository implements LabOrderRepository {\n        private final JdbcTemplate jdbc;\n\n        JdbcLabOrderRepository(JdbcTemplate jdbc) {\n            this.jdbc = jdbc;\n        }\n        @Override\n        public LabOrder save(LabOrder order) {\n            jdbc.update(\"insert into lab_order (id, patient_id, test_code, created_at) values (?, ?, ?, ?)\",\n                    order.id(), order.patientId(), order.testCode(), Timestamp.from(order.createdAt()));\n            return order;\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Ядро не знает Spring",
+          "text": "`LabOrder` и `PlaceLabOrderUseCase` не импортируют Spring; сборка идёт через `@Configuration` и `@Bean`. Тест сценария подставляет fake-порты и не поднимает контекст."
+        },
+        {
+          "title": "Порт объявляет ядро",
+          "text": "`LabOrderRepository` и `PatientNotifier` описывают то, что нужно сценарию, а не возможности JPA или почтового клиента. Адаптеры реализуют контракт и переводят данные в SQL или события."
+        },
+        {
+          "title": "Эффекты на периферии",
+          "text": "Уведомление отправляет адаптер через `ApplicationEventPublisher`; ядро не знает, как доставляется событие. В реальном приложении адаптер может отправить письмо или положить сообщение в очередь."
+        },
+        {
+          "title": "Адаптер владеет технологией",
+          "text": "JDBC-адаптер знает про SQL и `Timestamp`, а ядро оперирует `LabOrder`. Замена адаптера на JPA или внешний сервис не меняет сценарий, пока сохраняется контракт порта."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Бизнес-правила должны тестироваться без Spring, базы и внешних сервисов.",
+      "Несколько каналов входа (HTTP, очередь, CLI) должны использовать один сценарий.",
+      "Команда хочет явно разделить домен и инфраструктуру и зафиксировать это в зависимостях.",
+      "Нужно заменить адаптер (JPA на JDBC, почту на события) без правки ядра."
+    ],
+    "whenNotToUse": [
+      "Простейший CRUD на одном контроллере и одной таблице: порты и адаптеры дадут лишние типы.",
+      "Домен уже плотно завязан на ORM и его перенос потребует большой миграции; начинайте с отдельных сценариев.",
+      "Команда не будет поддерживать границы: слои без дисциплины превращаются в декоративные папки.",
+      "Сценарий целиком состоит из оркестрации внешних API без собственных правил; порты мало что добавят."
+    ],
+    "pros": [
+      "Домен независим от Spring и способа хранения.",
+      "Сценарии тестируются юнит-тестами с fake-адаптерами.",
+      "Замена адаптера не задевает ядро.",
+      "Порты документируют, что приложению нужно от внешнего мира."
+    ],
+    "cons": [
+      "Больше интерфейсов, маппинга и файлов.",
+      "Границы легко разрушить утечкой DTO или JPA-сущности.",
+      "Для простых сценариев накладные расходы не окупаются.",
+      "Нужна дисциплина: названия пакетов сами по себе не удерживают зависимости."
+    ],
+    "related": [
+      "layered-architecture",
+      "clean-architecture",
+      "repository",
+      "dependency-inversion",
+      "adapter"
+    ],
+    "plainSolution": {
+      "title": "Гексагон без контейнера: ядро и порты, адаптеры снаружи",
+      "description": [
+        "`LabOrder` — доменная запись с инвариантом, а `PlaceLabOrderUseCase` описывает сценарий и сам объявляет порты `LabOrderRepository` и `PatientNotifier`. Ядро импортирует только домен и JDK; `InMemoryLabOrderRepository` и лямбда-нотификатор находятся на периферии.",
+        "`LabApp.main` вручную соединяет адаптеры с ядром через конструкторы, поэтому выбор инфраструктуры виден в composition root, а не в аннотациях. Тест сценария собирается с fake-адаптерами без контейнера; смена хранилища или канала уведомлений не затрагивает ядро. При этом транзакции и события не появляются автоматически — их нужно добавлять явно."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "LabOrder.java",
+          "language": "java",
+          "code": "package lab.domain;\n\nimport java.time.Instant;\nimport java.util.UUID;\n\npublic record LabOrder(UUID id, String patientId, String testCode, Instant createdAt) {\n\n    public LabOrder {\n        if (patientId == null || patientId.isBlank()) {\n            throw new IllegalArgumentException(\"Пациент обязателен\");\n        }\n        if (testCode == null || testCode.isBlank()) {\n            throw new IllegalArgumentException(\"Код анализа обязателен\");\n        }\n    }\n\n    public static LabOrder register(String patientId, String testCode) {\n        return new LabOrder(UUID.randomUUID(), patientId, testCode, Instant.now());\n    }\n}"
+        },
+        {
+          "filename": "PlaceLabOrderUseCase.java",
+          "language": "java",
+          "code": "package lab.application;\n\nimport lab.domain.LabOrder;\n\npublic final class PlaceLabOrderUseCase {\n\n    private final LabOrderRepository orders;\n    private final PatientNotifier notifier;\n\n    public PlaceLabOrderUseCase(LabOrderRepository orders, PatientNotifier notifier) {\n        this.orders = orders;\n        this.notifier = notifier;\n    }\n\n    public LabOrder execute(String patientId, String testCode) {\n        LabOrder saved = orders.save(LabOrder.register(patientId, testCode));\n        notifier.registered(saved);\n        return saved;\n    }\n\n    public interface LabOrderRepository {\n        LabOrder save(LabOrder order);\n    }\n\n    public interface PatientNotifier {\n        void registered(LabOrder order);\n    }\n}"
+        },
+        {
+          "filename": "InMemoryLabOrderRepository.java",
+          "language": "java",
+          "code": "package lab.adapter;\n\nimport lab.application.PlaceLabOrderUseCase.LabOrderRepository;\nimport lab.domain.LabOrder;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic final class InMemoryLabOrderRepository implements LabOrderRepository {\n\n    private final List<LabOrder> orders = new ArrayList<>();\n\n    @Override\n    public LabOrder save(LabOrder order) {\n        orders.add(order);\n        return order;\n    }\n\n    public List<LabOrder> all() {\n        return List.copyOf(orders);\n    }\n}"
+        },
+        {
+          "filename": "LabApp.java",
+          "language": "java",
+          "code": "package lab;\n\nimport lab.adapter.InMemoryLabOrderRepository;\nimport lab.application.PlaceLabOrderUseCase;\nimport lab.domain.LabOrder;\n\npublic final class LabApp {\n\n    public static void main(String[] args) {\n        InMemoryLabOrderRepository orders = new InMemoryLabOrderRepository();\n        PlaceLabOrderUseCase.PatientNotifier notifier = order ->\n                System.out.println(\"Письмо пациенту \" + order.patientId()\n                        + \": назначен анализ \" + order.testCode());\n\n        PlaceLabOrderUseCase useCase = new PlaceLabOrderUseCase(orders, notifier);\n        LabOrder order = useCase.execute(\"P-101\", \"GLU\");\n        System.out.println(\"Сохранена заявка \" + order.id());\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Порты у ядра",
+          "text": "`LabOrderRepository` и `PatientNotifier` объявлены внутри сценария; инфраструктура зависит от ядра, а не наоборот."
+        },
+        {
+          "title": "Адаптеры снаружи",
+          "text": "In-memory репозиторий и лямбда-нотификатор не проникают в домен и заменяются без правок сценария."
+        },
+        {
+          "title": "Ручная сборка",
+          "text": "`LabApp.main` создаёт зависимости через `new` и передаёт в конструктор; контейнер и сканирование не нужны."
+        },
+        {
+          "title": "Что платим",
+          "text": "Нет автоматического связывания и транзакционной границы; уведомление после сохранения не станет атомарным без явной единицы работы или outbox."
+        }
+      ]
+    }
+  },
+  {
+    "slug": "clean-architecture",
+    "tagline": "Чистая архитектура направляет зависимости внутрь: сценарии использования и сущности не знают о контроллерах и JPA, а адаптеры подключаются снаружи.",
+    "summary": [
+      "Сценарии использования легко превращаются в методы сервиса, который знает и про HTTP, и про JPA, и про формат ответа. Clean Architecture разделяет сущности, use cases и интерфейсные адаптеры и требует, чтобы зависимости шли только к центру: сценарий объявляет нужные ему выходы, а контроллер и шлюз в БД реализуют их снаружи.",
+      "В отличие от гексагона, где акцент на симметричных портах вокруг ядра, Clean Architecture явно выделяет слой сценариев использования и границы ввода и вывода. На практике эти стили часто смешивают; важнее правило зависимостей и то, что сценарий не импортирует Spring MVC или JPA, а не названия пакетов."
+    ],
+    "tags": [
+      "Архитектура",
+      "Use Cases",
+      "DDD",
+      "Spring Boot"
+    ],
+    "problem": {
+      "text": [
+        "Сценарий «выпустить полис» обрастает деталями: контроллер проверяет JSON, сервис читает `JpaRepository`, а результат собирается в `ResponseEntity`. Бизнес-правило о премии и статусе оказывается между слоями, и его тест требует MockMvc и базы. При смене транспорта или хранилища меняется не только адаптер, но и сервис.",
+        "Clean Architecture предлагает говорить в терминах сценариев использования: у use case есть входные данные, результат и собственные интерфейсы для внешних зависимостей. Внешние слои зависят от use case, а use case — только от сущностей и объявленных им границ."
+      ],
+      "symptoms": [
+        "Сервис импортирует `RestController`, `JpaRepository` и DTO контроллера одновременно.",
+        "Бизнес-правило проверяется внутри контроллера или JPA-сущности с аннотациями.",
+        "Сценарий нельзя вызвать из CLI или другого адаптера без web-контекста.",
+        "Изменение формата ответа требует правок в доменной модели."
+      ]
+    },
+    "bad": {
+      "title": "Сценарий размазан по контроллеру",
+      "description": "Контроллер сам проверяет запрос, считает премию, создаёт JPA-сущность через сеттеры и сохраняет её. Use case отсутствует, доменного инварианта нет, а маппинг в ответ происходит прямо в web-адаптере.",
+      "filename": "PolicyController.java",
+      "language": "java",
+      "code": "import java.math.BigDecimal;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.PostMapping;\nimport org.springframework.web.bind.annotation.RequestBody;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController\npublic class PolicyController {\n    private final PolicyJpaRepository repository;\n\n    public PolicyController(PolicyJpaRepository repository) {\n        this.repository = repository;\n    }\n\n    @PostMapping(\"/policies\")\n    public ResponseEntity<PolicyResponse> issue(@RequestBody PolicyRequest request) {\n        if (request.holder() == null || request.holder().isBlank()) {\n            return ResponseEntity.badRequest().build();\n        }\n        BigDecimal premium = request.coverage().multiply(new BigDecimal(\"0.02\"));\n        PolicyEntity entity = new PolicyEntity();\n        entity.setHolder(request.holder());\n        entity.setPremium(premium);\n        entity.setStatus(\"ISSUED\");\n        repository.save(entity);\n        return ResponseEntity.status(HttpStatus.CREATED)\n                .body(new PolicyResponse(entity.getId(), request.holder(), premium));\n    }\n}",
+      "problems": [
+        {
+          "title": "Бизнес-правило в контроллере",
+          "text": "Расчёт премии и статус полиса не переиспользуются: второй сценарий, например продление, скопирует код или пойдёт в обход."
+        },
+        {
+          "title": "Зависимость от JPA",
+          "text": "Контроллер работает с `PolicyEntity` и `PolicyJpaRepository`; смена хранилища или тестирование без базы затрагивает HTTP-слой."
+        },
+        {
+          "title": "Нет сценария как единицы",
+          "text": "`issue` одновременно валидирует запрос, считает бизнес-правило, сохраняет сущность и формирует ответ; выделить и протестировать сценарий без Spring MVC нельзя."
+        },
+        {
+          "title": "Маппинг и транзакция не на месте",
+          "text": "JPA-сущность с сеттерами превращается в ответ прямо в контроллере, а граница сохранения держится на одном вызове репозитория. Добавление платежа или аудита потребует собирать сценарий заново."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Use case, сущность и адаптеры",
+      "description": [
+        "`IssuePolicyUseCase` принимает команду и возвращает собственный `PolicyView`; он зависит только от сущности `Policy` и собственного порта `PolicyRepository`. Внутри use case нет ни `@RestController`, ни `JpaRepository`: сценарий можно вызвать из HTTP, CLI или теста.",
+        "Контроллер — входной адаптер: он переводит JSON в команду и вызывает use case. Выходной адаптер реализует `PolicyRepository` через `JdbcTemplate`, а конфигурация связывает всё через `@Bean`. Зависимости направлены внутрь: ядро не ссылается на web и JDBC."
+      ],
+      "framework": "Spring Boot 3.x · Spring JDBC",
+      "files": [
+        {
+          "filename": "Policy.java",
+          "language": "java",
+          "code": "package insurance.domain;\n\nimport java.math.BigDecimal;\nimport java.util.UUID;\n\npublic record Policy(UUID id, String holder, BigDecimal premium, Status status) {\n    public enum Status { ISSUED, CANCELLED }\n\n    public Policy {\n        if (holder == null || holder.isBlank()) {\n            throw new IllegalArgumentException(\"Страхователь обязателен\");\n        }\n        if (premium == null || premium.signum() <= 0) {\n            throw new IllegalArgumentException(\"Премия должна быть положительной\");\n        }\n    }\n\n    public static Policy issue(String holder, BigDecimal premium) {\n        return new Policy(UUID.randomUUID(), holder, premium, Status.ISSUED);\n    }\n}"
+        },
+        {
+          "filename": "IssuePolicyUseCase.java",
+          "language": "java",
+          "code": "package insurance.application;\n\nimport java.math.BigDecimal;\nimport java.util.UUID;\nimport insurance.domain.Policy;\n\npublic class IssuePolicyUseCase {\n    private final PolicyRepository policies;\n\n    public IssuePolicyUseCase(PolicyRepository policies) {\n        this.policies = policies;\n    }\n\n    public PolicyView execute(Command command) {\n        Policy saved = policies.save(Policy.issue(command.holder(), command.premium()));\n        return new PolicyView(saved.id(), saved.holder(), saved.premium(), saved.status().name());\n    }\n\n    public record Command(String holder, BigDecimal premium) {}\n    public record PolicyView(UUID id, String holder, BigDecimal premium, String status) {}\n    public interface PolicyRepository {\n        Policy save(Policy policy);\n    }\n}"
+        },
+        {
+          "filename": "PolicyAdapterConfiguration.java",
+          "language": "java",
+          "code": "package insurance.adapters;\n\nimport insurance.application.IssuePolicyUseCase;\nimport insurance.application.IssuePolicyUseCase.Command;\nimport insurance.application.IssuePolicyUseCase.PolicyView;\nimport org.springframework.context.annotation.Bean;\nimport org.springframework.context.annotation.Configuration;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.web.bind.annotation.PostMapping;\nimport org.springframework.web.bind.annotation.RequestBody;\nimport org.springframework.web.bind.annotation.RestController;\n\n@Configuration\npublic class PolicyAdapterConfiguration {\n    @Bean\n    IssuePolicyUseCase issuePolicyUseCase(IssuePolicyUseCase.PolicyRepository policies) {\n        return new IssuePolicyUseCase(policies);\n    }\n    @Bean\n    IssuePolicyUseCase.PolicyRepository policyRepository(JdbcTemplate jdbc) {\n        return policy -> {\n            jdbc.update(\"insert into policy (id, holder, premium, status) values (?, ?, ?, ?)\",\n                    policy.id(), policy.holder(), policy.premium(), policy.status().name());\n            return policy;\n        };\n    }\n    @RestController\n    static class PolicyController {\n        private final IssuePolicyUseCase useCase;\n\n        PolicyController(IssuePolicyUseCase useCase) {\n            this.useCase = useCase;\n        }\n        @PostMapping(\"/policies\")\n        public PolicyView issue(@RequestBody Command command) {\n            return useCase.execute(command);\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Правило зависимостей",
+          "text": "`Policy` не импортирует Spring, use case зависит от порта, объявленного рядом с ним, а контроллер и JDBC-адаптер зависят от use case. Ни одна стрелка не ведёт из ядра наружу."
+        },
+        {
+          "title": "Границы ввода и вывода",
+          "text": "`Command` и `PolicyView` — явные вход и выход сценария. Контроллер работает с ними на своей стороне, поэтому формат HTTP не проникает в use case."
+        },
+        {
+          "title": "Сущность хранит инварианты",
+          "text": "Проверка страхователя и премии находится в `Policy`, а не в контроллере или таблице. Use case создаёт сущность и сохраняет её через порт."
+        },
+        {
+          "title": "Разница с гексагоном",
+          "text": "Гексагон подчёркивает симметричные порты вокруг ядра, Clean Architecture — слой сценариев и правило зависимостей. Здесь порт `PolicyRepository` объявлен use case, а адаптеры лежат снаружи; на практике стили часто смешивают."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Сценариев много, у них разные входы и выходы, а бизнес-правила нужно тестировать без Spring и базы.",
+      "Команда хочет явно выделить use case и защитить домен от фреймворков.",
+      "Приложение должно иметь несколько интерфейсов (HTTP, CLI, очередь) к одному ядру.",
+      "Нужно заменить БД или транспорт, не переписывая сценарии."
+    ],
+    "whenNotToUse": [
+      "Небольшой CRUD-сервис из одного контроллера и репозитория: use case добавит церемонию без пользы.",
+      "Домен уже связан с JPA-аннотациями и сеттерами; полная миграция дороже, чем постепенное выделение сценариев.",
+      "Команда не готова поддерживать границы; без дисциплины use case превратится в переименованный сервис, знающий про все слои.",
+      "Прототип, где важнее скорость проверки гипотезы, а не долгосрочная структура."
+    ],
+    "pros": [
+      "Сценарии изолированы от транспорта и БД и тестируются отдельно.",
+      "Правило зависимостей заметно в структуре импортов и пакетов.",
+      "Сущности содержат бизнес-правила и не зависят от ORM.",
+      "Смена адаптера не требует правки use case."
+    ],
+    "cons": [
+      "Больше типов и маппинга между входом, сценарием и ответом.",
+      "Границы легко нарушить, если пропустить JPA-сущность или DTO контроллера в use case.",
+      "Для простых операций слой сценариев выглядит избыточным.",
+      "Нужны договорённости о том, где живут порты и как называются слои."
+    ],
+    "related": [
+      "hexagonal-architecture",
+      "layered-architecture",
+      "dependency-inversion",
+      "repository",
+      "unit-of-work"
+    ],
+    "plainSolution": {
+      "title": "Чистая архитектура: зависимости смотрят внутрь",
+      "description": [
+        "`Policy` — сущность, которая сама проверяет данные и вычисляет премию по покрытию; `IssuePolicyUseCase` принимает команду, сохраняет полис через порт и возвращает собственное представление. `PolicyController` переводит строки в команду и обратно в текст, а `InMemoryPolicyRepository` реализует порт.",
+        "`PolicyApp.main` собирает сущности и адаптеры вручную, без контейнера. Правило зависимостей видно по импортам: контроллер и репозиторий смотрят на сценарий, сценарий — на домен, а домен не знает ни о транспорте, ни о хранилище. Плата — каждый новый способ входа или хранения требует отдельного адаптера и ручной регистрации в composition root."
+      ],
+      "framework": "Java 21 · без Spring",
+      "files": [
+        {
+          "filename": "Policy.java",
+          "language": "java",
+          "code": "package insurance.domain;\n\nimport java.math.BigDecimal;\nimport java.util.UUID;\n\npublic record Policy(UUID id, String holder, BigDecimal coverage, Status status) {\n\n    private static final BigDecimal PREMIUM_RATE = new BigDecimal(\"0.02\");\n\n    public enum Status { ISSUED, CANCELLED }\n\n    public Policy {\n        if (holder == null || holder.isBlank()) {\n            throw new IllegalArgumentException(\"Страхователь обязателен\");\n        }\n        if (coverage == null || coverage.signum() <= 0) {\n            throw new IllegalArgumentException(\"Покрытие должно быть положительным\");\n        }\n        if (status == null) {\n            throw new IllegalArgumentException(\"Статус полиса обязателен\");\n        }\n    }\n\n    public BigDecimal premium() {\n        return coverage.multiply(PREMIUM_RATE);\n    }\n\n    public static Policy issue(String holder, BigDecimal coverage) {\n        return new Policy(UUID.randomUUID(), holder, coverage, Status.ISSUED);\n    }\n}"
+        },
+        {
+          "filename": "IssuePolicyUseCase.java",
+          "language": "java",
+          "code": "package insurance.application;\n\nimport insurance.domain.Policy;\n\nimport java.math.BigDecimal;\nimport java.util.UUID;\n\npublic final class IssuePolicyUseCase {\n\n    private final PolicyRepository policies;\n\n    public IssuePolicyUseCase(PolicyRepository policies) {\n        this.policies = policies;\n    }\n\n    public PolicyView execute(Command command) {\n        Policy saved = policies.save(Policy.issue(command.holder(), command.coverage()));\n        return new PolicyView(saved.id(), saved.holder(), saved.premium(), saved.status().name());\n    }\n\n    public record Command(String holder, BigDecimal coverage) {\n    }\n\n    public record PolicyView(UUID id, String holder, BigDecimal premium, String status) {\n    }\n\n    public interface PolicyRepository {\n        Policy save(Policy policy);\n    }\n}"
+        },
+        {
+          "filename": "PolicyController.java",
+          "language": "java",
+          "code": "package insurance.adapter;\n\nimport insurance.application.IssuePolicyUseCase;\nimport insurance.application.IssuePolicyUseCase.Command;\nimport insurance.application.IssuePolicyUseCase.PolicyView;\n\nimport java.math.BigDecimal;\n\npublic final class PolicyController {\n\n    private final IssuePolicyUseCase useCase;\n\n    public PolicyController(IssuePolicyUseCase useCase) {\n        this.useCase = useCase;\n    }\n\n    public String issue(String holder, String coverage) {\n        if (coverage == null || coverage.isBlank()) {\n            return \"Ошибка: покрытие не указано\";\n        }\n        try {\n            PolicyView view = useCase.execute(new Command(holder, new BigDecimal(coverage)));\n            return \"Полис \" + view.id() + \" выдан \" + view.holder()\n                    + \", премия \" + view.premium() + \", статус \" + view.status();\n        } catch (NumberFormatException error) {\n            return \"Ошибка: покрытие должно быть числом\";\n        } catch (IllegalArgumentException error) {\n            return \"Ошибка: \" + error.getMessage();\n        }\n    }\n}"
+        },
+        {
+          "filename": "PolicyApp.java",
+          "language": "java",
+          "code": "package insurance;\n\nimport insurance.adapter.PolicyController;\nimport insurance.application.IssuePolicyUseCase;\nimport insurance.application.IssuePolicyUseCase.PolicyRepository;\nimport insurance.domain.Policy;\n\nimport java.util.LinkedHashMap;\nimport java.util.Map;\nimport java.util.UUID;\n\npublic final class PolicyApp {\n\n    public static void main(String[] args) {\n        PolicyRepository repository = new InMemoryPolicyRepository();\n        IssuePolicyUseCase useCase = new IssuePolicyUseCase(repository);\n        PolicyController controller = new PolicyController(useCase);\n\n        System.out.println(controller.issue(\"Иван Петров\", \"50000.00\"));\n        System.out.println(controller.issue(\"\", \"50000.00\"));\n    }\n\n    static final class InMemoryPolicyRepository implements PolicyRepository {\n\n        private final Map<UUID, Policy> policies = new LinkedHashMap<>();\n\n        @Override\n        public Policy save(Policy policy) {\n            policies.put(policy.id(), policy);\n            return policy;\n        }\n    }\n}"
+        }
+      ],
+      "points": [
+        {
+          "title": "Правило зависимостей",
+          "text": "Адаптеры зависят от сценария, сценарий — от сущности, сущность не зависит ни от чего; это видно по импортам."
+        },
+        {
+          "title": "Сценарий как единица",
+          "text": "`IssuePolicyUseCase` принимает команду и возвращает представление, поэтому вызывается из консоли, HTTP или теста."
+        },
+        {
+          "title": "Бизнес-правило в сущности",
+          "text": "Проверка данных и расчёт премии находятся в `Policy`, а не в контроллере."
+        },
+        {
+          "title": "Что платим",
+          "text": "Нет контейнера и готовой генерации адаптеров; новый транспорт или хранилище требуют класса-адаптера и явной сборки."
+        }
+      ]
+    }
+  }
+]

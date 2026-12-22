@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="ru" data-root="..">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Шаблоны метрик и дашбордов: как считать и настраивать — Атлас паттернов</title>
+  <meta name="description" content="Рабочие шаблоны для команды: карточка метрики, DORA и поток, SLO с error budget, дашборд, опрос и регламент отчёта.">
+  <meta name="theme-color" content="#F3EFE6">
+  <meta name="color-scheme" content="light">
+  <meta name="generator" content="Атлас паттернов">
+  
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Атлас паттернов">
+  <meta property="og:title" content="Шаблоны метрик и дашбордов: как считать и настраивать — Атлас паттернов">
+  <meta property="og:description" content="Рабочие шаблоны для команды: карточка метрики, DORA и поток, SLO с error budget, дашборд, опрос и регламент отчёта.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Шаблоны метрик и дашбордов: как считать и настраивать — Атлас паттернов">
+  <meta name="twitter:description" content="Рабочие шаблоны для команды: карточка метрики, DORA и поток, SLO с error budget, дашборд, опрос и регламент отчёта.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/vendor/prism/prism-line-numbers.min.css">
+  <link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body class="page-guide theme-teamlead">
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+  <div class="reading-progress" data-reading-progress aria-hidden="true"><span></span></div>
+  <header class="site-header" data-header>
+    <div class="container site-header__inner">
+      <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+      <nav class="main-nav" aria-label="Разделы сайта">
+        <a href="../categories/principles.html">Принципы</a>
+        <a href="../categories/creational.html">Порождающие</a>
+        <a href="../categories/structural.html">Структурные</a>
+        <a href="../categories/behavioral.html">Поведенческие</a>
+        <a href="../categories/architectural.html">Архитектура</a>
+        <a href="../categories/microservices.html">Микросервисы</a>
+        <a href="../categories/teamlead.html" aria-current="page">Тимлиду</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-catalog" href="../patterns.html">Все материалы</a>
+        <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-label="Поиск">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+          <span>Поиск</span>
+          <kbd data-search-shortcut>⌘K</kbd>
+        </button>
+        <button class="menu-toggle" type="button" data-menu-toggle aria-controls="mobile-menu" aria-expanded="false" aria-label="Открыть меню">
+          <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div class="mobile-menu" id="mobile-menu" data-menu hidden>
+    <div class="mobile-menu__scrim" data-menu-close></div>
+    <div class="mobile-menu__panel" role="dialog" aria-modal="true" aria-label="Меню сайта">
+      <div class="mobile-menu__head">
+        <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#171A1F"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#FBF8F1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+        <button class="icon-button" type="button" data-menu-close aria-label="Закрыть меню"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <button class="mobile-menu__search" type="button" data-search-open>
+        <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <span>Найти материал или проблему</span>
+      </button>
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <p class="mobile-menu__label">Категории</p>
+        <a class="mobile-menu__link" href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span class="mobile-menu__count">14</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span class="mobile-menu__count">7</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span class="mobile-menu__count">12</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span class="mobile-menu__count">6</span>
+      </a>
+        <a class="mobile-menu__link" href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span class="mobile-menu__count">20</span>
+      </a>
+        <a class="mobile-menu__link is-active" href="../categories/teamlead.html" aria-current="page">
+        <span>Тимлиду</span>
+        <span class="mobile-menu__count">18</span>
+      </a>
+        <a class="mobile-menu__link mobile-menu__link--all" href="../patterns.html">
+          <span>Все материалы</span>
+          <span class="mobile-menu__count">83</span>
+        </a>
+      </nav>
+      <p class="mobile-menu__note">Паттерны · архитектура · практика тимлида</p>
+    </div>
+  </div>
+  <main id="main" class="site-main">
+    
+    <article class="pattern-article guide-article">
+      <header class="article-hero">
+        <div class="container">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="../index.html">Главная</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><a href="../categories/teamlead.html">Тимлиду</a><span class="breadcrumbs__sep" aria-hidden="true">/</span><span aria-current="page">Шаблоны метрик и дашбордов: как считать и настраивать</span></nav>
+          <div class="article-hero__meta">
+            <a class="category-badge" href="../categories/teamlead.html">
+              <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Тимлиду</span>
+            </a>
+            <span class="article-hero__group">Шаблоны и инструменты</span>
+            <span class="level-pill level-pill--medium">Средний</span>
+            <span class="article-hero__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>21 мин чтения</span></span>
+          </div>
+          <h1>Шаблоны метрик и дашбордов: как считать и настраивать</h1>
+          <p class="article-hero__lede">Рабочие шаблоны для команды: карточка метрики, DORA и поток, SLO с error budget, дашборд, опрос и регламент отчёта.</p>
+          <div class="article-hero__foot">
+            <div class="tag-list"><span class="tag-chip">метрики</span><span class="tag-chip">дашборд</span><span class="tag-chip">DORA</span><span class="tag-chip">SLO</span><span class="tag-chip">шаблоны</span></div>
+            <div class="article-actions">
+              <button class="learn-button" type="button" data-learn-toggle data-learn-slug="teamlead-metric-templates" aria-pressed="false">
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg>
+                <span data-learn-label>Отметить изученным</span>
+              </button>
+              <button class="share-button" type="button" data-share>
+                <svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13.5a4 4 0 0 0 5.7 0l2.2-2.2a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-2.2 2.2a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+                <span>Скопировать ссылку</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="container article-layout">
+        <aside class="article-aside" aria-label="Навигация по странице">
+          <div class="aside-card aside-card--toc">
+            <p class="aside-label">На этой странице</p>
+            <nav aria-label="Содержание страницы">
+              <ol class="toc"><li><a href="#metric-card" data-toc-link="metric-card">Что должно быть в хорошей метрике</a></li><li><a href="#delivery-flow" data-toc-link="delivery-flow">DORA и потоковые метрики</a></li><li><a href="#dora-setup" data-toc-link="dora-setup">Как настроить сбор DORA</a></li><li><a href="#slo" data-toc-link="slo">Шаблон SLO и error budget</a></li><li><a href="#sources" data-toc-link="sources">Источники данных и контроль качества</a></li><li><a href="#dashboard" data-toc-link="dashboard">Как должен выглядеть дашборд</a></li><li><a href="#health" data-toc-link="health">Шаблон здоровья команды</a></li><li><a href="#reporting" data-toc-link="reporting">Регламент отчёта и цикл действий</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+            </nav>
+          </div>
+          <div class="aside-card aside-card--learn">
+            <p class="aside-label">Прогресс</p>
+            <p class="aside-status" data-learn-status>Материал ещё не отмечен</p>
+            <p class="aside-note">Отметка сохраняется в вашем браузере и помогает собрать личный маршрут.</p>
+            <a class="aside-link" href="../categories/teamlead.html">
+              Все материалы раздела <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </aside>
+
+        <div class="article-body">
+          <details class="mobile-toc">
+    <summary>Содержание <span class="mobile-toc__meta">21 мин</span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 9 7 7 7-7"/></svg></summary>
+    <ol><li><a href="#metric-card" data-toc-link="metric-card">Что должно быть в хорошей метрике</a></li><li><a href="#delivery-flow" data-toc-link="delivery-flow">DORA и потоковые метрики</a></li><li><a href="#dora-setup" data-toc-link="dora-setup">Как настроить сбор DORA</a></li><li><a href="#slo" data-toc-link="slo">Шаблон SLO и error budget</a></li><li><a href="#sources" data-toc-link="sources">Источники данных и контроль качества</a></li><li><a href="#dashboard" data-toc-link="dashboard">Как должен выглядеть дашборд</a></li><li><a href="#health" data-toc-link="health">Шаблон здоровья команды</a></li><li><a href="#reporting" data-toc-link="reporting">Регламент отчёта и цикл действий</a></li><li><a href="#related" data-toc-link="related">Связанные материалы</a></li></ol>
+  </details>
+          <div class="article-summary">
+            <p>Обзорная страница отвечает, зачем команде метрики; эта — как их описать и настроить. Здесь собраны карточки метрик, формулы DORA и потока, шаблон SLO с error budget, макет дашборда, анкета здоровья команды и регламент обзора.</p><p>Каждый шаблон можно копировать и адаптировать: определения, пороги и ритм — договорённости конкретной команды, а не универсальные нормативы. Названия таблиц, полей и метрик условны; главное — зафиксировать определения, владельца данных и решение, которое следует за отклонением.</p>
+          </div>
+
+          <section class="article-section article-section--guide" id="metric-card" aria-labelledby="metric-card-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">01</span>
+    <h2 class="article-section__title" id="metric-card-title">Что должно быть в хорошей метрике</h2>
+  </div>
+        <p class="article-section__lede">Метрика — это договорённость о вопросе, способе счёта и решении, а не число на графике. Карточка ниже фиксирует договорённость на одной странице и не даёт метрике незаметно поменять смысл.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Начинайте с вопроса: «Где застревает изменение?», «Как часто релиз ухудшает сервис?». Если вопрос размыт, любая цифра подтвердит удобную версию. Владелец, источник и период делают метрику воспроизводимой: два человека должны получить одинаковый результат по одним данным.</p><p>Отдельно опишите, что метрика не измеряет и каких решений из неё делать нельзя. Высокая deployment frequency не доказывает, что изменения маленькие и безопасные, а низкий WIP — что команда быстрее доставляет. Рядом с метрикой всегда есть место для контекста.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Пустая карточка метрики</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">metric-card-template.yaml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-metric-card-1" aria-label="Копировать код из файла metric-card-template.yaml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Шаблон: metric-card-template.yaml"><code id="code-teamlead-metric-templates-metric-card-1" class="language-yaml"># Карточка метрики. Заполните все поля до включения метрики в дашборд.
+name: Короткое имя метрики
+question: На какой вопрос команды отвечает эта метрика
+definition: Что считается, а что явно не считается
+formula: Правило расчёта и единица измерения
+unit: штуки, минуты, часы, проценты или доля
+period: Окно расчёта и гранулярность обновления
+segments: Разрезы — сервис, тип изменения, команда
+source: Система-источник и конкретный отчёт, таблица или API
+owner: Роль или человек, отвечающий за определение и качество данных
+cadence: Как часто обновляется и как часто её смотрят
+target_or_threshold: Ориентир и порог, после которого нужен разбор
+visualization: Тип графика и что показываем рядом с числом
+action: Решение, которое следует за выходом за порог</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Заполненный пример: lead time for changes</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Пример</span>
+      <span class="code-card__file">metric-card-lead-time.yaml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-metric-card-2" aria-label="Копировать код из файла metric-card-lead-time.yaml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Пример: metric-card-lead-time.yaml"><code id="code-teamlead-metric-templates-metric-card-2" class="language-yaml">name: Lead time for changes
+question: Сколько времени проходит от коммита до работающего изменения в продакшене?
+definition: Для каждого релиза берём самый ранний коммит, вошедший в релиз, и время успешного деплоя в продакшен. Коммиты без релиза не учитываем; хотфиксы учитываем как обычные релизы.
+formula: время деплоя в прод − время самого раннего коммита, затем медиана по релизам
+unit: часы
+period: последние 28 дней, пересчёт ежедневно
+segments:
+  - сервис
+  - тип изменения — обычный релиз или хотфикс
+  - команда
+source: Git-хостинг, CI/CD и журнал деплоев; связка по SHA коммита
+owner: тимлид команды сервиса
+cadence: ежедневный пересчёт; обзор на недельном статусе
+target_or_threshold: ориентир — снижение медианы относительно прошлого квартала; порог — рост больше чем на 30% три недели подряд
+visualization: крупное число с трендом за 12 недель и разбивкой по сервисам
+action: если медиана растёт, разобрать очереди ревью, ручные согласования и ожидание окна релиза</code></pre>
+  </div>
+      </div><aside class="guide-callout guide-callout--tip" role="note">
+        <strong class="guide-callout__title">Порог — не норматив</strong>
+        <p>Ориентир и порог команда выбирает по своему контексту и пересматривает после нескольких периодов. Не переносите чужое число как обязательство и не используйте порог как оценку конкретного человека.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="delivery-flow" aria-labelledby="delivery-flow-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">02</span>
+    <h2 class="article-section__title" id="delivery-flow-title">DORA и потоковые метрики</h2>
+  </div>
+        <p class="article-section__lede">DORA отвечает на вопрос, как быстро и безопасно изменение доходит до продакшена. Потоковые метрики показывают, где работа застревает внутри процесса. Это разные линейки, и подменять одну другой нельзя.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Все формулы ниже — правило расчёта, а не готовый запрос. До сбора зафиксируйте границы: какие окружения считаются продакшеном, какие статусы обозначают начало и конец работы, входят ли хотфиксы и откаты. Одни данные с разными границами дают разные цифры, поэтому определения хранятся вместе с метрикой.</p>
+      </div><div class="guide-table-block">
+        <h3 class="guide-block__title">Формулы и источники</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Формулы и источники" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Метрика</th><th scope="col">Что считаем и формула</th><th scope="col">Источник</th><th scope="col">Как читать</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Deployment frequency</td><td>Успешные деплои в продакшен за период; показывайте частоту и абсолютное число.</td><td>CI/CD, журнал деплоев, релизные теги</td><td>Смотрите вместе с change failure rate и размером изменений.</td></tr><tr><td>Lead time for changes</td><td>Медиана времени от коммита до успешного деплоя в продакшен: <code>t_деплоя − t_раннего_коммита_в_релизе</code>. Это коммит → прод.</td><td>Git, CI/CD, журнал релизов</td><td>Длинное значение указывает на очереди ревью, тестов и согласований.</td></tr><tr><td>Change failure rate</td><td>Доля релизов, после которых понадобился хотфикс, откат или аварийное исправление: <code>число таких релизов / число релизов за период</code>. Считаем исходные релизы, а не ремонтные деплои; один исходный релиз — один провал, даже если были и хотфикс, и откат.</td><td>Журнал деплоев, инциденты, метки hotfix и rollback</td><td>Без правила учёта хотфиксов и откатов метрика теряет смысл.</td></tr><tr><td>Time to restore</td><td>Медиана времени от начала деградации (а если его нельзя установить — от обнаружения) до восстановления сервиса. Коммуникация в метрику не входит. MTTR (Mean Time to Restore) — среднее по инцидентам.</td><td>Алёрты, инцидент-система, таймлайн postmortem</td><td>Смотрите распределение и повторные инциденты; важны обнаружение, диагностика и исправление.</td></tr><tr><td>Lead time (потоковый)</td><td>Время от появления запроса до результата у пользователя: <code>t_результата − t_запроса</code>; включает ожидание до старта. Не путайте с lead time for changes.</td><td>Трекер задач и дата обращения</td><td>Сигнал о приоритизации и ожидании, а не о скорости кодирования.</td></tr><tr><td>Cycle time</td><td>Время от старта работы до готовности: <code>t_готово − t_старта</code>; границы статусов зафиксированы заранее.</td><td>Трекер, история статусов</td><td>Смотрите хвост распределения, а не только медиану.</td></tr><tr><td>WIP</td><td>Число задач в работе: снимок на конец периода или среднее по снимкам; считается по статусам.</td><td>Трекер, статусы, доска</td><td>Сравнивайте с ёмкостью и размером задач; WIP без размера задачи вводит в заблуждение.</td></tr><tr><td>Throughput</td><td>Число завершённых задач за период по дате перехода в готовое состояние.</td><td>Трекер, история статусов</td><td>Полезен вместе с размером задач; не используйте как производительность людей.</td></tr><tr><td>Blocked time</td><td>Сумма времени в ожидании: внешняя зависимость, доступы, ответ смежной команды; по статусу или метке «Заблокировано».</td><td>Трекер, метки, история переходов</td><td>Отделяйте внешние блокеры от внутренних.</td></tr><tr><td>Predictability</td><td>Доля задач или целей, завершённых в обещанный период: <code>завершено в срок / обещано</code>; для целей — факт против прогноза.</td><td>План итерации, трекер, прогноз релиза</td><td>Зависит от честности прогноза; смотрите несколько периодов.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Описание потоковых метрик в конфигурации</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">flow-metrics.yaml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-delivery-flow-2" aria-label="Копировать код из файла flow-metrics.yaml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Шаблон: flow-metrics.yaml"><code id="code-teamlead-metric-templates-delivery-flow-2" class="language-yaml"># Определения потоковых метрик для команды «Платежи».
+# События и статусы — условные: подставьте те, что реально есть в вашем трекере.
+metrics:
+  - id: flow_lead_time
+    title: Lead time (запрос → результат)
+    question: Сколько ждёт пользователь от обращения до результата?
+    start_event: issue.created
+    finish_event: issue.deployed_to_prod
+    formula: median(finish_at - created_at)
+    period: last_28_days
+    segments:
+      - service
+      - issue_type
+    source: tracker
+    owner: team_lead_payments
+    visualization: trend_line_with_median
+
+  - id: cycle_time
+    title: Cycle time (в работе → готово)
+    question: Сколько задача находится в работе?
+    start_event: issue.status_changed_to_in_progress
+    finish_event: issue.status_changed_to_done
+    formula: median(done_at - in_progress_at)
+    period: last_28_days
+    segments:
+      - service
+      - issue_type
+    source: tracker
+    owner: team_lead_payments
+    visualization: histogram_with_p90
+
+  - id: blocked_time
+    title: Blocked time
+    question: Сколько времени задачи стоят в ожидании и из-за каких блокеров?
+    start_event: issue.label_added_blocked
+    finish_event: issue.label_removed_blocked
+    formula: sum(blocked_until - blocked_from)
+    period: last_28_days
+    segments:
+      - blocker_type
+    source: tracker
+    owner: team_lead_payments
+    visualization: stacked_bar_by_blocker</code></pre>
+  </div>
+      </div><aside class="guide-callout guide-callout--note" role="note">
+        <strong class="guide-callout__title">Две разные линейки</strong>
+        <p><strong>Lead time for changes</strong> измеряет путь изменения кода от коммита до продакшена и собирается из Git и CI/CD. Потоковый <strong>Lead time</strong> измеряет путь запроса от обращения до результата и собирается из трекера. Не подменяйте одну метрику другой в отчёте: они отвечают на разные вопросы и по-разному реагируют на изменения процесса.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="dora-setup" aria-labelledby="dora-setup-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">03</span>
+    <h2 class="article-section__title" id="dora-setup-title">Как настроить сбор DORA</h2>
+  </div>
+        <p class="article-section__lede">Сбор начинается с инвентаризации систем, где остаются следы изменения, и только потом строятся витрины и дашборды. Ниже — порядок шагов и правила, которые стоит согласовать до первого расчёта.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Названия таблиц, полей и статусов в примерах условны: в одной компании это GitHub, GitLab CI и Jira, в другой — Bitbucket, Jenkins и собственная инцидент-система. Важна воспроизводимая связка <code>коммит → релиз → деплой → инцидент</code>.</p>
+      </div><div class="guide-steps-block">
+        <h3 class="guide-block__title">Порядок настройки</h3>
+        <ol class="guide-steps"><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">01</span>
+              <div class="guide-step__body">
+                <strong>Инвентаризируйте источники</strong>
+                <p>Выпишите, где лежат коммиты и PR, сборки, деплои, статусы задач и инциденты. Для каждого источника укажите владельца, доступ и частоту обновления: источник без владельца быстро теряет надёжность.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">02</span>
+              <div class="guide-step__body">
+                <strong>Зафиксируйте, что считается деплоем</strong>
+                <p>Деплой — успешное изменение продакшена, меняющее поведение сервиса: артефакт, миграция или feature flag. Решите, входят ли конфиг, ручные выкладки и переключение трафика; ручной деплой должен попадать в журнал.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">03</span>
+              <div class="guide-step__body">
+                <strong>Свяжите коммиты, PR и релизы</strong>
+                <p>Надёжная связка — по SHA коммита или merge-коммита PR. В журнале деплоя — <code>deployment_id</code>, сервис, окружение, <code>commit_sha</code>, время, автор и PR. Тег сопоставьте с коммитами; связка по имени задачи — только резервная.</p>
+              </div>
+            </li><li class="guide-step">
+              <span class="guide-step__num" aria-hidden="true">04</span>
+              <div class="guide-step__body">
+                <strong>Настройте пересчёт и контроль</strong>
+                <p>Пересчитывайте ежедневно и идемпотентно: сырые события храните, агрегаты стройте из них. Проверяйте свежесть, релизы без коммитов, сервисы вне справочника и будущие даты; расхождения передавайте владельцу источника.</p>
+              </div>
+            </li></ol>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Договорённости по неоднозначным случаям</h3>
+        <ul class="guide-list"><li><strong>Боты:</strong> Dependabot, Renovate и сервисные аккаунты помечайте <code>is_bot</code>; исключайте бот-релизы из lead time, но сохраняйте их в общем числе изменений отдельным сегментом.</li><li><strong>Хотфиксы:</strong> обычный деплой с меткой <code>hotfix</code>; входит в deployment frequency, а для change failure rate помечает аварию.</li><li><strong>Откаты:</strong> событие деплоя с меткой <code>rollback</code>; помечает исходный релиз, но не удваивает числитель change failure rate.</li><li><strong>Rebase и squash:</strong> старый SHA исчезает; связывайте деплой с merge-коммитом PR или его идентификатором.</li><li><strong>Часовые пояса:</strong> храните UTC, показывайте пояс команды; проверяйте переход на летнее время.</li><li><strong>Праздники:</strong> не удаляйте нерабочие дни, а помечайте в календаре; сравнивайте периоды по одному календарю.</li><li><strong>Качество данных:</strong> раз в месяц сверяйте деплои с журналом платформы и сервисы со справочником; расхождение исправляйте в источнике.</li><li><strong>Релизы без коммитов:</strong> изменения конфигурации, ручные выкладки и переключение флага без нового кода не входят в lead time по коммитам; исключайте их из расчёта и считайте отдельным счётчиком.</li></ul>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Связка и расчёт lead time for changes</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Запрос</span>
+      <span class="code-card__file">lead-time-for-changes.sql</span>
+      <span class="code-card__lang">SQL</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-dora-setup-3" aria-label="Копировать код из файла lead-time-for-changes.sql">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-sql line-numbers" tabindex="0" aria-label="Запрос: lead-time-for-changes.sql"><code id="code-teamlead-metric-templates-dora-setup-3" class="language-sql">-- Диалект: PostgreSQL. Условные таблицы и поля. Замените имена на свои:
+-- deployments, deployment_commits, commits и services из хранилища команды.
+-- В lead time входят только релизы с человеческими коммитами; бот-коммиты
+-- не должны задавать первый коммит релиза.
+WITH production_releases AS (
+  SELECT
+    d.deployment_id,
+    d.service_id,
+    d.kind,
+    d.deployed_at
+  FROM deployments d
+  WHERE d.environment = &#39;production&#39;
+    AND d.status = &#39;succeeded&#39;
+    AND d.deployed_at &gt;= CURRENT_DATE - INTERVAL &#39;90 days&#39;
+),
+release_commits AS (
+  SELECT
+    r.deployment_id,
+    r.service_id,
+    r.kind,
+    r.deployed_at,
+    c.commit_sha,
+    c.committed_at,
+    c.is_bot
+  FROM production_releases r
+  LEFT JOIN deployment_commits dc ON dc.deployment_id = r.deployment_id
+  LEFT JOIN commits c ON c.commit_sha = dc.commit_sha
+),
+per_release AS (
+  SELECT
+    deployment_id,
+    service_id,
+    kind,
+    deployed_at,
+    MIN(committed_at) FILTER (WHERE NOT is_bot) AS first_human_commit_at,
+    COUNT(commit_sha) FILTER (WHERE NOT is_bot) AS human_commits
+  FROM release_commits
+  GROUP BY deployment_id, service_id, kind, deployed_at
+)
+SELECT
+  service_id,
+  kind,
+  DATE_TRUNC(&#39;week&#39;, deployed_at) AS week,
+  COUNT(*) AS releases,
+  PERCENTILE_CONT(0.5) WITHIN GROUP (
+    ORDER BY EXTRACT(EPOCH FROM (deployed_at - first_human_commit_at)) / 3600.0
+  ) AS median_lead_time_hours
+FROM per_release
+WHERE human_commits &gt; 0
+GROUP BY service_id, kind, DATE_TRUNC(&#39;week&#39;, deployed_at)
+ORDER BY week, service_id, kind;
+
+-- Релизы без человеческих коммитов (конфиг, ручные выкладки, флаги) в этот
+-- расчёт не входят. Их количество проверяйте отдельным запросом к per_release
+-- по условию human_commits = 0, иначе журнал деплоев и lead time разойдутся.</code></pre>
+  </div>
+      </div><aside class="guide-callout guide-callout--warning" role="note">
+        <strong class="guide-callout__title">Проверьте связку вручную</strong>
+        <p>Прежде чем верить дашборду, возьмите десять последних релизов и сверьте их с коммитами, PR и временем деплоя. Ошибка в связке обычно не заметна в агрегате, но ломает выводы: релиз без коммитов выглядит мгновенным, а репозиторий с переписанной историей — как отсутствие изменений.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="slo" aria-labelledby="slo-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">04</span>
+    <h2 class="article-section__title" id="slo-title">Шаблон SLO и error budget</h2>
+  </div>
+        <p class="article-section__lede">SLO задаёт внутреннюю цель по надёжности, по которой команда принимает решения о риске. SLI — это измерение, target — целевое значение, window — окно усреднения, error budget — допустимый остаток нарушений.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Выбирайте SLI по пользовательским сценариям, а не по числу существующих эндпоинтов. Для API это обычно доступность, задержка и корректность ответа; для фоновых задач — свежесть данных и доля успешно обработанных сообщений. Начните с двух-трёх критичных сценариев: SLO на всё сразу не читается и не управляет приоритетами.</p><p>В примере ниже 4xx и 5xx считаются плохими событиями; если для вашего API клиентские 4xx — не ошибка, зафиксируйте это в определении и замените matcher в запросе. Синтетические пробы и таймауты должны быть отдельными метриками или recording rules, иначе они не попадут в SLI.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">SLO для критичного API</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">slo-api-availability.yaml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-slo-1" aria-label="Копировать код из файла slo-api-availability.yaml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Шаблон: slo-api-availability.yaml"><code id="code-teamlead-metric-templates-slo-1" class="language-yaml"># SLO для критичного API. Значения примерные: согласуйте их
+# с владельцем продукта и владельцем сервиса.
+service: payments-api
+owner: team_lead_payments
+slis:
+  - name: availability
+    description: Доля успешных запросов подтверждения оплаты
+    route: &quot;/v1/payments/{id}/confirm&quot;
+    good_events: HTTP 2xx и 3xx на этом маршруте; таймауты считаются плохими событиями
+    valid_events: все запросы к маршруту, включая 4xx и таймауты
+    window: 30d
+    slo:
+      target: &quot;99.9%&quot;
+      error_budget: &quot;0.1% запросов; при равномерном трафике около 43m 12s в месяц&quot;
+    measurement: серверные метрики на шлюзе; таймаут должен иметь статус ошибки или отдельную метрику; синтетические пробы подключаются отдельным SLI или recording rule
+  - name: latency
+    description: Задержка подтверждения оплаты на 95-м перцентиле
+    route: &quot;/v1/payments/{id}/confirm&quot;
+    good_events: запросы, уложившиеся в 300 мс
+    valid_events: все запросы к маршруту
+    window: 30d
+    slo:
+      target: &quot;95% запросов быстрее 300 мс&quot;
+      error_budget: &quot;5% запросов могут быть медленнее 300 мс&quot;
+    measurement: гистограмма на шлюзе и в приложении
+alerts:
+  # 14.4x и 6x — пример порогов для availability 99.9% на 30 дней.
+  # Для latency нужны отдельные пороги и error budget.
+  sli: availability
+  burn_rate:
+    - window: 1h
+      threshold: &quot;14.4x&quot;
+      severity: page
+    - window: 6h
+      threshold: &quot;6x&quot;
+      severity: warn
+error_budget_policy:
+  seventy_percent: обсудить с владельцем продукта рискованные релизы
+  exhausted: релизы только на исправление надёжности, пока бюджет не восстановится</code></pre>
+  </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Примеры PromQL для SLI</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Запросы</span>
+      <span class="code-card__file">slo-promql.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-slo-2" aria-label="Копировать код из файла slo-promql.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Запросы: slo-promql.txt"><code id="code-teamlead-metric-templates-slo-2" class="language-text"># Доступность считается по маршруту. 4xx и 5xx — плохие события,
+# как в good_events/valid_events; таймауты должны быть отражены в статусе
+# или отдельной метрике. Синтетические пробы сюда не входят.
+#
+# Доля ошибок за 5 минут:
+(
+  sum(rate(http_requests_total{service=&quot;payments-api&quot;, route=&quot;/v1/payments/{id}/confirm&quot;, status!~&quot;2..|3..&quot;}[5m]))
+  or vector(0)
+)
+/
+sum(rate(http_requests_total{service=&quot;payments-api&quot;, route=&quot;/v1/payments/{id}/confirm&quot;}[5m]))
+
+# Доступность за 30 дней: единица минус доля ошибок.
+1 - (
+  (
+    sum(increase(http_requests_total{service=&quot;payments-api&quot;, route=&quot;/v1/payments/{id}/confirm&quot;, status!~&quot;2..|3..&quot;}[30d]))
+    or vector(0)
+  )
+  /
+  sum(increase(http_requests_total{service=&quot;payments-api&quot;, route=&quot;/v1/payments/{id}/confirm&quot;}[30d]))
+)
+
+# Задержка на 95-м перцентиле по гистограмме.
+histogram_quantile(0.95,
+  sum by (le) (rate(http_request_duration_seconds_bucket{service=&quot;payments-api&quot;, route=&quot;/v1/payments/{id}/confirm&quot;}[5m]))
+)
+
+# Доля запросов, уложившихся в 300 мс, для SLO «95% быстрее 300 мс».
+sum(rate(http_request_duration_seconds_bucket{service=&quot;payments-api&quot;, route=&quot;/v1/payments/{id}/confirm&quot;, le=&quot;0.3&quot;}[5m]))
+/
+sum(rate(http_request_duration_seconds_count{service=&quot;payments-api&quot;, route=&quot;/v1/payments/{id}/confirm&quot;}[5m]))</code></pre>
+  </div>
+      </div><div class="guide-table-block">
+        <h3 class="guide-block__title">Типы SLO для API</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Типы SLO для API" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Тип SLO</th><th scope="col">SLI</th><th scope="col">Пример цели</th><th scope="col">Что ловит</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Доступность</td><td>Доля запросов с ответом <code>2xx/3xx</code> на критичном маршруте; <code>4xx</code>, <code>5xx</code> и таймауты — плохие события. Синтетические пробы — отдельный SLI или recording rule.</td><td>99,9% за 30 дней</td><td>Отказы, недоступность, обрывы после деплоя.</td></tr><tr><td>Задержка</td><td>Доля запросов быстрее порога или p95/p99 на ключевом маршруте.</td><td>95% запросов быстрее 300 мс за 30 дней</td><td>Медленные ответы и деградация под нагрузкой.</td></tr><tr><td>Корректность</td><td>Доля операций с ожидаемым результатом: сверка ответа, статуса платежа или записи в БД.</td><td>99,95% подтверждений без расхождения за 30 дней</td><td>Тихие ошибки, когда ответ <code>2xx</code> не соответствует результату.</td></tr><tr><td>Свежесть данных</td><td>Возраст данных, отдаваемых API, или лаг синхронизации.</td><td>99% ответов с данными не старше 5 минут</td><td>Устаревшие данные, лаг репликации, застрявшая очередь.</td></tr><tr><td>Консистентность чтения</td><td>Доля чтений после записи, в которых видны последние данные.</td><td>99,9% чтений видят запись не позднее 2 секунд</td><td>Реплики, кэш, eventual consistency без ясного окна.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Правило error budget</h3>
+        <ul class="guide-list"><li>Error budget — разрешение на риск: пока бюджет есть, команда может выпускать изменения, которые могут его потратить.</li><li>Смотрите и расход за окно SLO, и burn rate на коротком окне, чтобы увидеть аварию раньше конца месяца.</li><li>При исчерпании приостановите изменения, влияющие на SLI, и направьте ёмкость на надёжность; исключения согласуют владельцы сервиса и продукта.</li><li>После восстановления бюджета или явного пересмотра цели вернитесь к обычному режиму. Недостижимую цель пересмотрите, а не требуйте героизма.</li><li>SLO пересматривайте по тренду и риску; не подгоняйте цель под текущее значение без обсуждения.</li></ul>
+      </div><aside class="guide-callout guide-callout--note" role="note">
+        <strong class="guide-callout__title">SLO и SLA — разные вещи</strong>
+        <p><strong>SLO (Service Level Objective)</strong> — внутренняя цель команды по качеству сервиса. <strong>SLA (Service Level Agreement)</strong> — внешнее обязательство перед клиентом с возможными последствиями. Цель внутри обычно строже обязательства, чтобы до нарушения SLA оставался запас; SLO не заменяет договор с клиентом.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="sources" aria-labelledby="sources-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">05</span>
+    <h2 class="article-section__title" id="sources-title">Источники данных и контроль качества</h2>
+  </div>
+        <p class="article-section__lede">Метрика ломается не из-за формулы, а из-за источника. Реестр источников — такая же часть настройки, как карточка метрики: он отвечает на вопросы, откуда взялось число и кто исправит ошибку.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Заполните реестр один раз для основных групп метрик и обновляйте при смене платформы, схемы или владельца. Если два источника дают разные значения одного показателя, сначала решите, какой из них канонический.</p>
+      </div><div class="guide-table-block">
+        <h3 class="guide-block__title">Реестр источников</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Реестр источников" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Метрика/группа</th><th scope="col">Источник</th><th scope="col">Событие/поле</th><th scope="col">Владелец</th><th scope="col">Риск качества</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>DORA: деплои</td><td>CI/CD, журнал релизов</td><td><code>deployment.id</code>, <code>environment</code>, <code>status</code>, <code>deployed_at</code>, <code>commit_sha</code></td><td>платформа или команда сервиса</td><td>Деплой без коммита; ручная выкладка вне лога.</td></tr><tr><td>DORA: lead time for changes</td><td>Git-хостинг, CI/CD</td><td><code>commit.sha</code>, <code>committed_at</code>, <code>release.tag</code>, <code>merge_commit_sha</code></td><td>команда сервиса</td><td>Squash и rebase меняют SHA; коммиты без релиза.</td></tr><tr><td>Поток</td><td>Трекер</td><td><code>issue.id</code>, <code>status</code>, <code>status_changed_at</code>, <code>labels</code></td><td>тимлид или владелец процесса</td><td>Статусы меняют задним числом; забытые задачи; дубли.</td></tr><tr><td>SLO и инциденты</td><td>Мониторинг, инцидент-система</td><td><code>alert.started_at</code>, <code>incident.detected_at</code>, <code>restored_at</code>, <code>severity</code></td><td>дежурный или владелец сервиса</td><td>Разное начало отсчёта; ручная фиксация; ложные алерты.</td></tr><tr><td>Нагрузка дежурств</td><td>График on-call, алерты</td><td><code>shift.start</code>, <code>page.night</code>, <code>incident.id</code></td><td>тимлид</td><td>Часовые пояса; ложные страницы.</td></tr><tr><td>Здоровье команды</td><td>Анонимный опрос, HR-данные</td><td><code>survey.period</code>, <code>anonymous_response_id</code>, <code>enps_score</code>, <code>overtime_hours</code></td><td>тимлид вместе с HR</td><td>Малые выборки; потеря анонимности; разная методика.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><div class="guide-checklist">
+        <h3 class="guide-block__title">Чек-лист настройки сбора</h3>
+        <ul class="guide-checklist__items"><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span><strong>Единый ID:</strong> у коммита, PR, релиза, инцидента и задачи есть стабильный идентификатор и связь между системами.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span><strong>Timestamp:</strong> время в UTC, при смене пояса не пересчитывается; источник времени указан.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span><strong>Статусы:</strong> словарь статусов и переходов зафиксирован; «готово» значит одно и то же в трекере и релизе.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span><strong>Timezone и календарь:</strong> отчёты в поясе команды; праздники не удаляются, а помечаются.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span><strong>Дубли и боты:</strong> дедупликация по ID; боты и сервисные аккаунты помечены и исключены из метрик людей.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span><strong>Backfill:</strong> история дозагружается идемпотентно, пересчёт не создаёт дублей.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span><strong>Ручные корректировки:</strong> фиксируются автором, причиной и датой; лучше — в журнале правок.</span></li><li><span class="guide-checklist__mark"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg></span><span><strong>Документация:</strong> карточка метрики, владелец, описание полей и дата проверки.</span></li></ul>
+      </div><aside class="guide-callout guide-callout--warning" role="note">
+        <strong class="guide-callout__title">Не удаляйте расхождения молча</strong>
+        <p>Если данные не сходятся, зафиксируйте расхождение и правила его обработки. Тихая фильтрация «странных» релизов или задач делает дашборд красивее, но лишает команду сигнала о проблеме в процессе.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="dashboard" aria-labelledby="dashboard-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">06</span>
+    <h2 class="article-section__title" id="dashboard-title">Как должен выглядеть дашборд</h2>
+  </div>
+        <p class="article-section__lede">Дашборд — страница для разговора, а не архив графиков. На первом экране должно хватать места для четырёх DORA-карточек, потока, надёжности и здоровья команды; всё остальное — глубже.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Порядок рядов отражает вопросы, которые задаёт команда: как мы доставляем, где застревает работа, насколько сервис выполняет обещания и в каком состоянии команда. Виджет, который не отвечает ни на один из этих вопросов, не должен занимать верхний ряд.</p>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Каркас дашборда команды</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Макет</span>
+      <span class="code-card__file">team-dashboard-layout.yaml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-dashboard-1" aria-label="Копировать код из файла team-dashboard-layout.yaml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Макет: team-dashboard-layout.yaml"><code id="code-teamlead-metric-templates-dashboard-1" class="language-yaml"># Макет дашборда команды. В виджетах указаны источник, владелец и ссылка на карточку метрики.
+title: Команда «Платежи» — доставка и здоровье
+updated_at: 2026-12-17T10:00:00Z
+refresh: every_15_minutes
+rows:
+  - id: dora
+    title: Верхний ряд — DORA
+    widgets:
+      - metric: deployment_frequency
+        type: number_with_sparkline
+        compare: previous_28_days
+        threshold: рост или падение против прошлого периода — повод для разбора
+        drill_down: deployments_by_service
+        definition: metric-card-deployment-frequency
+      - metric: lead_time_for_changes
+        type: median_with_trend
+        compare: previous_28_days
+        detail: p50, p90, разбивка обычный релиз / хотфикс
+        drill_down: releases_with_slowest_lead_time
+        definition: metric-card-lead-time-for-changes
+      - metric: change_failure_rate
+        type: percent_with_trend
+        compare: previous_28_days
+        detail: доля релизов с хотфиксом или откатом
+        drill_down: failed_releases
+        definition: metric-card-change-failure-rate
+      - metric: time_to_restore
+        type: median_with_distribution
+        compare: previous_quarter
+        detail: медиана и p90; отдельно время обнаружения и восстановления
+        drill_down: incidents_list
+        definition: metric-card-time-to-restore
+
+  - id: flow
+    title: Второй ряд — поток
+    widgets:
+      - metric: flow_lead_time
+        type: median_with_trend
+        compare: previous_28_days
+        drill_down: slowest_issues
+      - metric: cycle_time
+        type: histogram
+        compare: previous_28_days
+        drill_down: issues_by_stage
+      - metric: wip
+        type: number_with_trend
+        compare: previous_week
+        context: WIP на конец дня, среднее за неделю
+        drill_down: issues_in_progress
+      - metric: blocked_time
+        type: stacked_bar
+        compare: previous_28_days
+        drill_down: blocked_issues_by_type
+
+  - id: reliability
+    title: Третий ряд — SLO и инциденты
+    widgets:
+      - metric: slo_availability_payments_api
+        type: budget_burn_down
+        compare: 30-day window
+        detail: остаток error budget и burn rate
+        drill_down: slo_incidents
+      - metric: slo_latency_payments_api
+        type: budget_burn_down
+        compare: 30-day window
+        detail: доля запросов быстрее 300 мс
+        drill_down: slow_requests
+      - metric: open_incidents
+        type: table
+        detail: severity, владелец, время с начала
+        drill_down: incident_details
+
+  - id: health
+    title: Четвёртый ряд — здоровье команды
+    widgets:
+      - metric: enps
+        type: number_with_trend
+        compare: previous_quarter
+        detail: только агрегат по команде, без разбивки по людям
+        drill_down: none
+      - metric: on_call_load
+        type: bar_by_rotation_week
+        compare: previous_month
+        detail: агрегировано по неделям, без имён; разбор нагрузки — с согласия команды
+        drill_down: on_call_schedule
+      - metric: overtime_share
+        type: trend_line
+        compare: previous_quarter
+        detail: доля людей с переработками выше локальной политики
+      - metric: bus_factor
+        type: table
+        detail: критичные сервисы и число независимых владельцев</code></pre>
+  </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Правила визуализации</h3>
+        <ul class="guide-list"><li><strong>Крупное число:</strong> главное видно сразу; единица и период подписаны.</li><li><strong>Тренд:</strong> 8–12 недель, а не одна точка «вчера».</li><li><strong>Сравнение:</strong> подписано, с чем — прошлые 28 дней, квартал или тот же период год назад.</li><li><strong>Контекст:</strong> число релизов, размер системы, дежурные, сезонность.</li><li><strong>Порог:</strong> целевой диапазон или линия разбора; это договорённость, а не норматив.</li><li><strong>Drill-down:</strong> путь к релизам, задачам или инцидентам, из которых собрано число.</li><li><strong>Ссылка на определение:</strong> формула, владелец и период в одном переходе.</li><li><strong>Дата обновления:</strong> видно, когда данные обновились и насколько свеж источник.</li></ul>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Чего не должно быть</h3>
+        <ul class="guide-list"><li><strong>Vanity metrics:</strong> коммиты, строки кода, закрытые тикеты без контекста.</li><li><strong>Индивидуальные рейтинги:</strong> графики активности и сравнения людей на общем дашборде.</li><li><strong>Графики без решения:</strong> виджет, который не ведёт к действию, убирайте с первого экрана.</li><li><strong>Разные единицы на одном графике</strong> без общей шкалы.</li><li><strong>Ручные дашборды без обновления:</strong> лучше без графика, чем с устаревающим.</li></ul>
+      </div>
+      </section><section class="article-section article-section--guide" id="health" aria-labelledby="health-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">07</span>
+    <h2 class="article-section__title" id="health-title">Шаблон здоровья команды</h2>
+  </div>
+        <p class="article-section__lede">Здоровье команды измеряют бережно: здесь легко получить красивые цифры и потерять доверие. Опрос и объективные сигналы нужны для разговора о рабочих условиях, а не для рейтинга людей.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Соберите короткий анонимный опрос раз в квартал с одинаковыми вопросами и шкалой, чтобы видеть тренд. Не добавляйте вопросы, позволяющие узнать автора, и не показывайте подгруппы меньше согласованного минимума (например, семи ответов); маленькие группы объединяйте.</p><p>Рядом держите объективные сигналы: дежурства, ночные страницы, переработки, уходы, число людей, способных поддержать каждый критичный сервис. Их показывайте в агрегированном виде и обсуждайте с командой заранее.</p><p>eNPS задаёт вопрос о компании, а не о команде: это организационная метрика, а командный срез — лишь способ посмотреть на неё в контексте. Остальные вопросы опроса относятся к команде.</p>
+      </div><div class="guide-table-block">
+        <h3 class="guide-block__title">Метрики здоровья</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Метрики здоровья" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Метрика</th><th scope="col">Как считаем</th><th scope="col">Период</th><th scope="col">Как читать и чего не делать</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>eNPS</td><td>Доля промоутеров (9–10) минус доля критиков (0–6) по шкале 0–10.</td><td>Раз в квартал</td><td>Тренд важнее числа; при малой выборке выводов не делайте.</td></tr><tr><td>Загрузка дежурств</td><td>Ночные страницы и часы on-call на ротацию; доля страниц, потребовавших действия.</td><td>Месяц</td><td>Сравнивайте ротации, а не людей; чистите шум.</td></tr><tr><td>Bus factor</td><td>Число людей, способных поддержать и восстановить каждый критичный сервис.</td><td>Квартал</td><td>Один владелец — планируйте ротацию и парное знакомство.</td></tr><tr><td>Доля переработок</td><td>Доля людей с часами выше локальной политики по табелю или самоотчёту.</td><td>Месяц</td><td>Не рейтинг; проверяйте причину — релиз, дежурство, планирование.</td></tr><tr><td>Текучесть</td><td>Ушедшие за 12 месяцев / средняя численность; отдельно по собственной воле и ключевые роли.</td><td>Квартал</td><td>В маленькой команде один уход — большой процент; смотрите причины.</td></tr><tr><td>Team health</td><td>Средний балл по ясности целей, обратной связи, нагрузке и безопасности.</td><td>Квартал</td><td>Тренд и комментарии; не связывайте с оценкой эффективности.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Анкета здоровья команды</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">team-health-survey.yaml</span>
+      <span class="code-card__lang">YAML</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-health-2" aria-label="Копировать код из файла team-health-survey.yaml">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-yaml line-numbers" tabindex="0" aria-label="Шаблон: team-health-survey.yaml"><code id="code-teamlead-metric-templates-health-2" class="language-yaml"># Анонимный опрос команды. Вопросы и шкала не меняются между волнами,
+# иначе тренд невозможно сравнивать. Ответы не содержат имён и ID сотрудников.
+survey_id: team-health-2026-q4
+team: payments
+period: 2026-10-01..2026-10-14
+anonymous: true
+# Агрегат по команде показываем при 5+ ответах; подгруппы меньше 7 не раскрываем.
+min_subgroup_size: 7
+team_aggregate_min_responses: 5
+scale: 0..10
+questions:
+  - id: enps
+    text: Насколько вероятно, что вы порекомендуете компанию как место работы?
+    type: scale_0_10
+  - id: clarity
+    text: Я понимаю, какие результаты от команды ожидаются в этом квартале.
+    type: scale_0_10
+  - id: feedback
+    text: Я получаю обратную связь, по которой понимаю, что делать дальше.
+    type: scale_0_10
+  - id: load
+    text: Моя нагрузка посильна в течение обычной недели.
+    type: scale_0_10
+  - id: safety
+    text: Я могу сообщить о проблеме, не опасаясь последствий.
+    type: scale_0_10
+  - id: on_call
+    text: Дежурства распределены справедливо и не мешают восстановлению.
+    type: scale_0_10
+open_questions:
+  - id: improvement
+    text: Что одно команда могла бы изменить, чтобы работать спокойнее?
+    type: free_text
+reporting:
+  segments: только уровень команды; подгруппы — после агрегации и при достаточном числе ответов
+  individual_results: запрещены
+  raw_answers_retention: два квартала
+  shared_with: команда и руководитель в агрегированном виде</code></pre>
+  </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Оговорки</h3>
+        <ul class="guide-list"><li><strong>Малые выборки:</strong> при 5–7 ответах один голос сильно меняет процент; показывайте число ответов и не делайте выводов по разнице в один-два голоса.</li><li><strong>Этика:</strong> объясните, зачем опрос, кто увидит результаты и что изменится; не используйте ответы для performance review и не цитируйте узнаваемые комментарии.</li><li><strong>Тренд:</strong> сравнивайте волны с одинаковыми вопросами и шкалой; после смены методики тренд начинается заново.</li><li><strong>Сравнение команд:</strong> разный состав, продукт и нагрузка делают рейтинг бессмысленным.</li></ul>
+      </div><aside class="guide-callout guide-callout--warning" role="note">
+        <strong class="guide-callout__title">Анонимность легко потерять в деталях</strong>
+        <p>Дата заполнения, редкая должность, уникальная формулировка в свободном ответе — всё это может выдать автора. Не собирайте лишние идентификаторы и не показывайте подгруппы меньше согласованного минимума; агрегат по команде показывайте вместе с числом ответов.</p>
+      </aside>
+      </section><section class="article-section article-section--guide" id="reporting" aria-labelledby="reporting-title">
+        <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">08</span>
+    <h2 class="article-section__title" id="reporting-title">Регламент отчёта и цикл действий</h2>
+  </div>
+        <p class="article-section__lede">Отчёт нужен не для того, чтобы показать цифры, а чтобы принять решение. Ритм задаёт частоту, шаблон — структуру, журнал действий — память о том, что обещали сделать.</p>
+        <div class="article-prose guide-prose">
+        
+        <p>Отчёт строится по схеме: факт, контекст, решение или запрос. Факт — что изменилось в метриках, контекст — что могло повлиять, решение — что делает команда, запрос — что нужно читателю. Если нет ни решения, ни запроса, следующий отчёт не нужен.</p>
+      </div><div class="guide-table-block">
+        <h3 class="guide-block__title">Ритм обзора</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Ритм обзора" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Ритм</th><th scope="col">Что смотрим</th><th scope="col">Кто участвует</th><th scope="col">Результат</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Каждую неделю, 15–20 минут</td><td>DORA, WIP и блокеры, открытые инциденты и SLO</td><td>тимлид, tech lead, дежурный</td><td>Одно-два действия с владельцем и сроком.</td></tr><tr><td>Каждую неделю, асинхронно, 10–15 минут</td><td>Короткий статус для продукта и руководителя: план/факт, риски, запросы</td><td>тимлид → продукт, руководитель</td><td>Решения или снятие блокеров; без отдельной встречи, если вопросов нет.</td></tr><tr><td>Раз в месяц, 45–60 минут</td><td>Тренды за 4–12 недель, health-сигналы, повторные инциденты, журнал действий</td><td>тимлид, команда, при необходимости продукт</td><td>Приоритеты и решения по рискам.</td></tr><tr><td>Раз в квартал</td><td>SLO и error budget, опрос, текучесть, bus factor</td><td>тимлид, руководитель, продукт, HR</td><td>Пересмотр целей и планов.</td></tr><tr><td>После инцидента</td><td>Таймлайн, time to restore, action items</td><td>команда и владелец сервиса</td><td>Action items с владельцем, сроком и проверкой.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><div class="guide-list-block">
+        <h3 class="guide-block__title">Кто смотрит и какие решения принимает</h3>
+        <ul class="guide-list"><li><strong>Команда</strong> — недельный обзор без поиска виноватых: находки уходят в задачи.</li><li><strong>Тимлид и tech lead</strong> — проверяют свежесть данных и готовят контекст; не показывают цифры, которые сами не проверили.</li><li><strong>Руководитель и стейкхолдеры</strong> — получают недельный короткий статус и месячный или квартальный отчёт с одним-двумя сигналами и конкретным запросом: ресурс, приоритет, снятие блокера.</li><li><strong>Решения</strong> — изменить процесс, приостановить рискные изменения при исчерпанном бюджете, запросить ресурс, отменить метрику, которая не меняет решений.</li></ul>
+      </div><div class="guide-code-block">
+        <h3 class="guide-block__title">Шаблон месячного отчёта</h3>
+        <div class="code-card code-card--guide">
+    <div class="code-card__bar">
+      <span class="code-card__kind"><span class="code-card__dot"></span>Шаблон</span>
+      <span class="code-card__file">metric-report.txt</span>
+      <span class="code-card__lang">Текст</span>
+      <button class="copy-button" type="button" data-copy="code-teamlead-metric-templates-reporting-3" aria-label="Копировать код из файла metric-report.txt">
+        <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15.5V5.8A1.8 1.8 0 0 1 6.8 4h9.7"/></svg>
+        <span>Копировать</span>
+      </button>
+    </div>
+    <pre class="language-text line-numbers" tabindex="0" aria-label="Шаблон: metric-report.txt"><code id="code-teamlead-metric-templates-reporting-3" class="language-text">ОТЧЁТ КОМАНДЫ «ПЛАТЕЖИ» ЗА НОЯБРЬ 2026
+Период: 1–30 ноября 2026, время указано в UTC+3
+Подготовил: тимлид; данные обновлены: 1 декабря 2026, 10:00
+
+1. ФАКТ
+- Deployment frequency: 18 релизов, медиана 4 в неделю (прошлый месяц — 15).
+- Lead time for changes: медиана 3,4 дня (прошлый месяц — 4,8 дня), p90 — 9,1 дня.
+- Change failure rate: 11% (2 из 18 релизов). Релизы 3 и 17 ноября потребовали отката после включения флага; считаем исходные релизы, а не ремонтные деплои.
+- Time to restore: медиана 38 минут (прошлый месяц — 52 минуты), SEV-1 не было.
+- Error budget SLO доступности API: израсходовано 62% за 30 дней.
+- Error budget SLO latency: израсходовано 35% за 30 дней.
+
+2. КОНТЕКСТ
+- Оба случая 3 и 17 ноября — включение флага возвратов без проверки контракта; после каждого сработал rollback.
+- В команде 6 человек, один в отпуске с 10 по 21 ноября; дежурства делили 5 инженеров.
+- Очередь ревью выросла из-за релиза смежного сервиса; часть изменений ждала апрув 3+ дня.
+- Две деградации интеграции с банком дали 35% расхода error budget SLO latency.
+
+3. РЕШЕНИЕ И ЗАПРОС
+- Решение: до 12 декабря добавить проверку контракта в пайплайн перед включением флага; владелец — tech lead, срок — 12 декабря.
+- Решение: сузить окно дежурства до недели и добавить вторую линию на ночные релизы; владелец — тимлид, срок — 15 декабря.
+- Запрос: приоритезировать исправление интеграции с банком и выделить контрактного инженера на 2 недели.
+- Следующий обзор: 22 декабря, разберём эффект проверки контракта и burn rate SLO.</code></pre>
+  </div>
+      </div><div class="guide-table-block">
+        <h3 class="guide-block__title">Журнал действий</h3>
+        <div class="guide-table-wrap" role="region" aria-label="Журнал действий" tabindex="0">
+          <table class="guide-table">
+            
+            <thead>
+              <tr><th scope="col">Дата</th><th scope="col">Наблюдение и метрика</th><th scope="col">Решение или запрос</th><th scope="col">Владелец</th><th scope="col">Срок</th><th scope="col">Как проверим</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>2026-11-17</td><td>Change failure rate: 2 из 18 релизов (3 и 17 ноября) потребовали отката после включения флага</td><td>Проверка контракта в пайплайне</td><td>tech lead</td><td>2026-12-12</td><td>Повторный прогон релиза и ревью 22.12</td></tr><tr><td>2026-11-10</td><td>WIP вырос до 14, lead time +2 дня</td><td>Ограничить WIP до 6 и ввести ежедневный разбор очереди</td><td>тимлид</td><td>2026-12-05</td><td>График WIP и время в ревью</td></tr><tr><td>2026-11-17</td><td>SLO latency: израсходовано 35% бюджета</td><td>Приоритет исправлению интеграции с банком</td><td>владелец сервиса</td><td>2026-12-08</td><td>Burn rate за 7 и 30 дней</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div><aside class="guide-callout guide-callout--warning" role="note">
+        <strong class="guide-callout__title">Одна метрика не становится KPI для наказания</strong>
+        <p>Если deployment frequency или lead time начинают использовать для оценки конкретных разработчиков, команда будет управлять показателем: дробить релизы, задерживать статусы, скрывать инциденты. Метрика описывает систему и помогает выбирать следующий шаг; персональная ответственность обсуждается отдельно и по результатам работы, а не по графику.</p>
+      </aside>
+      </section>
+
+          <section class="article-section article-section--related" id="related" aria-labelledby="related-title">
+            <div class="article-section__head">
+    <span class="article-section__num" aria-hidden="true">09</span>
+    <h2 class="article-section__title" id="related-title">Связанные материалы</h2>
+  </div>
+            <div class="cards-grid cards-grid--related"><article class="pattern-card theme-teamlead" data-slug="teamlead-metrics" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-metrics.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Метрики команды: результат, а не суета</h3>
+      <p class="pattern-card__tagline">Метрики нужны, чтобы раньше замечать проблемы и принимать решения, а не чтобы оценивать людей по числу коммитов и закрытых задач.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-planning" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-planning.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Планирование и декомпозиция: от цели к задачам</h3>
+      <p class="pattern-card__tagline">Как превратить цель в выполнимый план: входы, вертикальная декомпозиция, оценка, ёмкость, зависимости и планирование без иллюзий.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>7 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-stakeholders" data-category="teamlead" data-level="Средний">
+    <a class="pattern-card__link" href="../patterns/teamlead-stakeholders.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Стейкхолдеры и ожидания: как договариваться о результате</h3>
+      <p class="pattern-card__tagline">Стейкхолдеры ждут разного: продукт — сроков, поддержка — предсказуемых релизов, техруководство — управляемого риска, и договариваться об этом нужно заранее.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--medium">Средний</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article><article class="pattern-card theme-teamlead" data-slug="teamlead-incidents" data-category="teamlead" data-level="Продвинутый">
+    <a class="pattern-card__link" href="../patterns/teamlead-incidents.html">
+      <div class="pattern-card__top">
+        <span class="pattern-card__kicker">Тимлиду</span>
+        <span class="pattern-card__learned"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m20 6.5-10.3 11L4 12.2"/></svg><span>Изучено</span></span>
+      </div>
+      <h3 class="pattern-card__title">Инциденты, дежурства и postmortem</h3>
+      <p class="pattern-card__tagline">Подготовка к сбою, роли в инциденте, уровни SEV, blameless postmortem и дежурства, которые не выжигают команду.</p>
+      <div class="pattern-card__meta">
+        <span class="level-pill level-pill--advanced">Продвинутый</span>
+        <span class="pattern-card__time"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.2V12l3.2 2"/></svg><span>9 мин</span></span>
+        
+        <span class="pattern-card__arrow"><svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M8 7h9v9"/></svg></span>
+      </div>
+    </a>
+  </article></div>
+          </section>
+
+          <nav class="prev-next" aria-label="Соседние материалы раздела">
+    <a class="prev-next__link prev-next__link--prev" href="../patterns/teamlead-meeting-templates.html">
+      <span class="prev-next__label"><svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 12H5M11 6l-6 6 6 6"/></svg> Предыдущий материал</span>
+      <strong>Шаблоны созвонов: 1-on-1, daily, planning, ретро и другие</strong>
+    </a>
+    <a class="prev-next__link prev-next__link--next" href="../patterns/teamlead-notes.html">
+      <span class="prev-next__label">Следующий материал <svg class="icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span>
+      <strong>Записи тимлида: инструменты, шаблоны и ритуалы</strong>
+    </a>
+  </nav>
+        </div>
+      </div>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="brand" href="../index.html" aria-label="Атлас паттернов — на главную">
+    <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="#F8F3E9"/><path d="M11 28.6 19.2 11l8.3 17.6M14.7 22h9.2" fill="none" stroke="#171A1F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.7 22h9.2" fill="none" stroke="#E2542C" stroke-width="2.5" stroke-linecap="round"/></svg>
+    <span class="brand__text">
+      <span class="brand__name">Атлас</span>
+      <span class="brand__sub">паттернов</span>
+    </span>
+  </a>
+          <p>Практический справочник инженера и тимлида: от принципов и классических паттернов до архитектуры распределённых систем и управления командой.</p>
+          <div class="footer__chips">
+            <span>Java 21</span>
+            <span>Spring Boot 3.x</span>
+            <span>83 материалов</span>
+          </div>
+        </div>
+        <div class="footer__column">
+          <h2 class="footer__title">Разделы</h2>
+          <ul class="footer__links footer__links--categories">
+          <li><a href="../categories/principles.html">
+        <span>Принципы и подходы</span>
+        <span>14</span>
+      </a></li>
+          <li><a href="../categories/creational.html">
+        <span>Порождающие паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/structural.html">
+        <span>Структурные паттерны</span>
+        <span>7</span>
+      </a></li>
+          <li><a href="../categories/behavioral.html">
+        <span>Поведенческие паттерны</span>
+        <span>12</span>
+      </a></li>
+          <li><a href="../categories/architectural.html">
+        <span>Архитектурные паттерны</span>
+        <span>6</span>
+      </a></li>
+          <li><a href="../categories/microservices.html">
+        <span>Микросервисные паттерны</span>
+        <span>20</span>
+      </a></li>
+          <li><a href="../categories/teamlead.html">
+        <span>Тимлиду</span>
+        <span>18</span>
+      </a></li>
+            <li><a href="../patterns.html"><span>Все материалы</span><span>83</span></a></li>
+          </ul>
+        </div>
+        <div class="footer__column footer__column--sources">
+          <h2 class="footer__title">Ориентиры</h2>
+          <ul class="footer__links footer__links--sources">
+          <li><a href="https://www.oreilly.com/library/view/design-patterns-elements/0201633612/" target="_blank" rel="noopener noreferrer" title="Э. Гамма, Р. Хелм, Р. Джонсон, Дж. Влиссидес — классический каталог GoF.">
+        <span>Design Patterns: Elements of Reusable Object-Oriented Software</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://refactoring.guru/ru/design-patterns" target="_blank" rel="noopener noreferrer" title="Визуальные объяснения паттернов и рефакторинга.">
+        <span>Refactoring.Guru</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://microservices.io/patterns/index.html" target="_blank" rel="noopener noreferrer" title="Каталог паттернов микросервисной архитектуры Криса Ричардсона.">
+        <span>Microservices.io</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://docs.spring.io/spring-boot/index.html" target="_blank" rel="noopener noreferrer" title="Официальная документация Spring Boot.">
+        <span>Spring Boot Reference Documentation</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/the-managers-path/9781491973882/" target="_blank" rel="noopener noreferrer" title="Кэмиль Фурнье — практический путь инженерного менеджера: от тимлида до директора.">
+        <span>The Manager&#39;s Path</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://www.oreilly.com/library/view/an-elegant-puzzle/9781732265189/" target="_blank" rel="noopener noreferrer" title="Уилл Ларсон — системы, процессы и компромиссы инженерных организаций.">
+        <span>An Elegant Puzzle</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          <li><a href="https://itrevolution.com/product/accelerate/" target="_blank" rel="noopener noreferrer" title="Николь Форсгрен, Джез Хамбл, Джин Ким — исследование DORA о скорости и надёжности доставки.">
+        <span>Accelerate</span>
+        <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V7.8A1.8 1.8 0 0 1 5.8 6H11"/></svg>
+      </a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__bottom">
+        <p>© 2026 Атлас паттернов. Учебный проект: примеры упрощены и предназначены для изучения.</p>
+        <p>Собрано как статический сайт · <a href="../index.html">На главную</a></p>
+      </div>
+    </div>
+  </footer>
+  <dialog class="search-dialog" data-search-dialog aria-labelledby="search-dialog-title">
+    <div class="search-dialog__panel">
+      <p class="sr-only" id="search-dialog-title">Поиск по материалам сайта</p>
+      <div class="search-dialog__bar">
+        <svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m16.3 16.3 4.2 4.2"/></svg>
+        <input id="search-input" class="search-dialog__input" type="search" placeholder="Материал, термин, технология…" autocomplete="off" spellcheck="false" data-search-input aria-label="Поиск по материалам" aria-controls="search-results">
+        <div class="search-dialog__close-group">
+          <kbd class="search-dialog__esc" aria-hidden="true">Esc</kbd>
+          <button class="search-dialog__close" type="button" data-search-close aria-label="Закрыть поиск">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="search-dialog__hint" data-search-hint>Начните вводить запрос — или посмотрите популярные материалы.</div>
+      <div class="search-dialog__results" id="search-results" data-search-results></div>
+      <div class="search-dialog__footer">
+        <span class="search-dialog__keys"><kbd>↑</kbd><kbd>↓</kbd> выбрать <kbd>Enter</kbd> открыть</span>
+        <a class="search-dialog__all" href="../patterns.html" data-search-all>Все материалы <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h15M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </dialog>
+  <div class="toast" role="status" aria-live="polite" data-toast></div>
+  <script src="../assets/vendor/prism/prism-bundle.js" defer></script>
+  <script src="../assets/search-index.js" defer></script>
+  <script src="../assets/app.js" defer></script>
+</body>
+</html>

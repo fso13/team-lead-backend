@@ -1,0 +1,618 @@
+[
+  {
+    "slug": "config-server",
+    "tagline": "Spring Cloud Config Server отдаёт сервисам настройки из одного репозитория, а `@RefreshScope` применяет изменения без пересборки и рестарта.",
+    "summary": [
+      "Пока сервис один, `application.yml` рядом с кодом — нормальное решение. С ростом числа приложений и сред одинаковые ключи начинают расходиться, изменение тарифа требует пересборки нескольких сервисов, а ключи доступа незаметно оказываются в git.",
+      "Spring Cloud Config Server выносит конфигурацию в отдельный сервис: он читает репозиторий и отдаёт свойства по имени приложения и профилю, а клиент Boot 3 подключает его через `spring.config.import`. Секреты в открытом git не хранят: их подают из Vault или шифруют через SOPS и отдельно управляют доступом."
+    ],
+    "tags": [
+      "Spring Cloud Config",
+      "Конфигурация",
+      "Микросервисы"
+    ],
+    "problem": {
+      "text": [
+        "Парк электросамокатов растёт по городам, и вместе с ним растёт число сервисов: аренда, тарификация, геозоны, платежи, уведомления и телеметрия. У каждого свой `application.yml`, свои значения по умолчанию и свой цикл релиза. Один и тот же лимит бесплатных минут в Москве и Казани живёт в трёх разных файлах, и никто не помнит, какая копия сейчас в production.",
+        "Ситуация усугубляется секретами: ключ платёжного провайдера и токен карт шеринга копируются из файла в файл, попадают в историю коммитов и меняются вручную. Когда нужно срочно поднять цену минуты в одном городе, команда собирает и выкатывает четыре сервиса, хотя бизнес просил изменить одно число."
+      ],
+      "symptoms": [
+        "Изменение одного тарифа требует релиза нескольких сервисов и согласованного окна деплоя.",
+        "Значения по умолчанию в `@Value` различаются между сервисами, поэтому отсутствие ключа в production замечают не сразу.",
+        "Ключ платёжного API лежит в открытом виде в репозитории и виден всем, у кого есть доступ к коду.",
+        "Часть подов работает на старой конфигурации после раскатки, и расхождение приходит вместе с багом."
+      ]
+    },
+    "bad": {
+      "title": "Настройки вшиты в бин",
+      "description": "В каждом сервисе тарифы и ключ провайдера подставляются через `@Value` с жёсткими значениями по умолчанию, поэтому изменение становится релизом, а секрет оказывается в коде.",
+      "filename": "RentalPricingService.java",
+      "language": "java",
+      "code": "package com.example.fleet.pricing;\n\nimport java.math.BigDecimal;\nimport java.time.Duration;\nimport java.util.Map;\nimport org.springframework.beans.factory.annotation.Value;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class RentalPricingService {\n\n    private final int freeMinutes;\n    private final BigDecimal unlockFee;\n    private final BigDecimal perMinuteFee;\n    private final String paymentApiKey;\n\n    public RentalPricingService(\n            @Value(\"${rental.free-minutes:5}\") int freeMinutes,\n            @Value(\"${rental.unlock-fee:49.00}\") BigDecimal unlockFee,\n            @Value(\"${rental.per-minute-fee:7.00}\") BigDecimal perMinuteFee,\n            @Value(\"${payment.provider.api-key:demo-key}\") String paymentApiKey) {\n        this.freeMinutes = freeMinutes;\n        this.unlockFee = unlockFee;\n        this.perMinuteFee = perMinuteFee;\n        this.paymentApiKey = paymentApiKey;\n    }\n\n    public Price quote(Ride ride) {\n        long minutes = Duration.between(ride.startedAt(), ride.finishedAt()).toMinutes();\n        long billableMinutes = Math.max(0, minutes - freeMinutes);\n        BigDecimal total = unlockFee.add(perMinuteFee.multiply(BigDecimal.valueOf(billableMinutes)));\n        return new Price(total);\n    }\n\n    public Map<String, String> paymentHeaders() {\n        return Map.of(\"X-Api-Key\", paymentApiKey);\n    }\n}",
+      "problems": [
+        {
+          "title": "Изменение настройки — релиз",
+          "text": "`@Value` заполняется при создании контекста, поэтому новый тариф требует собрать артефакт и перезапустить все поды. Между решением бизнеса и применением цены проходит цикл деплоя."
+        },
+        {
+          "title": "Секрет в коде и в истории",
+          "text": "Ключ провайдера записан в конфигурации рядом с тарифами, попадает в git и остаётся там после ротации; значение по умолчанию `demo-key` вдобавок маскирует отсутствие production-настройки."
+        },
+        {
+          "title": "Разные умолчания — разные тарифы",
+          "text": "У каждого сервиса собственный набор fallback-значений: пропущенный ключ не роняет старт, а тихо включает неверную цену, и расхождение находят уже по выручке."
+        },
+        {
+          "title": "Нет единого аудита",
+          "text": "Правки размазаны по нескольким репозиториям и релизам, поэтому по истории изменений нельзя понять, кто и когда поменял лимит для города."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Config Server и refresh без рестарта",
+      "description": [
+        "Config Server — отдельный Spring Boot сервис с зависимостью `spring-cloud-config-server` и аннотацией `@EnableConfigServer`: он читает git-репозиторий, адрес которого задан в `spring.cloud.config.server.git.uri`, и отдаёт свойства клиенту по имени приложения и профилю. Клиент добавляет зависимость `spring-cloud-starter-config`, Actuator и строку `spring.config.import=optional:configserver:http://config-server:8888`; сервер читает файлы вида `rental-pricing-prod.yml` и версионирует их обычными коммитами.",
+        "Бин с `@RefreshScope` пересоздаётся после `POST /actuator/refresh`: `@Value` получает новые значения из обновлённого Environment, и следующие вызовы видят новый тариф. Секреты в этот git-репозиторий не коммитят: Config Server умеет отдавать их из Vault, а файлы в git можно шифровать SOPS с ключом вне репозитория."
+      ],
+      "framework": "Spring Boot 3.x · Spring Cloud Config",
+      "files": [
+        {
+          "filename": "ConfigServerApplication.java",
+          "language": "java",
+          "code": "package com.example.fleet.config;\n\nimport org.springframework.boot.SpringApplication;\nimport org.springframework.boot.autoconfigure.SpringBootApplication;\nimport org.springframework.cloud.config.server.EnableConfigServer;\n\n/**\n * Config Server для парка самокатов.\n *\n * Читает git-репозиторий и отдаёт клиентам настройки\n * по имени приложения и профилю.\n */\n@SpringBootApplication\n@EnableConfigServer\npublic class ConfigServerApplication {\n\n    public static void main(String[] args) {\n        SpringApplication.run(ConfigServerApplication.class, args);\n    }\n}"
+        },
+        {
+          "filename": "RentalPricingService.java",
+          "language": "java",
+          "code": "package com.example.fleet.pricing;\n\nimport java.math.BigDecimal;\nimport java.time.Duration;\nimport org.springframework.beans.factory.annotation.Value;\nimport org.springframework.cloud.context.config.annotation.RefreshScope;\nimport org.springframework.stereotype.Service;\n\n@Service\n@RefreshScope\npublic class RentalPricingService {\n\n    private final BigDecimal unlockFee;\n    private final BigDecimal perMinuteFee;\n    private final int freeMinutes;\n\n    public RentalPricingService(\n            @Value(\"${rental.unlock-fee}\") BigDecimal unlockFee,\n            @Value(\"${rental.per-minute-fee}\") BigDecimal perMinuteFee,\n            @Value(\"${rental.free-minutes}\") int freeMinutes) {\n        this.unlockFee = unlockFee;\n        this.perMinuteFee = perMinuteFee;\n        this.freeMinutes = freeMinutes;\n    }\n\n    public Price quote(Ride ride) {\n        long minutes = Duration.between(ride.startedAt(), ride.finishedAt()).toMinutes();\n        long billableMinutes = Math.max(0, minutes - freeMinutes);\n        BigDecimal total = unlockFee.add(perMinuteFee.multiply(BigDecimal.valueOf(billableMinutes)));\n        return new Price(total);\n    }\n}"
+        },
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "spring:\n  application:\n    name: rental-pricing\n  profiles:\n    active: prod\n  config:\n    import: optional:configserver:http://config-server:8888\n\nmanagement:\n  endpoints:\n    web:\n      exposure:\n        include: health,info,refresh"
+        },
+        {
+          "filename": "config-server-application.yml",
+          "language": "yaml",
+          "code": "server:\n  port: 8888\n\nspring:\n  application:\n    name: config-server\n  cloud:\n    config:\n      server:\n        git:\n          uri: https://git.example.com/fleet-config.git\n          default-label: main\n"
+        }
+      ],
+      "points": [
+        {
+          "title": "Один сервер, много приложений",
+          "text": "Config Server отвечает на запрос `/{application}/{profile}` набором PropertySource: файлы из git становятся настройками клиента. Клиент Boot 3 импортирует сервер через `spring.config.import`; без этого свойства сервер не участвует в загрузке контекста, даже если зависимость добавлена. Файл `config-server-application.yml` задаёт серверный порт 8888 и git-URI, поэтому адрес из клиентского `spring.config.import` совпадает с адресом сервера."
+        },
+        {
+          "title": "Refresh в пределах процесса",
+          "text": "`@RefreshScope` создаёт ленивый прокси: после `POST /actuator/refresh` целевой бин разрушается и при следующем обращении создаётся заново с новыми `@Value`. Обновляется только тот инстанс, куда пришёл запрос: для остальных нужен broadcast или новая раскатка, а сам эндпоинт закрывают авторизацией, потому что он пересоздаёт бины."
+        },
+        {
+          "title": "Секреты не в открытом git",
+          "text": "Ключ провайдера не кладут в репозиторий с тарифами: Config Server может читать секреты из Vault, а для шифрования файлов в git применяют SOPS с ключом вне репозитория. Доступ к секретам и к самому Config Server разделяют по ролям, а ротация ключа не должна требовать пересборки клиентских сервисов."
+        },
+        {
+          "title": "Git как журнал изменений",
+          "text": "Коммит в репозиторий конфигурации даёт историю, ревью и откат, но не меняет работающие бины сам по себе: между коммитом и refresh есть окно, где сервис живёт на старых значениях. Для отката возвращают предыдущую версию файла и повторяют refresh; пересборка приложения не требуется."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Несколько сервисов используют общие настройки, окружений больше одного, и ручное копирование ключей уже приводит к расхождениям.",
+      "Нужны версионирование, ревью и быстрый откат конфигурации без пересборки приложений.",
+      "Команда готова эксплуатировать отдельный Config Server с мониторингом и закрытым доступом, а не только добавить зависимость."
+    ],
+    "whenNotToUse": [
+      "Один сервис с небольшим набором статических параметров: локальный `application.yml` и переменные окружения проще в поддержке.",
+      "Секреты планируется хранить в открытом git или у команды нет способа ограничить доступ к серверу.",
+      "Изменение значения должно менять wiring бинов или схему данных: это задача релиза и профилей, а не hot refresh.",
+      "Пер-пользовательские флаги и эксперименты: для них нужен механизм feature flags с аудиторией и TTL, а не общая конфигурация."
+    ],
+    "pros": [
+      "Настройки нескольких сервисов и профилей сводятся в одном месте с едиными правилами доступа.",
+      "Изменения конфигурации проходят через git, получают историю, ревью и откат коммитом.",
+      "Refresh применяет новое значение без сборки и рестарта, если бин находится в refresh scope.",
+      "Профили и регионы описываются файлами в репозитории, поэтому один артефакт работает в нескольких средах."
+    ],
+    "cons": [
+      "Config Server — дополнительный критичный сервис: его доступность, мониторинг и безопасность нужно эксплуатировать.",
+      "Refresh действует на один инстанс; согласованное обновление всех подов требует отдельного механизма.",
+      "Секреты в git требуют Vault или SOPS, а это ключи, ротация и отдельные права.",
+      "Коммит в конфигурацию может обойти тесты приложения; нужны проверки значений и дисциплина ревью."
+    ],
+    "related": [
+      "feature-toggle",
+      "service-discovery",
+      "sidecar"
+    ]
+  },
+  {
+    "slug": "sidecar",
+    "tagline": "TLS, метрики и ретраи уезжают в отдельный контейнер рядом с сервисом, и приложению не нужно знать о mesh.",
+    "summary": [
+      "Когда один и тот же код для TLS, повторов и телеметрии копируется в каждый сервис, изменения политики превращаются в десятки релизов. Sidecar выносит эти сквозные задачи в companion-процесс, который живёт в том же поде и перехватывает сетевой трафик. Приложение продолжает делать обычные HTTP-вызовы и не тянет в себя сетевую библиотеку.",
+      "В Kubernetes такой companion-контейнер добавляет Istio: Envoy поднимается рядом с приложением, получает сертификаты и собирает метрики с трассировкой. Это не Spring-декоратор и не `ClientHttpRequestInterceptor`: sidecar — отдельный процесс, у него свой жизненный цикл, но его обновление и отладка требуют зрелой платформенной команды."
+    ],
+    "tags": [
+      "Kubernetes",
+      "Istio",
+      "Микросервисы"
+    ],
+    "problem": {
+      "text": [
+        "Лабораторный сервис отчётов обращается к анализатору за результатом крови. По требованиям безопасности вызовы между сервисами должны идти по mTLS, а эксплуатации нужны одинаковые метрики задержек и ошибок по всем внутренним HTTP-запросам. Сейчас каждый сервис решает это сам: один использует общий токен, другой — самоподписанный сертификат, третий — только логирует время ответа.",
+        "Сквозная логика обрастает деталями: ручной цикл повторов, разбор ответа ошибки, запись задержки в лог, проверка токена. Каждая команда пишет это по-своему, а при смене политики безопасности приходится менять и релизить все сервисы. Сбои в одном сервисе выглядят как разные диагностические сообщения, и сравнить их между командами нельзя."
+      ],
+      "symptoms": [
+        "TLS, повторы и измерение задержки реализованы в каждом сервисе по-разному и требуют отдельной поддержки.",
+        "Между сервисами ходит общий статический токен, а не mTLS с отдельной идентичностью workload.",
+        "Метрики вызовов существуют только в логах и в локальных счётчиках, поэтому их нельзя сопоставить между сервисами.",
+        "Изменение политики ретраев требует релиза всех приложений, которые делают исходящие вызовы."
+      ]
+    },
+    "bad": {
+      "title": "Сквозные задачи в Java-клиенте",
+      "description": "Сервис отчётов сам добавляет общий токен, повторяет вызов до трёх раз и логирует задержку; соседние сервисы повторяют этот код по-своему, а mTLS и общих метрик так и не появляется.",
+      "filename": "LabAnalyzerClient.java",
+      "language": "java",
+      "code": "package com.example.lab.report.analyzer;\n\nimport java.util.concurrent.atomic.AtomicLong;\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\nimport org.springframework.http.HttpEntity;\nimport org.springframework.http.HttpHeaders;\nimport org.springframework.stereotype.Component;\nimport org.springframework.web.client.RestClientException;\nimport org.springframework.web.client.RestTemplate;\n\n@Component\npublic class LabAnalyzerClient {\n\n    private static final Logger log = LoggerFactory.getLogger(LabAnalyzerClient.class);\n    private static final int MAX_ATTEMPTS = 3;\n\n    private final RestTemplate restTemplate = new RestTemplate();\n    private final AtomicLong failures = new AtomicLong();\n    private final String baseUrl =\n            System.getenv().getOrDefault(\"ANALYZER_URL\", \"http://lab-analyzer:8080\");\n\n    public AnalysisResult analyze(BloodSample sample) {\n        HttpHeaders headers = new HttpHeaders();\n        headers.set(\"X-Internal-Token\", System.getenv(\"ANALYZER_TOKEN\"));\n        HttpEntity<BloodSample> entity = new HttpEntity<>(sample, headers);\n        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {\n            long startedAt = System.nanoTime();\n            try {\n                var response = restTemplate.postForEntity(\n                        baseUrl + \"/v1/analyze\", entity, AnalysisResult.class);\n                log.info(\"analyzer responded in {} ms, failures so far: {}\",\n                        (System.nanoTime() - startedAt) / 1_000_000, failures.get());\n                return response.getBody();\n            } catch (RestClientException e) {\n                failures.incrementAndGet();\n                log.warn(\"analyzer attempt {} failed\", attempt, e);\n            }\n        }\n        throw new IllegalStateException(\"lab-analyzer is unavailable\");\n    }\n}",
+      "problems": [
+        {
+          "title": "Одинаковая логика в каждом сервисе",
+          "text": "Токен, повторы и замер задержки дублируются в каждом клиенте и расходятся между командами. Любая новая политика — это серия правок и релизов, а не изменение одного места."
+        },
+        {
+          "title": "Нет mTLS и управляемой идентичности",
+          "text": "Внутренний токен передаётся по обычному HTTP, его нельзя ротировать без релиза клиентов и нельзя привязать к конкретному workload. Требование безопасности выполняется только на бумаге."
+        },
+        {
+          "title": "Ретраи усиливают перегрузку",
+          "text": "Три немедленных повтора выполняются в том же потоке и без общей политики; при деградации анализатора все сервисы одновременно увеличивают нагрузку, а таймаута на вызов нет."
+        },
+        {
+          "title": "Метрики не собираются централизованно",
+          "text": "`AtomicLong` и логи живут внутри процесса: эксплуатация не видит единых HTTP-метрик по сервисам и не может алертиться на ошибки исходящих вызовов."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Envoy sidecar и простой HTTP-клиент",
+      "description": [
+        "Sidecar — это отдельный процесс рядом с сервисом, а не Spring-декоратор: в Kubernetes это второй контейнер в том же поде, который берёт на себя часть сетевой работы. В примере Istio по аннотации `sidecar.istio.io/inject` добавляет в под контейнер `istio-proxy` (Envoy), перехватывает трафик приложения на сетевом уровне и устанавливает mTLS к другим сервисам mesh; приложение по-прежнему обращается к `http://lab-analyzer:8080` и не импортирует mesh-библиотеки.",
+        "PeerAuthentication с режимом `STRICT` требует mTLS на входящих вызовах к `lab-report-service`; включать его лучше после перевода вызывающих сервисов в mesh, иначе часть трафика начнёт получать отказ. Обычный `ClientHttpRequestInterceptor` или другой Spring-декоратор живёт в JVM сервиса, делит с ним память, потоки, сбои и релизы; sidecar — отдельный контейнер, который обновляется независимо, но добавляет поду CPU и RAM, а команде — зависимость от control plane Istio."
+      ],
+      "framework": "Spring Boot 3.x · Kubernetes · Istio",
+      "files": [
+        {
+          "filename": "LabAnalyzerClient.java",
+          "language": "java",
+          "code": "package com.example.lab.report.analyzer;\n\nimport java.net.http.HttpClient;\nimport java.time.Duration;\nimport org.springframework.http.MediaType;\nimport org.springframework.http.client.JdkClientHttpRequestFactory;\nimport org.springframework.stereotype.Component;\nimport org.springframework.web.client.RestClient;\n\n@Component\npublic class LabAnalyzerClient {\n\n    private final RestClient restClient;\n\n    public LabAnalyzerClient(RestClient.Builder builder) {\n        HttpClient httpClient = HttpClient.newBuilder()\n                .connectTimeout(Duration.ofSeconds(1))\n                .build();\n        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);\n        requestFactory.setReadTimeout(Duration.ofSeconds(2));\n        this.restClient = builder\n                .baseUrl(\"http://lab-analyzer:8080\")\n                .requestFactory(requestFactory)\n                .build();\n    }\n\n    public AnalysisResult analyze(BloodSample sample) {\n        return restClient.post()\n                .uri(\"/v1/analyze\")\n                .contentType(MediaType.APPLICATION_JSON)\n                .body(sample)\n                .retrieve()\n                .body(AnalysisResult.class);\n    }\n}"
+        },
+        {
+          "filename": "lab-report-deployment.yaml",
+          "language": "yaml",
+          "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: lab-report-service\n  namespace: lab\nspec:\n  replicas: 2\n  selector:\n    matchLabels:\n      app: lab-report-service\n  template:\n    metadata:\n      labels:\n        app: lab-report-service\n      annotations:\n        sidecar.istio.io/inject: \"true\"\n    spec:\n      serviceAccountName: lab-report-service\n      containers:\n        - name: lab-report-service\n          image: registry.internal/lab-report-service:1.4.0\n          ports:\n            - name: http\n              containerPort: 8080"
+        },
+        {
+          "filename": "peer-authentication.yaml",
+          "language": "yaml",
+          "code": "apiVersion: security.istio.io/v1\nkind: PeerAuthentication\nmetadata:\n  name: lab-report-service-strict-mtls\n  namespace: lab\nspec:\n  selector:\n    matchLabels:\n      app: lab-report-service\n  mtls:\n    mode: STRICT"
+        }
+      ],
+      "points": [
+        {
+          "title": "Перехват без правок приложения",
+          "text": "Injector добавляет Envoy; перенаправление трафика настраивает init-контейнер или CNI-плагин, в зависимости от установки mesh. Приложение видит локальный прокси, а mTLS, HTTP-метрики и политики повторов настраиваются на уровне mesh. Namespace должен быть помечен для инъекции, иначе одна аннотация на поде не создаст контейнер."
+        },
+        {
+          "title": "Что приложение оставляет себе",
+          "text": "Таймауты на конкретный вызов, идемпотентность и бизнес-решения остаются в коде: sidecar не знает, можно ли повторять операцию и что считать допустимой задержкой. В примере HTTP-клиент ограничивает connect и read timeout, а повторы выносятся в сетевую политику, которую можно менять без релиза Java."
+        },
+        {
+          "title": "Это не библиотека в процессе",
+          "text": "Spring-перехватчик, фильтр или декоратор работают внутри JVM, разделяют с сервисом потоки, память, сбои и релизный цикл и требуют реализации на каждом языке. Sidecar — отдельный процесс и контейнер: он масштабируется вместе с подом и обновляется независимо, но добавляет накладные расходы и требует навыков Kubernetes и Istio."
+        },
+        {
+          "title": "Осторожная раскатка mTLS",
+          "text": "Сначала убеждаются, что sidecar действительно инжектирован во все поды, затем при необходимости включают `PERMISSIVE`, наблюдают за отказами и только потом переходят на `STRICT`. Ретраи настраивают с учётом идемпотентности POST и ограничивают их бюджет, иначе sidecar просто переносит перегрузку на сетевой уровень."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Нужны единые сетевые политики — mTLS, авторизация, телеметрия, ретраи — для сервисов на разных языках.",
+      "Legacy-сервис нельзя менять ради TLS и метрик, но его можно поставить в Kubernetes с sidecar.",
+      "Платформа уже умеет эксплуатировать service mesh и готова платить за дополнительный контейнер в каждом поде."
+    ],
+    "whenNotToUse": [
+      "Сервисов один-два, а требования ограничиваются TLS на gateway или простым HTTP-клиентом с таймаутами.",
+      "В команде нет экспертизы по Kubernetes и Istio: самодельный sidecar станет ещё одной системой для поддержки.",
+      "Нужны бизнес-преобразования запроса или знание домена — это работа приложения, а не сетевого прокси.",
+      "Критичны накладные расходы на каждый под или нет способа обновлять proxy отдельно от приложения."
+    ],
+    "pros": [
+      "Сквозные задачи реализуются один раз в mesh и одинаково работают для Java, Go и других стеков.",
+      "Sidecar обновляется и настраивается отдельно от кода сервиса; приложение остаётся простым HTTP-клиентом.",
+      "Сетевые метрики, mTLS и ограничения egress централизованы и не зависят от дисциплины каждой команды.",
+      "Прокси можно раскатывать и откатывать независимо, не меняя артефакт приложения."
+    ],
+    "cons": [
+      "Каждый под получает дополнительный контейнер и init-контейнер: это CPU, память и усложнение запуска.",
+      "Отладка переходит на уровень iptables, Envoy и control plane; ошибки прокси выглядят как проблемы сервиса.",
+      "Sidecar не решает идемпотентность: повтор POST без ключа идемпотентности может создать дубль.",
+      "Появляется зависимость от mesh: его обновления, сертификаты и конфигурация влияют на все сервисы сразу."
+    ],
+    "related": [
+      "api-gateway",
+      "distributed-tracing",
+      "retry-backoff"
+    ]
+  },
+  {
+    "slug": "strangler-fig",
+    "tagline": "Фасад направляет читателей в старый или новый сервис по стабильному ключу, и монолит уступает место частями.",
+    "summary": [
+      "Переписать монолит целиком рискованно: новый код нельзя проверить на реальном трафике, пока он не заменит старый, а старый уже мешает развитию. Strangler Fig предлагает обратный порядок: сначала перед монолитом появляется фасад, затем одна возможность переносится за ним в новый сервис, и трафик к ней переводится постепенно.",
+      "Успех определяется не только маршрутизацией, но и данными: новый сервис должен видеть исторические записи, а созданное им — переживать откат маршрута. Фасад, процент раскатки и план отката по данным важнее, чем скорость переноса кода."
+    ],
+    "tags": [
+      "Миграция",
+      "Spring Boot",
+      "Микросервисы"
+    ],
+    "problem": {
+      "text": [
+        "Городская библиотека годами держит каталог и бронирование в одном монолите. Обновлять его становится всё дороже: изменение формы брони затрагивает каталог, уведомления и отчётность, а тестировать всю систему перед релизом приходится вручную. Команда хочет вынести бронирование в отдельный сервис, но переписывание с остановкой на квартал не выдерживает бизнес-план.",
+        "Попытка «просто переключить» бронирование на новый сервис в один день страшна: заявки читателей могут исчезнуть из привычного интерфейса, а старые данные останутся в монолите. Если же писать в обе базы одновременно и глушить ошибки, два хранилища быстро начнут расходиться, и никто не сможет сказать, какое из них правильное."
+      ],
+      "symptoms": [
+        "Новая функциональность появляется медленно, потому что каждый релиз требует проверки всего монолита.",
+        "Миграцию откладывают: большой переписанный сервис негде проверить на реальном трафике.",
+        "После ручного копирования данных брони в двух системах расходятся, и их приходится сверять вручную.",
+        "Нет переключателя, который вернёт трафик в монолит за минуты, если новый сервис ошибается."
+      ]
+    },
+    "bad": {
+      "title": "Копирование вместо маршрутизации",
+      "description": "Сервис монолита пишет бронь в старую базу, затем пытается продублировать её в новый сервис и глушит ошибку; читает он по-прежнему только старую базу.",
+      "filename": "ReservationCopyService.java",
+      "language": "java",
+      "code": "package com.example.library.reservation;\n\nimport java.util.Optional;\nimport java.util.UUID;\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class ReservationCopyService {\n\n    private static final Logger log = LoggerFactory.getLogger(ReservationCopyService.class);\n\n    private final LegacyReservationRepository legacy;\n    private final NewReservationClient modern;\n\n    public ReservationCopyService(LegacyReservationRepository legacy, NewReservationClient modern) {\n        this.legacy = legacy;\n        this.modern = modern;\n    }\n\n    public Reservation reserve(ReserveBookCommand command) {\n        Reservation saved = legacy.save(Reservation.from(command));\n        if (Boolean.parseBoolean(System.getenv(\"MIGRATION_COPY_ENABLED\"))) {\n            try {\n                modern.create(saved.id(), command);\n            } catch (RuntimeException e) {\n                log.warn(\"copy to new service failed for {}\", saved.id(), e);\n            }\n        }\n        return saved;\n    }\n\n    public Optional<Reservation> find(UUID id) {\n        return legacy.findById(id);\n    }\n}",
+      "problems": [
+        {
+          "title": "Две записи без координации",
+          "text": "Старая база и новый сервис не разделяют транзакцию: исключение при копировании проглатывается, и в одном хранилище бронь есть, а в другом нет. Ретрай создать дубль в новом сервисе ничто не мешает."
+        },
+        {
+          "title": "Новый сервис работает только на запись",
+          "text": "Чтение идёт исключительно из монолита, поэтому данные нового сервиса никто не использует и не проверяет. Ошибки там незаметны, а отключить монолит невозможно."
+        },
+        {
+          "title": "Переключатель для всего сразу",
+          "text": "`MIGRATION_COPY_ENABLED` меняет поведение всех запросов и требует рестарта. Он не группирует читателей, не даёт откатиться частично и не оставляет плана для данных, уже попавших в новый сервис."
+        },
+        {
+          "title": "Лишний вызов в пользовательском запросе",
+          "text": "Синхронное копирование удлиняет резервирование и добавляет новый сервис в путь отказа: если он тормозит, страдает читатель, хотя бронь уже сохранена."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Фасад с маршрутизацией по читателю",
+      "description": [
+        "Strangler Fig начинается с фасада: перед монолитом появляется тонкий слой, который для каждой операции знает, куда идти — в старый монолит или в новый сервис. Оба клиента — legacy и modern — реализуют общий порт `ReservationClient` и внедряются с qualifier. В примере фасад делит трафик по `readerId`: хеш читателя даёт стабильный бакет от 0 до 99, и все его запросы — и создание, и чтение брони — попадают в одну реализацию. Если выбирать сервис по каждому запросу случайно, пользователь увидит разные данные в соседних вызовах.",
+        "Процент раскатки — это feature toggle в конфигурации: его меняют без релиза кода, а при централизованной конфигурации и без рестарта после refresh; 0 возвращает трафик в монолит. Но откат маршрута — не откат данных: брони, созданные новым сервисом, должны оставаться доступными, а новый сервис должен видеть исторические брони уже переведённых читателей, поэтому миграцию данных и чтение через фасад планируют до расширения процента. Двойную запись используют только как временный переход с идемпотентностью и сверкой, иначе она создаёт два источника правды."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "ReservationFacade.java",
+          "language": "java",
+          "code": "package com.example.library.reservation.web;\n\nimport jakarta.validation.Valid;\nimport java.util.UUID;\nimport org.springframework.beans.factory.annotation.Qualifier;\nimport org.springframework.http.HttpStatus;\nimport org.springframework.http.ResponseEntity;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.PathVariable;\nimport org.springframework.web.bind.annotation.PostMapping;\nimport org.springframework.web.bind.annotation.RequestBody;\nimport org.springframework.web.bind.annotation.RequestHeader;\nimport org.springframework.web.bind.annotation.RequestMapping;\nimport org.springframework.web.bind.annotation.RequestParam;\nimport org.springframework.web.bind.annotation.RestController;\n\n@RestController\n@RequestMapping(\"/api/reservations\")\npublic class ReservationFacade {\n\n    private final ReservationClient legacy;\n    private final ReservationClient modern;\n    private final ReservationRollout rollout;\n\n    public ReservationFacade(\n            @Qualifier(\"legacyReservationClient\") ReservationClient legacy,\n            @Qualifier(\"modernReservationClient\") ReservationClient modern,\n            ReservationRollout rollout) {\n        this.legacy = legacy;\n        this.modern = modern;\n        this.rollout = rollout;\n    }\n\n    @PostMapping\n    public ResponseEntity<ReservationResponse> reserve(\n            @Valid @RequestBody ReserveBookRequest request,\n            @RequestHeader(\"Idempotency-Key\") String idempotencyKey) {\n        return ResponseEntity.status(HttpStatus.CREATED)\n                .body(clientFor(request.readerId()).reserve(request, idempotencyKey));\n    }\n\n    @GetMapping(\"/{id}\")\n    public ReservationResponse find(@PathVariable(\"id\") UUID id, @RequestParam(\"readerId\") UUID readerId) {\n        return clientFor(readerId).find(id, readerId);\n    }\n\n    private ReservationClient clientFor(UUID readerId) {\n        return rollout.useNewService(readerId) ? modern : legacy;\n    }\n}"
+        },
+        {
+          "filename": "ReservationRollout.java",
+          "language": "java",
+          "code": "package com.example.library.reservation.web;\n\nimport jakarta.validation.constraints.Max;\nimport jakarta.validation.constraints.Min;\nimport java.util.UUID;\nimport org.springframework.boot.context.properties.ConfigurationProperties;\nimport org.springframework.stereotype.Component;\nimport org.springframework.validation.annotation.Validated;\n\n@Component\n@Validated\n@ConfigurationProperties(prefix = \"migration.reservations\")\npublic class ReservationRollout {\n\n    @Min(0)\n    @Max(100)\n    private int newServicePercent;\n\n    public boolean useNewService(UUID readerId) {\n        return Math.floorMod(readerId.hashCode(), 100) < newServicePercent;\n    }\n\n    public int getNewServicePercent() { return newServicePercent; }\n    public void setNewServicePercent(int newServicePercent) { this.newServicePercent = newServicePercent; }\n}"
+        },
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "spring:\n  application:\n    name: reservation-facade\n\nmanagement:\n  endpoints:\n    web:\n      exposure:\n        include: health,info\n\nmigration:\n  reservations:\n    new-service-percent: 10"
+        }
+      ],
+      "points": [
+        {
+          "title": "Стабильный бакет как ключ маршрута",
+          "text": "`readerId` — устойчивый ключ: хеш от 0 до 99 не меняется между запросами, поэтому запись и чтение одного читателя идут в один сервис. Если выбрать случайный запрос, пользователь может создать бронь в новом сервисе, а прочитать её через старый; percent-раскатка не должна менять ключ между операциями."
+        },
+        {
+          "title": "Раскатка и обратимость",
+          "text": "Процент живёт в `@ConfigurationProperties` и меняется как release-флаг; снижение до 0 возвращает маршрут в монолит. Но данные, созданные в новом сервисе, при этом не исчезают: до расширения раскатки нужен план их чтения и переноса, иначе откат маршрута оставит пользователей без их броней."
+        },
+        {
+          "title": "Двойная запись — только переход",
+          "text": "Если без неё не обойтись, запись в оба хранилища делают идемпотентной, с retry через outbox и регулярной сверкой; исключения нельзя проглатывать, а конфликт должен быть виден. В обычном пути фасад не пишет дважды, а выбирает одну реализацию, поэтому источник правды остаётся один."
+        },
+        {
+          "title": "Фасад не обрастает бизнес-логикой",
+          "text": "Его задача — выбрать клиента, передать `Idempotency-Key` и вернуть ответ; проверка доступности книг, лимиты и уведомления остаются в сервисах. Если фасад начинает понимать домен, он превращается во второй монолит и перестаёт быть временной миграционной прослойкой."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Монолит мешает развитию, но переписать его целиком за один проект нельзя: новые части выпускают постепенно.",
+      "Можно провести границу по независимой возможности — бронирование, каталог, поиск — и выбрать устойчивый ключ маршрутизации вроде читателя или арендатора.",
+      "Есть владелец старой системы, доступ к её изменениям и план миграции данных и отката."
+    ],
+    "whenNotToUse": [
+      "Нет плана отката и работы с данными: переключение трафика само по себе не вернёт систему в исходное состояние.",
+      "Новая функциональность не отделяется от ядра и требует общей транзакции с монолитом на каждом шаге.",
+      "Команда не готова поддерживать два пути, сверять расхождения и удалять старый код: миграция застрянет на середине.",
+      "Цель — показать «постепенность» без ограничения объёма: фасад и две реализации могут стоить дороже, чем польза от миграции."
+    ],
+    "pros": [
+      "Новую систему можно проверять на реальном трафике и наращивать долю трафика постепенно.",
+      "Старый монолит продолжает работать, пока новый сервис не доказал корректность на нужной аудитории.",
+      "Фасад даёт единую точку для маршрутизации, метрик и переключения при инциденте.",
+      "Новый код развивается на актуальном стеке, а перенос ограничен одной возможностью за раз."
+    ],
+    "cons": [
+      "Длительное время существуют две реализации, два набора тестов и два хранилища, которые нужно согласовывать.",
+      "Фасад и правила маршрутизации — дополнительный слой, который легко превратить во второй монолит.",
+      "Откат маршрута не отменяет миграцию данных: сверка и план для уже созданных записей обязательны.",
+      "Расходы на переходный период могут стать постоянными, если не назначить срок удаления старого пути."
+    ],
+    "related": [
+      "feature-toggle",
+      "facade",
+      "api-gateway"
+    ]
+  },
+  {
+    "slug": "feature-toggle",
+    "tagline": "Временный переключатель с типом, kill switch и сроком жизни меняет поведение системы без релиза и без вечных ветвей в коде.",
+    "summary": [
+      "Флаг нужен, когда поведение должно меняться в рантайме: раскатать функцию на процент пользователей, выключить рискованный путь при инциденте, провести эксперимент или открыть доступ пилоту. Решение о включении должно быть собрано в одном месте, тогда бизнес-условия не смешиваются с техническим переключателем.",
+      "Spring Boot даёт для этого `@ConfigurationProperties` с описанием флагов и сервис принятия решений; `@ConditionalOnProperty` остаётся для статических переключателей, которые определяют состав контекста. У каждого флага есть тип и срок жизни, иначе временная конструкция превращается в постоянную бизнес-логику."
+    ],
+    "tags": [
+      "Feature Flags",
+      "Spring Boot",
+      "Эксплуатация"
+    ],
+    "problem": {
+      "text": [
+        "Страховая компания выпускает автозачёт мелких убытков. Сначала его включают для нескольких филиалов, потом для всех онлайн-обращений. В первой версии флаги лежат в `application.yml`, разбираются строками и смешиваются с условиями по сумме убытка и признакам фрода. Когда пилот расширяют, приходится менять код и ждать релиза, а выключить функцию в пятницу вечером можно только откатом на предыдущую версию.",
+        "Через несколько релизов в одном `if` уже невозможно отличить постоянное бизнес-правило от временного переключателя. Флагов становится больше, часть из них никто не решается удалить, а разные инстансы читают разную конфигурацию. Инцидент с автозачётом превращается в перебор веток, а не в одно действие."
+      ],
+      "symptoms": [
+        "Чтобы выключить рискованную функцию, нужно пересобрать и перезапустить сервисы.",
+        "Пилотные филиалы перечислены строкой в конфигурации, и опечатка незаметно меняет аудиторию.",
+        "Условия флага и бизнес-правила записаны в одном `if`, поэтому непонятно, что можно удалить после раскатки.",
+        "Флаг, включённый полгода назад, никто не помнит как выключить, но он продолжает влиять на расчёты."
+      ]
+    },
+    "bad": {
+      "title": "Флаг как часть бизнес-условия",
+      "description": "Решение о включении читается из `Environment` и смешивается с проверками суммы и фрода; пилотные филиалы заданы строкой, срок жизни и kill switch отсутствуют.",
+      "filename": "ClaimSettlementService.java",
+      "language": "java",
+      "code": "package com.example.insurance.claims;\n\nimport java.math.BigDecimal;\nimport org.springframework.core.env.Environment;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class ClaimSettlementService {\n\n    private final ClaimRepository claims;\n    private final AutoSettlementEngine engine;\n    private final ManualReviewQueue reviewQueue;\n    private final Environment environment;\n\n    public ClaimSettlementService(ClaimRepository claims, AutoSettlementEngine engine,\n                                  ManualReviewQueue reviewQueue, Environment environment) {\n        this.claims = claims;\n        this.engine = engine;\n        this.reviewQueue = reviewQueue;\n        this.environment = environment;\n    }\n\n    public SettlementResult settle(Claim claim) {\n        boolean autoSettlement =\n                environment.getProperty(\"features.auto-settlement\", Boolean.class, false);\n        boolean pilotBranch = environment\n                .getProperty(\"features.auto-settlement.branches\", \"\")\n                .contains(claim.branchId());\n        boolean smallClaim = claim.amount().compareTo(new BigDecimal(\"50000\")) <= 0;\n        if (autoSettlement && (pilotBranch || smallClaim) && !claim.hasFraudSignals()) {\n            SettlementResult result = engine.settle(claim);\n            claims.save(claim.withResult(result));\n            return result;\n        }\n        reviewQueue.enqueue(claim);\n        return SettlementResult.manual(claim.id());\n    }\n}",
+      "problems": [
+        {
+          "title": "Флаг смешан с правилом",
+          "text": "Сумма убытка, признаки фрода и пилотные филиалы находятся в одном условии с переключателем. После раскатки нельзя понять, что относится к временной функции, а что — к постоянной политике, и удалить флаг без риска для расчётов невозможно."
+        },
+        {
+          "title": "Включение равно рестарту",
+          "text": "Значения из `Environment` заданы окружением и не меняются на лету: у функции нет рантайм-переключения и kill switch. В инциденте команда вынуждена делать релиз, хотя достаточно было бы изменить один флаг."
+        },
+        {
+          "title": "Пилот задан строкой",
+          "text": "Список филиалов парсится через `contains`: нет типизированного allowlist, процента раскатки и эксперимента. Опечатка в идентификаторе молча исключает филиал, а по логам нельзя восстановить, кто видел новую функцию."
+        },
+        {
+          "title": "Флаги бессмертны",
+          "text": "У переключателя нет типа, TTL и владельца, поэтому старые ветки копятся годами. Каждая следующая раскатка добавляет условия, и стоимость удаления флага растёт быстрее его пользы."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Типизированные флаги и сервис решений",
+      "description": [
+        "Решение принимает `FeatureFlagService`: он читает типизированный `@ConfigurationProperties` с картой флагов, проверяет включённость, kill switch и срок жизни, а затем применяет правило типа. Для `RELEASE` и `EXPERIMENT` действует процентная раскатка по детерминированному бакету, `PERMISSION` сверяется с allowlist, `OPS` возвращает состояние операционного выключателя; бизнес-условия вроде суммы убытка и фрода в этот код не попадают.",
+        "`@ConditionalOnProperty` здесь не используется для per-request переключателей: он читается при создании контекста и подходит только для флагов, меняющих состав бинов. Обычный флаг временный: после `expires-at` сервис считает его выключенным, а чистка флага — это удаление записи, устаревшей ветки и её тестов; иначе переключатель становится постоянной бизнес-логикой. `ClaimSettlementService` теперь спрашивает решение у `FeatureFlagService` и не читает `Environment`; чтобы флаг менялся без рестарта, его источник должен быть общим и обновляемым — Spring Cloud Config с refresh, БД или внешний feature-flag сервис."
+      ],
+      "framework": "Spring Boot 3.x",
+      "files": [
+        {
+          "filename": "FeatureFlags.java",
+          "language": "java",
+          "code": "package com.example.insurance.claims.flags;\n\nimport java.time.Instant;\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.Set;\nimport org.springframework.boot.context.properties.ConfigurationProperties;\nimport org.springframework.stereotype.Component;\n\n@Component\n@ConfigurationProperties(prefix = \"features\")\npublic class FeatureFlags {\n\n    private final Map<String, Toggle> toggles = new HashMap<>();\n    private final Map<String, Boolean> killSwitches = new HashMap<>();\n\n    public Map<String, Toggle> getToggles() { return toggles; }\n    public Map<String, Boolean> getKillSwitches() { return killSwitches; }\n\n    public record Toggle(ToggleType type, boolean enabled, int rolloutPercent,\n                         Instant expiresAt, Set<String> allowlist) {\n        public Toggle {\n            type = type == null ? ToggleType.RELEASE : type;\n            allowlist = allowlist == null ? Set.of() : Set.copyOf(allowlist);\n        }\n    }\n\n    public enum ToggleType { RELEASE, OPS, EXPERIMENT, PERMISSION }\n}"
+        },
+        {
+          "filename": "FeatureFlagService.java",
+          "language": "java",
+          "code": "package com.example.insurance.claims.flags;\n\nimport java.time.Instant;\nimport java.util.Objects;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class FeatureFlagService {\n\n    private final FeatureFlags flags;\n\n    public FeatureFlagService(FeatureFlags flags) {\n        this.flags = flags;\n    }\n\n    public boolean isEnabled(String name, String subjectId) {\n        FeatureFlags.Toggle toggle = flags.getToggles().get(name);\n        if (toggle == null || !toggle.enabled()) {\n            return false;\n        }\n        if (Boolean.TRUE.equals(flags.getKillSwitches().get(name))) {\n            return false;\n        }\n        if (toggle.expiresAt() != null && Instant.now().isAfter(toggle.expiresAt())) {\n            return false;\n        }\n        return switch (toggle.type()) {\n            case OPS -> true;\n            case PERMISSION -> toggle.allowlist().contains(subjectId);\n            case RELEASE, EXPERIMENT -> bucket(name, subjectId) < toggle.rolloutPercent();\n        };\n    }\n\n    private int bucket(String name, String subjectId) {\n        return Math.floorMod(Objects.hash(name, subjectId), 100);\n    }\n}"
+        },
+        {
+          "filename": "ClaimSettlementService.java",
+          "language": "java",
+          "code": "package com.example.insurance.claims;\n\nimport com.example.insurance.claims.flags.FeatureFlagService;\nimport java.math.BigDecimal;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class ClaimSettlementService {\n    private static final BigDecimal AUTO_SETTLEMENT_LIMIT = new BigDecimal(\"50000\");\n\n    private final ClaimRepository claims;\n    private final AutoSettlementEngine engine;\n    private final ManualReviewQueue reviewQueue;\n    private final FeatureFlagService flags;\n\n    public ClaimSettlementService(ClaimRepository claims, AutoSettlementEngine engine,\n                                  ManualReviewQueue reviewQueue, FeatureFlagService flags) {\n        this.claims = claims;\n        this.engine = engine;\n        this.reviewQueue = reviewQueue;\n        this.flags = flags;\n    }\n\n    public SettlementResult settle(Claim claim) {\n        boolean autoSettlement = flags.isEnabled(\"claims-auto-settlement\", claim.id().toString());\n        boolean pilotBranch = flags.isEnabled(\"claims-pilot-branches\", claim.branchId());\n        boolean smallClaim = claim.amount().compareTo(AUTO_SETTLEMENT_LIMIT) <= 0;\n        if (autoSettlement && (pilotBranch || smallClaim) && !claim.hasFraudSignals()) {\n            SettlementResult result = engine.settle(claim);\n            claims.save(claim.withResult(result));\n            return result;\n        }\n        reviewQueue.enqueue(claim);\n        return SettlementResult.manual(claim.id());\n    }\n}\n"
+        },
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "features:\n  kill-switches:\n    claims-auto-settlement: false\n  toggles:\n    claims-auto-settlement:\n      type: RELEASE\n      enabled: true\n      rollout-percent: 15\n      expires-at: 2027-03-31T00:00:00Z\n    claims-document-upload:\n      type: EXPERIMENT\n      enabled: true\n      rollout-percent: 50\n    claims-pilot-branches:\n      type: PERMISSION\n      enabled: true\n      allowlist: [branch-101, branch-207]\n    claims-export:\n      type: OPS\n      enabled: false"
+        }
+      ],
+      "points": [
+        {
+          "title": "Тип задаёт правило",
+          "text": "`RELEASE` включает функцию по проценту аудитории, `EXPERIMENT` использует тот же стабильный бакет для сравнения групп, `PERMISSION` пускает только из allowlist, а `OPS` — ручной операционный выключатель. Один boolean не передаёт эти различия, поэтому тип должен быть частью описания флага."
+        },
+        {
+          "title": "Kill switch и TTL",
+          "text": "Kill switch проверяется раньше типа и процента, поэтому выключает функцию независимо от раскатки; отдельная карта `kill-switches` позволяет менять его без правки условия флага. `expires-at` делает просроченный флаг выключенным по умолчанию, а удаление записи и старой ветки кода должно попасть в регулярный обзор, иначе TTL лишь маскирует вечную логику."
+        },
+        {
+          "title": "Детерминированный бакет",
+          "text": "Бакет считается как хеш от имени флага и субъекта: один и тот же пользователь стабильно попадает в одну группу, а увеличение процента только добавляет новых участников. Субъект должен быть устойчивым — идентификатор клиента или филиала, а не случайное значение запроса; при смене имени флага аудитория пересчитывается."
+        },
+        {
+          "title": "Статический или динамический",
+          "text": "`@ConditionalOnProperty` проверяется при создании ApplicationContext и подходит для флагов, которые включают бин, интеграцию или профиль на старте; per-request поведение так не переключить. Для динамических решений нужен сервис с общим источником конфигурации, иначе разные инстансы будут принимать разные решения."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Функция готова, но её нужно включать постепенно по аудитории и быстро выключать без релиза.",
+      "Нужен эксперимент или пилот для отдельных филиалов и клиентов с измерением результата.",
+      "Есть операционный риск или внешний провайдер, и на время миграции нужен kill switch."
+    ],
+    "whenNotToUse": [
+      "Постоянные различия между тарифами и регионами — это бизнес-правила или права доступа, а не временные флаги.",
+      "Флаг должен менять состав бинов или схему данных на старте: для этого нужны конфигурация и релиз, а не рантайм-переключатель.",
+      "В команде нет процесса удаления флагов: через полгода ветвления станут нечитаемыми.",
+      "Нет общего источника конфигурации и наблюдаемости за решениями: инстансы будут расходиться, а инцидент станет невоспроизводимым."
+    ],
+    "pros": [
+      "Функцию можно выключить без деплоя, особенно если у неё есть отдельный kill switch.",
+      "Раскатка на процент аудитории и эксперименты не требуют нескольких кодовых баз.",
+      "Доступ пилотным филиалам и клиентам выдаётся точечно и измеряется отдельно.",
+      "Тип флага и TTL делают его временным артефактом, который проще удалить после раскатки."
+    ],
+    "cons": [
+      "Каждый флаг добавляет ветку, которую нужно тестировать и удалять; сочетание флагов быстро усложняет поведение.",
+      "Распределённые решения требуют согласованной конфигурации и мониторинга, иначе разные инстансы видят разные значения.",
+      "Без дисциплины TTL и обзора флаги превращаются в неявную бизнес-логику.",
+      "Чтение флагов в горячем пути требует кэша или локальной копии; внешняя система флагов становится ещё одной зависимостью."
+    ],
+    "related": [
+      "strangler-fig",
+      "config-server",
+      "circuit-breaker"
+    ]
+  },
+  {
+    "slug": "distributed-tracing",
+    "tagline": "Один `traceId` проходит через заказ, кухню и курьера, а `span` показывает, на каком шаге потерялись секунды.",
+    "summary": [
+      "Один пользовательский запрос в доставке еды проходит через несколько сервисов: заказ, расчёт, кухню и назначение курьера. Если каждый пишет собственный идентификатор, по логам невозможно сложить картину: заказ 4041 застрял на кухне, но в логах курьера это уже другой запрос. Распределённая трассировка передаёт контекст между процессами и собирает один trace из span.",
+      "В Spring Boot 3.x это работает через Micrometer Tracing и мост к OpenTelemetry: HTTP-сервер создаёт контекст входящего запроса, автонастроенный `RestClient.Builder` передаёт его дальше через W3C `traceparent`, а `Tracer` позволяет добавить бизнес-span вокруг шага, не совпадающего с HTTP-вызовом. В production важны sampling и корреляция логов, иначе трассировка либо дорожает, либо остаётся бесполезной для расследования."
+    ],
+    "tags": [
+      "Micrometer Tracing",
+      "OpenTelemetry",
+      "Наблюдаемость"
+    ],
+    "problem": {
+      "text": [
+        "В пятницу вечером пользователи жалуются, что оплаченный заказ не появляется на кухне. В логах `order-service` есть запись о создании, в `kitchen-service` — ошибка валидации, а в `courier-service` — назначение курьера; все три записи имеют разные локальные идентификаторы, и дежурный вручную сопоставляет время. Чтобы найти виновника, приходится идти по цепочке сервисов и сверять часы.",
+        "Самодельный `X-Request-Id` помогает, только пока его не теряет каждый новый клиент, очередь или асинхронный обработчик. Он не показывает иерархию вызовов и длительность шагов, поэтому архитектурные обрывы — например, лишний синхронный вызов внутри заказа — не видны."
+      ],
+      "symptoms": [
+        "Логи разных сервисов невозможно связать по одному идентификатору: в каждом свой `requestId`.",
+        "Чтобы измерить, сколько занял путь заказа, приходится добавлять ручные таймеры в код.",
+        "В распределённом запросе виден только один сервис: контекст не передаётся через HTTP-заголовки и очереди.",
+        "Сбор трейсов на все запросы резко увеличивает счёт за коллектор и хранилище, поэтому включить его навсегда нельзя."
+      ]
+    },
+    "bad": {
+      "title": "Самодельный requestId на каждом шаге",
+      "description": "Контроллер генерирует UUID, кладёт его в MDC и передаёт заголовком `X-Request-Id`; следующий сервис должен сам решить, что с ним делать, а контекста вызова и вложенных span нет.",
+      "filename": "OrderController.java",
+      "language": "java",
+      "code": "package com.example.delivery.order;\n\nimport java.util.UUID;\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\nimport org.slf4j.MDC;\nimport org.springframework.http.HttpEntity;\nimport org.springframework.http.HttpHeaders;\nimport org.springframework.web.bind.annotation.PostMapping;\nimport org.springframework.web.bind.annotation.RequestBody;\nimport org.springframework.web.bind.annotation.RestController;\nimport org.springframework.web.client.RestTemplate;\n\n@RestController\npublic class OrderController {\n\n    private static final Logger log = LoggerFactory.getLogger(OrderController.class);\n    private final RestTemplate restTemplate = new RestTemplate();\n\n    @PostMapping(\"/orders\")\n    public OrderResponse place(@RequestBody OrderRequest request) {\n        UUID requestId = UUID.randomUUID();\n        MDC.put(\"requestId\", requestId.toString());\n        long startedAt = System.nanoTime();\n        log.info(\"order {} received\", request.orderId());\n\n        HttpHeaders headers = new HttpHeaders();\n        headers.set(\"X-Request-Id\", requestId.toString());\n        HttpEntity<OrderRequest> entity = new HttpEntity<>(request, headers);\n        KitchenAcceptance accepted = restTemplate.postForObject(\n                \"http://kitchen-service:8080/kitchen/accept\", entity, KitchenAcceptance.class);\n        log.info(\"kitchen accepted {} after {} ms\",\n                accepted.kitchenTicketId(), (System.nanoTime() - startedAt) / 1_000_000);\n        MDC.clear();\n        return new OrderResponse(request.orderId(), accepted.kitchenTicketId());\n    }\n}",
+      "problems": [
+        {
+          "title": "Заголовок ничего не гарантирует",
+          "text": "`X-Request-Id` не имеет стандартного формата и иерархии: каждый новый клиент, очередь или фоновая задача может его не передать. Соседние сервисы по-разному решают, писать ли его в лог и пробрасывать ли дальше, поэтому цепочка рвётся."
+        },
+        {
+          "title": "MDC не привязан к логам и потоку",
+          "text": "`MDC.put` сам по себе не выводит `requestId` в лог: нужен шаблон с `%X{requestId}`, которого нет. Очистка не находится в `finally`, поэтому при исключении идентификатор остаётся в потоке и приклеивается к следующему запросу."
+        },
+        {
+          "title": "Нет длительности шагов",
+          "text": "Ручной таймер измеряет только участок вокруг вызова кухни; ожидание в очереди, ретраи и ошибки downstream не видны. Без родительских и дочерних span нельзя понять, сколько времени занял каждый hop."
+        },
+        {
+          "title": "Велосипед вместо стандарта",
+          "text": "Собственный формат требует документации и адаптеров для каждого языка, а инструменты W3C уже понимают `traceparent`. При добавлении нового сервиса приходится заново объяснять, какие заголовки передавать."
+        }
+      ]
+    },
+    "solution": {
+      "title": "Micrometer Tracing и W3C-контекст",
+      "description": [
+        "Spring Boot 3.x использует Micrometer Tracing как фасад над OpenTelemetry или Brave. Автоконфигурация создаёт `Tracer` и наблюдение для входящего HTTP-запроса; `RestClient`, построенный из автонастроенного `RestClient.Builder`, сам добавляет `traceparent` в исходящий вызов, и входящий сервис продолжает тот же trace. Для шага, которому нужен отдельный span, внедряют `Tracer` и открывают `nextSpan()` вокруг участка работы; span получает родителя из текущего контекста.",
+        "В проект добавляют `spring-boot-starter-actuator`, `micrometer-tracing-bridge-otel` и `opentelemetry-exporter-otlp`, задают endpoint OTLP и вероятность сэмплирования. Correlation-идентификаторы попадают в MDC как `traceId` и `spanId`, а Boot подставляет их в логи начиная с версии 3.2; формат можно изменить через `logging.pattern.correlation`. В production вероятность сэмплирования обычно ниже, чем в staging, а для спорных запросов полезны правила сэмплирования в коллекторе."
+      ],
+      "framework": "Spring Boot 3.x · Micrometer Tracing · OpenTelemetry",
+      "files": [
+        {
+          "filename": "OrderService.java",
+          "language": "java",
+          "code": "package com.example.delivery.order;\n\nimport com.example.delivery.order.kitchen.KitchenClient;\nimport io.micrometer.tracing.Span;\nimport io.micrometer.tracing.Tracer;\nimport org.slf4j.Logger;\nimport org.slf4j.LoggerFactory;\nimport org.springframework.stereotype.Service;\n\n@Service\npublic class OrderService {\n\n    private static final Logger log = LoggerFactory.getLogger(OrderService.class);\n\n    private final Tracer tracer;\n    private final KitchenClient kitchenClient;\n\n    public OrderService(Tracer tracer, KitchenClient kitchenClient) {\n        this.tracer = tracer;\n        this.kitchenClient = kitchenClient;\n    }\n\n    public OrderResponse place(OrderRequest request) {\n        Span span = tracer.nextSpan().name(\"order.place\").tag(\"order.restaurant\", request.restaurantId());\n        try (Tracer.SpanInScope scope = tracer.withSpan(span.start())) {\n            KitchenAcceptance acceptance = kitchenClient.accept(request);\n            log.info(\"order {} accepted by kitchen {}\", request.orderId(), acceptance.kitchenTicketId());\n            return new OrderResponse(request.orderId(), acceptance.kitchenTicketId());\n        } finally {\n            span.end();\n        }\n    }\n}"
+        },
+        {
+          "filename": "KitchenClient.java",
+          "language": "java",
+          "code": "package com.example.delivery.order.kitchen;\n\nimport com.example.delivery.order.KitchenAcceptance;\nimport com.example.delivery.order.OrderRequest;\nimport org.springframework.http.MediaType;\nimport org.springframework.stereotype.Component;\nimport org.springframework.web.client.RestClient;\n\n@Component\npublic class KitchenClient {\n\n    private final RestClient restClient;\n\n    public KitchenClient(RestClient.Builder builder) {\n        this.restClient = builder.baseUrl(\"http://kitchen-service:8080\").build();\n    }\n\n    public KitchenAcceptance accept(OrderRequest request) {\n        return restClient.post()\n                .uri(\"/kitchen/accept\")\n                .contentType(MediaType.APPLICATION_JSON)\n                .body(request)\n                .retrieve()\n                .body(KitchenAcceptance.class);\n    }\n}"
+        },
+        {
+          "filename": "application.yml",
+          "language": "yaml",
+          "code": "spring:\n  application:\n    name: order-service\n\nmanagement:\n  tracing:\n    sampling:\n      probability: 0.1\n  otlp:\n    tracing:\n      endpoint: http://otel-collector:4318/v1/traces\n\nlogging:\n  pattern:\n    correlation: \"[%X{traceId:-},%X{spanId:-}] \""
+        }
+      ],
+      "points": [
+        {
+          "title": "Автоинструментация HTTP",
+          "text": "Boot регистрирует Observation для входящих запросов и инструментирует `RestClient`, собранный из своего `RestClient.Builder`; W3C-заголовок `traceparent` уезжает в следующий сервис автоматически. Если создать `new RestClient()` или клиент вручную, propagation теряется, поэтому важно внедрять именно автонастроенный builder."
+        },
+        {
+          "title": "Ручной span вокруг шага",
+          "text": "`Tracer.nextSpan()` создаёт дочерний span от текущего контекста; `withSpan` активирует его на время работы, а `end()` в `finally` закрывает даже при исключении. Имя span должно быть низкокардинальным, а переменные данные вроде номера заказа лучше держать в тегах; для метрик и спанов одновременно удобнее Observation API, но `Tracer` ниже уровнем и не создаёт метрик."
+        },
+        {
+          "title": "Корреляция логов",
+          "text": "Micrometer Tracing кладёт `traceId` и `spanId` в MDC, поэтому записи из `order-service`, `kitchen-service` и `courier-service` можно искать по одному идентификатору. В Boot 3.2+ корреляция включена по умолчанию; для своего формата используют `logging.pattern.correlation`, а для потоков, пулов и очередей контекст должен передаваться отдельно, иначе MDC потеряется."
+        },
+        {
+          "title": "Sampling и стоимость",
+          "text": "`management.tracing.sampling.probability` задаёт долю головного сэмплирования; по умолчанию Boot берёт 10 процентов, а для отладки в staging ставят 1.0. Высокий процент увеличивает нагрузку на приложение, коллектор и хранилище, низкий теряет редкие ошибки; компромисс — родительское сэмплирование и отдельные правила на коллекторе."
+        }
+      ]
+    },
+    "whenToUse": [
+      "Запрос проходит более чем через один сервис или через очередь, и нужно видеть полный путь с длительностью каждого шага.",
+      "Нужно расследовать редкую ошибку или деградацию, которую нельзя объяснить средними метриками.",
+      "Сервисы на разных языках, и нужен общий стандарт передачи контекста для HTTP и messaging.",
+      "Есть коллектор и хранилище трейсов, а команда готова использовать traceId при разборе инцидентов."
+    ],
+    "whenNotToUse": [
+      "Один сервис без исходящих вызовов: метрик и логов достаточно, трассировка почти не добавляет информации.",
+      "Нет collector или бюджета на хранение: спаны будут отправляться в никуда или съедят ресурсы.",
+      "Нужны только агрегированные метрики, а не расследование отдельных запросов.",
+      "В атрибутах и логах могут оказаться персональные данные, а фильтрации и маскирования нет."
+    ],
+    "pros": [
+      "Один traceId связывает логи, метрики и спаны всех сервисов, участвующих в запросе.",
+      "Видна длительность каждого hop, поэтому узкое место находится быстрее, чем по общим метрикам.",
+      "W3C-контекст совместим с инструментами других языков и не требует самодельных заголовков.",
+      "Редкие и медленные запросы можно разбирать точечно, не воспроизводя сценарий повторно."
+    ],
+    "cons": [
+      "Трассировка добавляет накладные расходы на каждый вызов и стоимость хранения; нужен осознанный sampling.",
+      "Автоинструментация не покрывает самодельные протоколы, пулы потоков и очереди: там контекст передают вручную.",
+      "Персональные данные и секреты могут попасть в атрибуты или логи, поэтому нужны фильтрация и запрет на лишние теги.",
+      "Без коллектора, хранилища и обучения команды спаны остаются набором данных, который никто не читает."
+    ],
+    "related": [
+      "sidecar",
+      "api-gateway",
+      "circuit-breaker"
+    ]
+  }
+]
